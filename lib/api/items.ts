@@ -12,6 +12,8 @@ export async function getUserItems(
     layer?: Layer
     status?: ItemStatus | ItemStatus[]
     includeCheckInCount?: boolean
+    includeActionPresets?: boolean
+    includeToolLinks?: boolean
   }
 ): Promise<ItemWithDetails[]> {
   const where: any = {
@@ -39,10 +41,16 @@ export async function getUserItems(
     where,
     include: {
       category: true,
-      actionPresets: true,
-      toolLinks: {
-        orderBy: { sortOrder: "asc" },
-      },
+      ...(options?.includeActionPresets !== false
+        ? { actionPresets: true }
+        : {}),
+      ...(options?.includeToolLinks !== false
+        ? {
+            toolLinks: {
+              orderBy: { sortOrder: "asc" },
+            },
+          }
+        : {}),
       _count:
         options?.includeCheckInCount === false
           ? undefined

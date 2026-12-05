@@ -103,6 +103,262 @@ const WEEKDAY_NAMES_ZH = [
 ]
 const WEEKDAY_NAMES_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 
+type WindowCheckInRow = {
+  id: string
+  itemId: string
+  date: string
+  status: string
+  actualEnergy: string | null
+  item: {
+    id: string
+    title: string
+    type: string
+    layer: string
+  }
+}
+
+type LatestActionRow = {
+  id: string
+  itemId: string
+  date: string
+  status: string
+  actualEnergy: string | null
+  actionText: string | null
+  item: {
+    id: string
+    title: string
+    type: string
+  }
+}
+
+type CompletedTodoRow = {
+  id: string
+  title: string
+  customCategory: string | null
+  colorCode: string | null
+  updatedAt: Date
+  dueDate: string | null
+  category: { name: string; icon: string | null } | null
+  checkIns: Array<{ date: string }>
+}
+
+function indexWindowCheckIns(windowCheckIns: WindowCheckInRow[]) {
+  const dateCheckInsMap = new Map<string, WindowCheckInRow[]>()
+  const itemCheckInCountMap = new Map<string, number>()
+  const itemRecentMap = new Map<string, Map<string, WindowCheckInRow>>()
+
+  for (const c of windowCheckIns) {
+    const list = dateCheckInsMap.get(c.date)
+    if (list) {
+      list.push(c)
+    } else {
+      dateCheckInsMap.set(c.date, [c])
+    }
+
+    itemCheckInCountMap.set(c.itemId, (itemCheckInCountMap.get(c.itemId) || 0) + 1)
+
+    let itemMap = itemRecentMap.get(c.itemId)
+    if (!itemMap) {
+      itemMap = new Map()
+      itemRecentMap.set(c.itemId, itemMap)
+    }
+    itemMap.set(c.date, c)
+  }
+
+  return {
+    totalCheckInsCount: windowCheckIns.length,
+    dateCheckInsMap,
+    itemCheckInCountMap,
+    itemRecentMap,
+  }
+}
+
+function groupCheckInsByItem(
+  batchCheckIns: Array<{ itemId: string; date: string; status: string }>
+) {
+  const grouped = new Map<string, Array<{ date: string; status: string }>>()
+  for (const c of batchCheckIns) {
+    const list = grouped.get(c.itemId)
+    if (list) {
+      list.push(c)
+    } else {
+      grouped.set(c.itemId, [c])
+    }
+  }
+  return grouped
+}
+
+function resolveDayPrimaryEnergy(
+  hasHigh: boolean,
+  hasNormal: boolean,
+  hasLow: boolean,
+  hasRest: boolean
+): EnergyLevel | null {
+  if (hasHigh) return "HIGH"
+  if (hasNormal) return "NORMAL"
+  if (hasLow) return "LOW"
+  if (hasRest) return "REST"
+  return null
+}
+
+function buildHeatmapDays(
+  heatmapDates: string[],
+  todayStr: string,
+  dateCheckInsMap: Map<string, WindowCheckInRow[]>
+): GlobalHeatmapDay[] {
+  return heatmapDates.map((dateStr, idx) => {
+    const checkInsOnDate = dateCheckInsMap.get(dateStr) || []
+    let totalCount = 0
+    let hasRest = false
+    let hasHigh = false
+    let hasNormal = false
+    let hasLow = false
+
+    const actions = checkInsOnDate.map((c) => {
+      if (c.status === "COMPLETED" || c.status === "KEPT") {
+        totalCount++
+        if (c.actualEnergy === "HIGH") hasHigh = true
+        else if (c.actualEnergy === "LOW") hasLow = true
+        else hasNormal = true
+      } else if (c.status === "REST") {
+        hasRest = true
+      }
+      return {
+        title: c.item.title,
+        type: c.item.type as ItemType,
+        status: c.status as CheckInStatus,
+        actualEnergy: (c.actualEnergy as EnergyLevel) || null,
+      }
+    })
+
+    const statusSummary: CheckInStatus | null =
+      totalCount > 0 ? "COMPLETED" : hasRest ? "REST" : null
+
+    return {
+      dateStr,
+      dayOfWeek: (idx % 7) + 1, // 1 is Mon, 7 is Sun
+      isToday: dateStr === todayStr,
+      isFuture: dateStr > todayStr,
+      totalCount,
+      hasRest,
+      primaryEnergy: resolveDayPrimaryEnergy(hasHigh, hasNormal, hasLow, hasRest),
+      statusSummary,
+      actions,
+    }
+  })
+}
+
+function formatRecentActions(
+  latestActions: LatestActionRow[]
+): RecentActionRecord[] {
+  return latestActions.map((a) => {
+    const rawDow = calendarDayOfWeek(a.date)
+    return {
+      id: a.id,
+      itemId: a.itemId,
+      title: a.item.title,
+      date: a.date,
+      dayOfWeekZh: WEEKDAY_NAMES_ZH[rawDow] || "",
+      dayOfWeekEn: WEEKDAY_NAMES_EN[rawDow] || "",
+      status: a.status as CheckInStatus,
+      actualEnergy: (a.actualEnergy as EnergyLevel) || null,
+      actionText: a.actionText,
+    }
+  })
+}
+
+async function buildActiveHabitSummaries(
+  habitItems: Awaited<ReturnType<typeof getUserItems>>,
+  todayStr: string,
+  thisWeekDates: string[],
+  itemRecentMap: Map<string, Map<string, WindowCheckInRow>>,
+  itemCheckInCountMap: Map<string, number>,
+  item120CheckInsMap: Map<string, Array<{ date: string; status: string }>>
+): Promise<{ activeItems: HistoryItemSummary[]; maxCurrentStreak: number }> {
+  let maxCurrentStreak = 0
+
+  const activeItems: HistoryItemSummary[] = await Promise.all(
+    habitItems.map(async (item) => {
+      const streaks = await calculateItemStreaks(item.id, todayStr, {
+        item,
+        checkIns: item120CheckInsMap.get(item.id) || [],
+      })
+      const currentStreak =
+        item.type === "QUIT_HABIT"
+          ? streaks.maintainedDays
+          : streaks.rhythmStreak
+
+      if (currentStreak > maxCurrentStreak) {
+        maxCurrentStreak = currentStreak
+      }
+
+      const itemMap = itemRecentMap.get(item.id)
+      const recent7Days = thisWeekDates.map((d, idx) => {
+        const c = itemMap?.get(d)
+        return {
+          date: d,
+          dayOfWeek: idx + 1, // 1 is Mon, 7 is Sun
+          status: (c?.status as CheckInStatus) || null,
+          actualEnergy: (c?.actualEnergy as EnergyLevel) || null,
+          isToday: d === todayStr,
+          isFuture: d > todayStr,
+        }
+      })
+
+      return {
+        id: item.id,
+        title: item.title,
+        type: item.type,
+        layer: item.layer,
+        customCategory: item.category?.name || item.customCategory || null,
+        colorCode: item.colorCode,
+        actionStreak: streaks.actionStreak,
+        rhythmStreak: streaks.rhythmStreak,
+        longestActionStreak: streaks.longestActionStreak,
+        maintainedDays: streaks.maintainedDays,
+        totalCompletedCount: itemCheckInCountMap.get(item.id) || 0,
+        recent7Days,
+      }
+    })
+  )
+
+  activeItems.sort((a, b) => {
+    const streakA = a.type === "QUIT_HABIT" ? a.maintainedDays : a.rhythmStreak
+    const streakB = b.type === "QUIT_HABIT" ? b.maintainedDays : b.rhythmStreak
+    return streakB - streakA || b.totalCompletedCount - a.totalCompletedCount
+  })
+
+  return { activeItems, maxCurrentStreak }
+}
+
+function mapCompletedTodos(
+  recentCompletedTodos: CompletedTodoRow[]
+): CompletedTodoSummary[] {
+  return recentCompletedTodos.map((t) => ({
+    id: t.id,
+    title: t.title,
+    customCategory: t.category?.name || t.customCategory || null,
+    categoryIcon: t.category?.icon || null,
+    colorCode: t.colorCode,
+    completedDate:
+      t.checkIns[0]?.date || t.updatedAt.toISOString().split("T")[0],
+    dueDate: t.dueDate,
+  }))
+}
+
+function determineHistoryStage(
+  effectiveSpanDays: number,
+  activeDaysCount: number
+): { stage: HistoryStage; defaultWindowWeeks: 4 | 8 | 16 } {
+  if (effectiveSpanDays >= 42 && activeDaysCount >= 15) {
+    return { stage: "MATURE", defaultWindowWeeks: 16 }
+  }
+  if (effectiveSpanDays >= 14 && activeDaysCount >= 5) {
+    return { stage: "FORMING", defaultWindowWeeks: 8 }
+  }
+  return { stage: "STARTER", defaultWindowWeeks: 4 }
+}
+
 export async function getActivityHistoryData(
   userId: string,
   todayStr: string
@@ -113,12 +369,12 @@ export async function getActivityHistoryData(
   const startDateStr = addCalendarDays(currentWeekSunday, -111) // 16 * 7 = 112 days
   const heatmapDates = enumerateCalendarDates(startDateStr, currentWeekSunday)
 
-  // 2. Start the independent reads immediately. The streak read only needs the
-  // item IDs, so it can start as soon as items resolve without waiting for
-  // these queries to finish.
+  // 2. Start independent reads immediately; only streak lookback waits on item IDs.
   const itemsPromise = getUserItems(userId, {
     status: ["ACTIVE", "COMPLETED"],
     includeCheckInCount: false,
+    includeActionPresets: false,
+    includeToolLinks: false,
   })
   const independentQueriesPromise = Promise.all([
     db.checkIn.findMany({
@@ -197,7 +453,7 @@ export async function getActivityHistoryData(
     })
   })
 
-  // 3. Join the item and independent reads with the item-dependent streak read.
+  // 3. Join all reads
   const [
     allItems,
     [
@@ -213,217 +469,41 @@ export async function getActivityHistoryData(
     independentQueriesPromise,
     batchCheckIns120Promise,
   ])
+
   const habitItems = allItems.filter(
     (i) => i.type === "HABIT" || i.type === "QUIT_HABIT"
   )
+  const {
+    totalCheckInsCount,
+    dateCheckInsMap,
+    itemCheckInCountMap,
+    itemRecentMap,
+  } = indexWindowCheckIns(windowCheckIns as WindowCheckInRow[])
+  const item120CheckInsMap = groupCheckInsByItem(batchCheckIns120)
 
-  // Map checkins by date
-  const dateCheckInsMap = new Map<string, typeof windowCheckIns>()
-  const itemCheckInCountMap = new Map<string, number>()
-  const itemRecentMap = new Map<
-    string,
-    Map<string, (typeof windowCheckIns)[0]>
-  >()
-
-  let totalCheckInsCount = 0
-
-  windowCheckIns.forEach((c) => {
-    totalCheckInsCount++
-
-    // Date map
-    const list = dateCheckInsMap.get(c.date) || []
-    list.push(c)
-    dateCheckInsMap.set(c.date, list)
-
-    // Item count map
-    itemCheckInCountMap.set(
-      c.itemId,
-      (itemCheckInCountMap.get(c.itemId) || 0) + 1
-    )
-
-    // Item date map
-    let itemMap = itemRecentMap.get(c.itemId)
-    if (!itemMap) {
-      itemMap = new Map()
-      itemRecentMap.set(c.itemId, itemMap)
-    }
-    itemMap.set(c.date, c)
-  })
-
-  // 4. Build 112-day Natural Calendar Week Heatmap array (Habits only)
-  const heatmapDays: GlobalHeatmapDay[] = heatmapDates.map((dateStr, idx) => {
-    const isToday = dateStr === todayStr
-    const isFuture = dateStr > todayStr
-    const dayOfWeek = (idx % 7) + 1 // 1 is Mon, 7 is Sun
-    const checkInsOnDate = dateCheckInsMap.get(dateStr) || []
-
-    let totalCount = 0
-    let hasRest = false
-    let hasHigh = false
-    let hasNormal = false
-    let hasLow = false
-
-    const actions = checkInsOnDate.map((c) => {
-      if (c.status === "COMPLETED" || c.status === "KEPT") {
-        totalCount++
-        if (c.actualEnergy === "HIGH") hasHigh = true
-        else if (c.actualEnergy === "LOW") hasLow = true
-        else hasNormal = true
-      } else if (c.status === "REST") {
-        hasRest = true
-      }
-      return {
-        title: c.item.title,
-        type: c.item.type as ItemType,
-        status: c.status as CheckInStatus,
-        actualEnergy: (c.actualEnergy as EnergyLevel) || null,
-      }
-    })
-
-    let primaryEnergy: EnergyLevel | null = null
-    if (hasHigh) primaryEnergy = "HIGH"
-    else if (hasNormal) primaryEnergy = "NORMAL"
-    else if (hasLow) primaryEnergy = "LOW"
-    else if (hasRest) primaryEnergy = "REST"
-
-    let statusSummary: CheckInStatus | null = null
-    if (totalCount > 0) statusSummary = "COMPLETED"
-    else if (hasRest) statusSummary = "REST"
-
-    return {
-      dateStr,
-      dayOfWeek,
-      isToday,
-      isFuture,
-      totalCount,
-      hasRest,
-      primaryEnergy,
-      statusSummary,
-      actions,
-    }
-  })
-
-  // 5. Slice this week's 7 days for Starter stage view
+  const heatmapDays = buildHeatmapDays(heatmapDates, todayStr, dateCheckInsMap)
   const thisWeekDays = heatmapDays.slice(-7)
-
-  // 6. Format recent actions
-  const recentActions: RecentActionRecord[] = latestActions.map((a) => {
-    const rawDow = calendarDayOfWeek(a.date)
-    return {
-      id: a.id,
-      itemId: a.itemId,
-      title: a.item.title,
-      date: a.date,
-      dayOfWeekZh: WEEKDAY_NAMES_ZH[rawDow] || "",
-      dayOfWeekEn: WEEKDAY_NAMES_EN[rawDow] || "",
-      status: a.status as CheckInStatus,
-      actualEnergy: (a.actualEnergy as EnergyLevel) || null,
-      actionText: a.actionText,
-    }
-  })
-
-  // 7. Build Active Habits summary with streak metrics (Habits only)
-  let maxCurrentStreak = 0
-
-  const item120CheckInsMap = new Map<
-    string,
-    Array<{ date: string; status: string }>
-  >()
-  batchCheckIns120.forEach((c) => {
-    let list = item120CheckInsMap.get(c.itemId)
-    if (!list) {
-      list = []
-      item120CheckInsMap.set(c.itemId, list)
-    }
-    list.push(c)
-  })
-
-  const activeItems: HistoryItemSummary[] = await Promise.all(
-    habitItems.map(async (item) => {
-      const streaks = await calculateItemStreaks(item.id, todayStr, {
-        item,
-        checkIns: item120CheckInsMap.get(item.id) || [],
-      })
-      const currentStreak =
-        item.type === "QUIT_HABIT"
-          ? streaks.maintainedDays
-          : streaks.rhythmStreak
-
-      if (currentStreak > maxCurrentStreak) {
-        maxCurrentStreak = currentStreak
-      }
-
-      const itemMap = itemRecentMap.get(item.id)
-      const recent7Days = thisWeekDates.map((d, idx) => {
-        const c = itemMap?.get(d)
-        const isToday = d === todayStr
-        const isFuture = d > todayStr
-        return {
-          date: d,
-          dayOfWeek: idx + 1, // 1 is Mon, 7 is Sun
-          status: (c?.status as CheckInStatus) || null,
-          actualEnergy: (c?.actualEnergy as EnergyLevel) || null,
-          isToday,
-          isFuture,
-        }
-      })
-
-      return {
-        id: item.id,
-        title: item.title,
-        type: item.type,
-        layer: item.layer,
-        customCategory: item.category?.name || item.customCategory || null,
-        colorCode: item.colorCode,
-        actionStreak: streaks.actionStreak,
-        rhythmStreak: streaks.rhythmStreak,
-        longestActionStreak: streaks.longestActionStreak,
-        maintainedDays: streaks.maintainedDays,
-        totalCompletedCount: itemCheckInCountMap.get(item.id) || 0,
-        recent7Days,
-      }
-    })
+  const recentActions = formatRecentActions(latestActions as LatestActionRow[])
+  const { activeItems, maxCurrentStreak } = await buildActiveHabitSummaries(
+    habitItems,
+    todayStr,
+    thisWeekDates,
+    itemRecentMap,
+    itemCheckInCountMap,
+    item120CheckInsMap
+  )
+  const completedTodos = mapCompletedTodos(
+    recentCompletedTodos as CompletedTodoRow[]
   )
 
-  // Sort active habits: ongoing high streak first
-  activeItems.sort((a, b) => {
-    const streakA = a.type === "QUIT_HABIT" ? a.maintainedDays : a.rhythmStreak
-    const streakB = b.type === "QUIT_HABIT" ? b.maintainedDays : b.rhythmStreak
-    return streakB - streakA || b.totalCompletedCount - a.totalCompletedCount
-  })
-
-  // 8. Map completed TODOs (stream of closed tasks)
-  const completedTodos: CompletedTodoSummary[] = recentCompletedTodos.map(
-    (t) => ({
-      id: t.id,
-      title: t.title,
-      customCategory: t.category?.name || t.customCategory || null,
-      categoryIcon: t.category?.icon || null,
-      colorCode: t.colorCode,
-      completedDate:
-        t.checkIns[0]?.date || t.updatedAt.toISOString().split("T")[0],
-      dueDate: t.dueDate,
-    })
-  )
-
-  // 9. Calculate stage & effective span
   const effectiveSpanDays = earliestCheckIn
     ? calendarDaysInclusive(earliestCheckIn.date, todayStr)
     : 0
-
   const activeDaysCount = allTimeStats.length
-
-  let stage: HistoryStage = "STARTER"
-  if (effectiveSpanDays >= 42 && activeDaysCount >= 15) {
-    stage = "MATURE"
-  } else if (effectiveSpanDays >= 14 && activeDaysCount >= 5) {
-    stage = "FORMING"
-  } else {
-    stage = "STARTER"
-  }
-
-  const defaultWindowWeeks: 4 | 8 | 16 =
-    stage === "MATURE" ? 16 : stage === "FORMING" ? 8 : 4
+  const { stage, defaultWindowWeeks } = determineHistoryStage(
+    effectiveSpanDays,
+    activeDaysCount
+  )
 
   return {
     todayStr,

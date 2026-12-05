@@ -88,16 +88,19 @@ export const authOptions: NextAuthOptions = {
   providers,
   callbacks: {
     async redirect({ url, baseUrl }) {
-      // Allows relative callback URLs
-      if (url.startsWith("/")) return `${baseUrl}${url}`
+      // Allows relative callback URLs (excluding protocol-relative //evil.com)
+      if (url.startsWith("/") && !url.startsWith("//")) return `${baseUrl}${url}`
       // Allows callback URLs on the same origin or trusted custom domains
       try {
         const parsedUrl = new URL(url)
         const parsedBase = new URL(baseUrl)
+        const hostname = parsedUrl.hostname
         if (
           parsedUrl.origin === parsedBase.origin ||
-          parsedUrl.hostname.endsWith("dpdns.org") ||
-          parsedUrl.hostname.endsWith("vercel.app")
+          hostname === "dpdns.org" ||
+          hostname.endsWith(".dpdns.org") ||
+          hostname === "vercel.app" ||
+          hostname.endsWith(".vercel.app")
         ) {
           return url
         }

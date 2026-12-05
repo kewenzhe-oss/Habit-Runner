@@ -5,13 +5,13 @@ import { createItem, updateItem } from "@/lib/api/items"
 jest.mock("@/lib/db", () => ({
   db: {
     item: {
-      findFirst: jest.fn(),
+      findMany: jest.fn(),
     },
     category: {
-      findFirst: jest.fn(),
+      findMany: jest.fn(),
     },
     checkIn: {
-      create: jest.fn(),
+      createMany: jest.fn(),
       upsert: jest.fn(),
     },
   },
@@ -25,9 +25,13 @@ jest.mock("@/lib/api/items", () => ({
 describe("executeMigrationMerge", () => {
   beforeEach(() => {
     jest.clearAllMocks()
+    ;(db.item.findMany as jest.Mock).mockResolvedValue([])
+    ;(db.category.findMany as jest.Mock).mockResolvedValue([])
+    ;(db.checkIn.createMany as jest.Mock).mockResolvedValue({ count: 0 })
+    ;(db.checkIn.upsert as jest.Mock).mockResolvedValue({})
   })
 
-  it("handles create, overwrite, keep_both, and skip operations correctly", async () => {
+  it("handles create, overwrite, keep_both, and skip operations with batched DB writes", async () => {
     const userId = "user_123"
 
     ;(createItem as jest.Mock).mockImplementation(async (_, input) => ({
@@ -35,11 +39,18 @@ describe("executeMigrationMerge", () => {
       ...input,
     }))
 
-    ;(db.item.findFirst as jest.Mock).mockResolvedValue({
-      id: "cloud_item_1",
-      userId,
-      title: "已有习惯",
-    })
+    ;(db.item.findMany as jest.Mock).mockResolvedValue([
+      {
+        id: "cloud_item_1",
+      },
+    ])
+
+    ;(db.category.findMany as jest.Mock).mockResolvedValue([
+      {
+        id: "cat_health",
+        name: "健康",
+      },
+    ])
 
     ;(updateItem as jest.Mock).mockResolvedValue({
       id: "cloud_item_1",
@@ -48,7 +59,7 @@ describe("executeMigrationMerge", () => {
 
     const input = {
       operations: [
-        // 1. Create
+        // 1. Create with customCategory resolution and checkIn
         {
           localId: "loc_1",
           action: "create" as const,
@@ -56,6 +67,7 @@ describe("executeMigrationMerge", () => {
             title: "早起晨练",
             type: "HABIT" as const,
             layer: "BODY" as const,
+            customCategory: "健康",
             targetAmount: 30,
           },
           checkIns: [
@@ -76,7 +88,7 @@ describe("executeMigrationMerge", () => {
             layer: "LIFE" as const,
           },
         },
-        // 3. Overwrite
+        // 3. Overwrite with check-in upsert
         {
           localId: "loc_3",
           action: "overwrite" as const,
@@ -87,6 +99,13 @@ describe("executeMigrationMerge", () => {
             layer: "LIFE" as const,
             targetAmount: 45,
           },
+          checkIns: [
+            {
+              date: "2026-08-29",
+              status: "COMPLETED" as const,
+              actualAmount: 45,
+            },
+          ],
         },
         // 4. Skip
         {
@@ -108,10 +127,25 @@ describe("executeMigrationMerge", () => {
     expect(result.overwrittenCount).toBe(1)
     expect(result.skippedCount).toBe(1)
 
-    // Check create calls
+    // Preload batched queries once
+    expect(db.item.findMany).toHaveBeenCalledTimes(1)
+    expect(db.item.findMany).toHaveBeenCalledWith({
+      where: { id: { in: ["cloud_item_1"] }, userId },
+      select: { id: true },
+    })
+    expect(db.category.findMany).toHaveBeenCalledTimes(1)
+    expect(db.category.findMany).toHaveBeenCalledWith({
+      where: { userId },
+      select: { id: true, name: true },
+    })
+
+    // Check create calls (with categoryId resolved from preloaded map)
     expect(createItem).toHaveBeenCalledWith(
       userId,
-      expect.objectContaining({ title: "早起晨练" })
+      expect.objectContaining({
+        title: "早起晨练",
+        categoryId: "cat_health",
+      })
     )
     expect(createItem).toHaveBeenCalledWith(
       userId,
@@ -125,14 +159,31 @@ describe("executeMigrationMerge", () => {
       expect.objectContaining({ targetAmount: 45 })
     )
 
-    // Check checkIn creation
-    expect(db.checkIn.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        userId,
-        itemId: "created_早起晨练",
-        date: "2026-08-28",
-        status: "COMPLETED",
-      }),
+    // Check batched checkIn creation for created items
+    expect(db.checkIn.createMany).toHaveBeenCalledTimes(1)
+    expect(db.checkIn.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({
+          userId,
+          itemId: "created_早起晨练",
+          date: "2026-08-28",
+          status: "COMPLETED",
+        }),
+      ],
+      skipDuplicates: true,
     })
+
+    // Check checkIn upsert for overwritten items
+    expect(db.checkIn.upsert).toHaveBeenCalledTimes(1)
+    expect(db.checkIn.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          itemId_date: {
+            itemId: "cloud_item_1",
+            date: "2026-08-29",
+          },
+        },
+      })
+    )
   })
 })

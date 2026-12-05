@@ -81,34 +81,45 @@ export interface ItemTrendData {
   }
 }
 
-/** Aggregate an item's history without inventing failures before creation. */
-export async function getItemTrendData(
-  itemId: string,
-  userId: string,
-  rangeDays: number = 30,
-  preloadedItem?: Item,
-  preloadedTimeZone?: string
-): Promise<ItemTrendData | null> {
-  const item =
-    preloadedItem ||
-    (await db.item.findFirst({ where: { id: itemId, userId } }))
-  if (!item || item.type === "TODO") return null
+type TrendCheckInSlice = {
+  date: string
+  status: string
+  actualEnergy?: string | null
+  actionText?: string | null
+  actualAmount?: number | null
+  completionRate?: number | null
+  restReasonTag?: string | null
+  notes?: string | null
+  nextIntent?: string | null
+}
 
-  const timeZone = preloadedTimeZone || (await getUserTimeZone(userId))
-  const endDateStr = formatDateInTimeZone(new Date(), timeZone)
-  const requestedStart = addCalendarDays(endDateStr, -(rangeDays - 1))
-  const createdDate = createdAtCalendarDate(item.createdAt, timeZone)
-  const startDateStr =
-    requestedStart > createdDate ? requestedStart : createdDate
-  const dates = enumerateCalendarDates(startDateStr, endDateStr)
+type PreloadedTrendItem = Item & {
+  checkIns?: TrendCheckInSlice[]
+}
 
-  const checkIns = await db.checkIn.findMany({
-    where: { itemId, date: { gte: startDateStr, lte: endDateStr } },
-    orderBy: { date: "asc" },
-  })
+function canReusePreloadedCheckIns(
+  preloadedCheckIns: TrendCheckInSlice[] | undefined,
+  startDateStr: string
+): preloadedCheckIns is TrendCheckInSlice[] {
+  if (!preloadedCheckIns) return false
+  if (preloadedCheckIns.length < 365) return true
+  let oldestDate = preloadedCheckIns[0]?.date
+  for (const checkIn of preloadedCheckIns) {
+    if (!oldestDate || checkIn.date < oldestDate) {
+      oldestDate = checkIn.date
+    }
+  }
+  return Boolean(oldestDate && oldestDate <= startDateStr)
+}
+
+function buildTrendDailyPoints(
+  dates: string[],
+  item: Item,
+  checkIns: TrendCheckInSlice[]
+): TrendDailyPoint[] {
   const checkInMap = new Map(checkIns.map((checkIn) => [checkIn.date, checkIn]))
 
-  const dailyPoints: TrendDailyPoint[] = dates.map((date) => {
+  return dates.map((date) => {
     const checkIn = checkInMap.get(date)
     return {
       date,
@@ -131,8 +142,14 @@ export async function getItemTrendData(
       isLapsed: checkIn?.status === "LAPSED",
     }
   })
+}
 
+function buildTrendWeeklyPoints(
+  dailyPoints: TrendDailyPoint[],
+  item: Item
+): TrendWeeklyPoint[] {
   const weeklyPoints: TrendWeeklyPoint[] = []
+
   for (let index = 0; index < dailyPoints.length; index += 7) {
     const weekSlice = dailyPoints.slice(index, index + 7)
     if (!weekSlice.length) continue
@@ -157,7 +174,6 @@ export async function getItemTrendData(
       (total, day) => total + (day.actualAmount || 0),
       0
     )
-    const isFullyObserved = recordedDays >= scheduledDays
 
     weeklyPoints.push({
       weekLabel: `W${weeklyPoints.length + 1} (${weekSlice[0].date.slice(5)})`,
@@ -170,7 +186,7 @@ export async function getItemTrendData(
       recordedDays,
       scheduledDays,
       unloggedDays: Math.max(0, scheduledDays - recordedDays),
-      isFullyObserved,
+      isFullyObserved: recordedDays >= scheduledDays,
       totalDaysInWeek: weekSlice.length,
       completionRate:
         scheduledDays > 0
@@ -180,21 +196,100 @@ export async function getItemTrendData(
     })
   }
 
-  const totalCompleted = dailyPoints.filter((day) => day.isCompleted).length
-  const totalRestDays = dailyPoints.filter((day) => day.isRest).length
-  const totalOccurrences = dailyPoints.filter((day) => day.isLapsed).length
-  const totalKeptDays = dailyPoints.filter((day) => day.isKept).length
-  const recordedDays = dailyPoints.filter((day) => day.isLogged).length
-  const totalOutputAmount = dailyPoints.reduce(
-    (total, day) => total + (day.actualAmount || 0),
-    0
-  )
+  return weeklyPoints
+}
+
+function buildTrendSummary(
+  dates: string[],
+  startDateStr: string,
+  endDateStr: string,
+  item: Item,
+  dailyPoints: TrendDailyPoint[],
+  weeklyPoints: TrendWeeklyPoint[]
+): ItemTrendData["summary"] {
+  let totalCompleted = 0
+  let totalRestDays = 0
+  let totalOccurrences = 0
+  let totalKeptDays = 0
+  let recordedDays = 0
+  let totalOutputAmount = 0
+
+  for (const day of dailyPoints) {
+    if (day.isCompleted) totalCompleted++
+    if (day.isRest) totalRestDays++
+    if (day.isLapsed) totalOccurrences++
+    if (day.isKept) totalKeptDays++
+    if (day.isLogged) recordedDays++
+    totalOutputAmount += day.actualAmount || 0
+  }
+
   const scheduledOpportunities =
     item.type === "HABIT"
       ? countScheduledOpportunities(startDateStr, endDateStr, item)
       : dates.length
   const positiveDays =
     item.type === "QUIT_HABIT" ? totalKeptDays : totalCompleted + totalRestDays
+
+  return {
+    totalDays: dates.length,
+    scheduledOpportunities,
+    recordedDays,
+    unloggedScheduledDays: Math.max(0, scheduledOpportunities - recordedDays),
+    fullyObservedZeroWeeks: weeklyPoints.filter(
+      (week) => week.isFullyObserved && week.occurrenceCount === 0
+    ).length,
+    totalCompleted,
+    totalRestDays,
+    totalOccurrences,
+    totalLapses: totalOccurrences,
+    totalKeptDays,
+    completionRate:
+      scheduledOpportunities > 0
+        ? Math.min(100, Math.round((positiveDays / scheduledOpportunities) * 100))
+        : 0,
+    observationRate:
+      scheduledOpportunities > 0
+        ? Math.min(100, Math.round((recordedDays / scheduledOpportunities) * 100))
+        : 0,
+    totalOutputAmount,
+  }
+}
+
+/** Aggregate an item's history without inventing failures before creation. */
+export async function getItemTrendData(
+  itemId: string,
+  userId: string,
+  rangeDays: number = 30,
+  preloadedItem?: PreloadedTrendItem,
+  preloadedTimeZone?: string
+): Promise<ItemTrendData | null> {
+  const item =
+    preloadedItem ||
+    (await db.item.findFirst({ where: { id: itemId, userId } }))
+  if (!item || item.type === "TODO") return null
+
+  const timeZone = preloadedTimeZone || (await getUserTimeZone(userId))
+  const endDateStr = formatDateInTimeZone(new Date(), timeZone)
+  const requestedStart = addCalendarDays(endDateStr, -(rangeDays - 1))
+  const createdDate = createdAtCalendarDate(item.createdAt, timeZone)
+  const startDateStr =
+    requestedStart > createdDate ? requestedStart : createdDate
+  const dates = enumerateCalendarDates(startDateStr, endDateStr)
+
+  const checkIns = canReusePreloadedCheckIns(
+    preloadedItem?.checkIns,
+    startDateStr
+  )
+    ? preloadedItem.checkIns
+        .filter((c) => c.date >= startDateStr && c.date <= endDateStr)
+        .sort((a, b) => a.date.localeCompare(b.date))
+    : await db.checkIn.findMany({
+        where: { itemId, date: { gte: startDateStr, lte: endDateStr } },
+        orderBy: { date: "asc" },
+      })
+
+  const dailyPoints = buildTrendDailyPoints(dates, item, checkIns)
+  const weeklyPoints = buildTrendWeeklyPoints(dailyPoints, item)
 
   return {
     itemId: item.id,
@@ -210,34 +305,13 @@ export async function getItemTrendData(
     endDate: endDateStr,
     dailyPoints,
     weeklyPoints,
-    summary: {
-      totalDays: dates.length,
-      scheduledOpportunities,
-      recordedDays,
-      unloggedScheduledDays: Math.max(0, scheduledOpportunities - recordedDays),
-      fullyObservedZeroWeeks: weeklyPoints.filter(
-        (week) => week.isFullyObserved && week.occurrenceCount === 0
-      ).length,
-      totalCompleted,
-      totalRestDays,
-      totalOccurrences,
-      totalLapses: totalOccurrences,
-      totalKeptDays,
-      completionRate:
-        scheduledOpportunities > 0
-          ? Math.min(
-              100,
-              Math.round((positiveDays / scheduledOpportunities) * 100)
-            )
-          : 0,
-      observationRate:
-        scheduledOpportunities > 0
-          ? Math.min(
-              100,
-              Math.round((recordedDays / scheduledOpportunities) * 100)
-            )
-          : 0,
-      totalOutputAmount,
-    },
+    summary: buildTrendSummary(
+      dates,
+      startDateStr,
+      endDateStr,
+      item,
+      dailyPoints,
+      weeklyPoints
+    ),
   }
 }

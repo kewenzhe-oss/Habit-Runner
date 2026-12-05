@@ -27,97 +27,98 @@ export type QuickAddFormState = {
   toolUrl: string
 }
 
-export function buildQuickAddItemPayload(
-  state: QuickAddFormState
-): PendingNewItemPayload {
-  const payload: PendingNewItemPayload = {
-    priority: state.priority,
-    title: state.title.trim(),
-    whyPrompt: state.whyPrompt.trim() || undefined,
-    type: state.type,
-    layer: state.layer,
-    customCategory: state.finalCategory,
-    categoryId: state.categoryId,
-    colorCode:
-      state.type === "QUIT_HABIT"
-        ? "#EA580C"
-        : state.type === "TODO"
-          ? "#2563EB"
-          : "#10B981",
+const FREQUENCY_MAP: Record<
+  QuickAddFrequency,
+  { days: string; target: number }
+> = {
+  DAILY: { days: "0,1,2,3,4,5,6", target: 7 },
+  WEEKDAYS: { days: "1,2,3,4,5", target: 5 },
+  "3_4_TIMES": { days: "3_4_DAYS", target: 4 },
+  WEEKENDS: { days: "0,6", target: 2 },
+}
+
+const ITEM_COLOR_MAP: Record<QuickAddItemType, string> = {
+  HABIT: "#10B981",
+  QUIT_HABIT: "#EA580C",
+  TODO: "#2563EB",
+}
+
+function resolveDefaultUnitLabel(unitType: QuickAddUnitType, zh: boolean): string {
+  if (unitType === "TIME") return zh ? "分钟" : "minutes"
+  return zh ? "个" : "items"
+}
+
+function formatHabitStepTargets(
+  unitType: QuickAddUnitType,
+  targetAmount: number,
+  unitLabel: string,
+  zh: boolean
+) {
+  if (unitType === "BINARY") {
+    return {
+      high: zh ? "深度完成" : "A deeper session",
+      normal: zh ? "标准完成" : "Completed",
+      low: zh ? "3分钟微行动" : "A small step",
+    }
   }
 
-  const zh = state.locale !== "en"
-  if (state.type === "HABIT") {
-    const frequencyMap: Record<
-      QuickAddFrequency,
-      { days: string; target: number }
-    > = {
-      DAILY: { days: "0,1,2,3,4,5,6", target: 7 },
-      WEEKDAYS: { days: "1,2,3,4,5", target: 5 },
-      "3_4_TIMES": { days: "3_4_DAYS", target: 4 },
-      WEEKENDS: { days: "0,6", target: 2 },
-    }
-    const frequency = frequencyMap[state.targetFrequency]
-    const effectiveUnitLabel =
-      state.unitLabel.trim() ||
-      (state.unitType === "TIME"
-        ? zh
-          ? "分钟"
-          : "minutes"
-        : zh
-          ? "个"
-          : "items")
-    const effectiveTarget =
-      state.unitType === "BINARY" ? null : Number(state.targetAmount) || 1
-    const unitMeta = JSON.stringify({
-      unitType: state.unitType,
-      targetAmount: effectiveTarget,
-      unitLabel: effectiveUnitLabel,
-    })
-    const triggerPrefix = state.triggerCue.trim()
-      ? zh
-        ? `[触发：${state.triggerCue.trim()}] `
-        : `[Cue: ${state.triggerCue.trim()}] `
-      : ""
-    const highTarget =
-      state.unitType === "BINARY"
-        ? zh
-          ? "深度完成"
-          : "A deeper session"
-        : `${Math.round((state.targetAmount || 20) * 1.2)} ${effectiveUnitLabel}`
-    const normalTarget =
-      state.unitType === "BINARY"
-        ? zh
-          ? "标准完成"
-          : "Completed"
-        : `${state.targetAmount || 20} ${effectiveUnitLabel}`
-    const lowTarget =
-      state.unitType === "BINARY"
-        ? zh
-          ? "3分钟微行动"
-          : "A small step"
-        : `${Math.max(1, Math.round((state.targetAmount || 20) * 0.3))} ${effectiveUnitLabel}`
+  const base = targetAmount || 20
+  return {
+    high: `${Math.round(base * 1.2)} ${unitLabel}`,
+    normal: `${base} ${unitLabel}`,
+    low: `${Math.max(1, Math.round(base * 0.3))} ${unitLabel}`,
+  }
+}
 
-    payload.frequencyDays = frequency.days
-    payload.targetPerWeek = frequency.target
-    payload.triggerCue = state.triggerCue.trim() || null
-    payload.unitType = state.unitType
-    payload.targetAmount = effectiveTarget
-    payload.unitLabel = state.unitType === "BINARY" ? null : effectiveUnitLabel
-    payload.actionPresets = [
+function buildHabitFields(
+  state: QuickAddFormState,
+  zh: boolean
+): Partial<PendingNewItemPayload> {
+  const frequency = FREQUENCY_MAP[state.targetFrequency]
+  const effectiveUnitLabel =
+    state.unitLabel.trim() || resolveDefaultUnitLabel(state.unitType, zh)
+  const effectiveTarget =
+    state.unitType === "BINARY" ? null : Number(state.targetAmount) || 1
+  const unitMeta = JSON.stringify({
+    unitType: state.unitType,
+    targetAmount: effectiveTarget,
+    unitLabel: effectiveUnitLabel,
+  })
+  const trimmedCue = state.triggerCue.trim()
+  const triggerPrefix = trimmedCue
+    ? zh
+      ? `[触发：${trimmedCue}] `
+      : `[Cue: ${trimmedCue}] `
+    : ""
+  const title = state.title.trim()
+  const stepTargets = formatHabitStepTargets(
+    state.unitType,
+    state.targetAmount,
+    effectiveUnitLabel,
+    zh
+  )
+
+  return {
+    frequencyDays: frequency.days,
+    targetPerWeek: frequency.target,
+    triggerCue: trimmedCue || null,
+    unitType: state.unitType,
+    targetAmount: effectiveTarget,
+    unitLabel: state.unitType === "BINARY" ? null : effectiveUnitLabel,
+    actionPresets: [
       {
         energyLevel: "HIGH",
-        actionText: `${triggerPrefix}${zh ? "充沛推进" : "More energy"}：${state.title.trim()} (${highTarget})`,
+        actionText: `${triggerPrefix}${zh ? "充沛推进" : "More energy"}：${title} (${stepTargets.high})`,
         description: unitMeta,
       },
       {
         energyLevel: "NORMAL",
-        actionText: `${triggerPrefix}${zh ? "标准执行" : "Regular pace"}：${state.title.trim()} (${normalTarget})`,
+        actionText: `${triggerPrefix}${zh ? "标准执行" : "Regular pace"}：${title} (${stepTargets.normal})`,
         description: unitMeta,
       },
       {
         energyLevel: "LOW",
-        actionText: `${zh ? "微小连接" : "Small step"}：${state.title.trim()} (${lowTarget})`,
+        actionText: `${zh ? "微小连接" : "Small step"}：${title} (${stepTargets.low})`,
         description: unitMeta,
       },
       {
@@ -125,18 +126,27 @@ export function buildQuickAddItemPayload(
         actionText: zh ? "有意识休整恢复与蓄能" : "Rest and recharge",
         description: unitMeta,
       },
-    ]
-  } else if (state.type === "QUIT_HABIT") {
-    const contextDescription = state.contextTags.trim()
-      ? `${zh ? "情境诱因" : "Trigger"}：${state.contextTags.trim()}`
-      : ""
-    const windowDescription = state.highRiskWindow.trim()
-      ? `${zh ? "高风险时段" : "High-risk time"}：${state.highRiskWindow.trim()}`
-      : ""
+    ],
+  }
+}
 
-    payload.quitContext = state.contextTags.trim() || null
-    payload.highRiskWindow = state.highRiskWindow.trim() || null
-    payload.actionPresets = [
+function buildQuitHabitFields(
+  state: QuickAddFormState,
+  zh: boolean
+): Partial<PendingNewItemPayload> {
+  const trimmedContext = state.contextTags.trim()
+  const trimmedWindow = state.highRiskWindow.trim()
+  const contextDescription = trimmedContext
+    ? `${zh ? "情境诱因" : "Trigger"}：${trimmedContext}`
+    : ""
+  const windowDescription = trimmedWindow
+    ? `${zh ? "高风险时段" : "High-risk time"}：${trimmedWindow}`
+    : ""
+
+  return {
+    quitContext: trimmedContext || null,
+    highRiskWindow: trimmedWindow || null,
+    actionPresets: [
       {
         energyLevel: "HIGH",
         actionText: zh
@@ -165,20 +175,51 @@ export function buildQuickAddItemPayload(
         energyLevel: "REST",
         actionText: zh ? "身心放松与主动减压" : "Take time to relax and unwind",
       },
-    ]
-  } else {
-    payload.dueDate = state.dueDate || undefined
-    payload.todoRecurrence = state.todoRecurring
+    ],
   }
+}
 
-  if (state.toolUrl.trim()) {
-    payload.toolLinks = [
-      {
-        title: zh ? "打开关联工具" : "Open linked tool",
-        url: state.toolUrl.trim(),
-      },
-    ]
+function buildTodoFields(
+  state: QuickAddFormState
+): Partial<PendingNewItemPayload> {
+  return {
+    dueDate: state.dueDate || undefined,
+    todoRecurrence: state.todoRecurring,
   }
+}
 
-  return payload
+export function buildQuickAddItemPayload(
+  state: QuickAddFormState
+): PendingNewItemPayload {
+  const zh = state.locale !== "en"
+  const typeFields =
+    state.type === "HABIT"
+      ? buildHabitFields(state, zh)
+      : state.type === "QUIT_HABIT"
+        ? buildQuitHabitFields(state, zh)
+        : buildTodoFields(state)
+
+  const trimmedToolUrl = state.toolUrl.trim()
+
+  return {
+    priority: state.priority,
+    title: state.title.trim(),
+    whyPrompt: state.whyPrompt.trim() || undefined,
+    type: state.type,
+    layer: state.layer,
+    customCategory: state.finalCategory,
+    categoryId: state.categoryId,
+    colorCode: ITEM_COLOR_MAP[state.type],
+    ...typeFields,
+    ...(trimmedToolUrl
+      ? {
+          toolLinks: [
+            {
+              title: zh ? "打开关联工具" : "Open linked tool",
+              url: trimmedToolUrl,
+            },
+          ],
+        }
+      : {}),
+  }
 }

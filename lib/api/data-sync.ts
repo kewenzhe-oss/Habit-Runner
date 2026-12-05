@@ -160,40 +160,65 @@ export async function exportUserData(userId: string): Promise<UserBackupData> {
   }
 }
 
-export async function importUserData(
+async function importCategories(
   userId: string,
-  backup: UserBackupData
-): Promise<{ itemsImported: number; checkInsImported: number }> {
-  // 1. Categories
-  const existingCategories = await db.category.findMany({ where: { userId } })
-  for (const cat of backup.categories || []) {
-    const exists = existingCategories.find((c) => c.name === cat.name)
-    if (!exists) {
-      await db.category.create({
-        data: {
-          userId,
-          name: cat.name,
-          colorCode: cat.colorCode,
-          icon: cat.icon,
-          sortOrder: cat.sortOrder ?? 0,
-        },
-      })
+  categories: UserBackupData["categories"]
+) {
+  if (!categories.length) return
+  const existingCategories = await db.category.findMany({
+    where: { userId },
+    select: { name: true },
+  })
+  const existingNames = new Set(existingCategories.map((c) => c.name))
+  const seenNewNames = new Set<string>()
+  const missingCategories = categories.filter((cat) => {
+    if (existingNames.has(cat.name) || seenNewNames.has(cat.name)) return false
+    seenNewNames.add(cat.name)
+    return true
+  })
+
+  if (missingCategories.length === 0) return
+
+  await db.category.createMany({
+    data: missingCategories.map((cat) => ({
+      userId,
+      name: cat.name,
+      colorCode: cat.colorCode,
+      icon: cat.icon,
+      sortOrder: cat.sortOrder ?? 0,
+    })),
+    skipDuplicates: true,
+  })
+}
+
+async function importItems(
+  userId: string,
+  items: UserBackupData["items"]
+): Promise<{ itemIdMap: Map<string, string>; itemsImported: number }> {
+  const existingItems = await db.item.findMany({
+    where: { userId },
+    select: { id: true, title: true, type: true },
+  })
+  const existingMap = new Map(
+    existingItems.map((i) => [`${i.type}::${i.title}`, i.id])
+  )
+  const itemIdMap = new Map<string, string>()
+  const itemsToCreate: UserBackupData["items"] = []
+
+  for (const item of items) {
+    const key = `${item.type}::${item.title}`
+    const existingId = existingMap.get(key)
+    if (existingId) {
+      itemIdMap.set(item.title, existingId)
+    } else {
+      existingMap.set(key, "__pending__")
+      itemsToCreate.push(item)
     }
   }
 
-  // 2. Items
-  const existingItems = await db.item.findMany({ where: { userId } })
-  const itemIdMap = new Map<string, string>() // title -> id
-  let itemsImported = 0
-
-  for (const item of backup.items || []) {
-    let targetItemId: string
-    const existing = existingItems.find(
-      (i) => i.title === item.title && i.type === item.type
-    )
-
-    if (!existing) {
-      const created = await db.item.create({
+  const createdItems = await Promise.all(
+    itemsToCreate.map((item) =>
+      db.item.create({
         data: {
           userId,
           title: item.title,
@@ -232,72 +257,84 @@ export async function importUserData(
             })),
           },
         },
+        select: { id: true, title: true },
       })
-      targetItemId = created.id
-      itemsImported++
-    } else {
-      targetItemId = existing.id
-    }
-    itemIdMap.set(item.title, targetItemId)
+    )
+  )
+
+  for (const created of createdItems) {
+    itemIdMap.set(created.title, created.id)
   }
 
-  // 3. Check-ins
-  let checkInsImported = 0
-  for (const checkIn of backup.checkIns || []) {
+  return { itemIdMap, itemsImported: createdItems.length }
+}
+
+async function importCheckIns(
+  userId: string,
+  checkIns: UserBackupData["checkIns"],
+  itemIdMap: Map<string, string>
+): Promise<number> {
+  const rows = checkIns.flatMap((checkIn) => {
     const targetItemId = itemIdMap.get(checkIn.itemTitle)
-    if (!targetItemId) continue
-
-    const existingCheckIn = await db.checkIn.findUnique({
-      where: {
-        itemId_date: {
-          itemId: targetItemId,
-          date: checkIn.date,
-        },
+    if (!targetItemId) return []
+    return [
+      {
+        userId,
+        itemId: targetItemId,
+        date: checkIn.date,
+        status: checkIn.status,
+        plannedEnergy: checkIn.plannedEnergy,
+        actualEnergy: checkIn.actualEnergy,
+        actionText: checkIn.actionText,
+        actualAmount: checkIn.actualAmount,
+        completionRate: checkIn.completionRate,
+        restReasonTag: checkIn.restReasonTag,
+        notes: checkIn.notes,
       },
-    })
+    ]
+  })
 
-    if (!existingCheckIn) {
-      await db.checkIn.create({
-        data: {
-          userId,
-          itemId: targetItemId,
-          date: checkIn.date,
-          status: checkIn.status,
-          plannedEnergy: checkIn.plannedEnergy,
-          actualEnergy: checkIn.actualEnergy,
-          actionText: checkIn.actionText,
-          actualAmount: checkIn.actualAmount,
-          completionRate: checkIn.completionRate,
-          restReasonTag: checkIn.restReasonTag,
-          notes: checkIn.notes,
-        },
-      })
-      checkInsImported++
-    }
-  }
+  if (rows.length === 0) return 0
 
-  // 4. Daily Energy
-  for (const energy of backup.dailyEnergyStates || []) {
-    const existing = await db.dailyEnergyState.findUnique({
-      where: {
-        userId_date: {
-          userId,
-          date: energy.date,
-        },
-      },
-    })
+  const result = await db.checkIn.createMany({
+    data: rows,
+    skipDuplicates: true,
+  })
+  return result.count
+}
 
-    if (!existing) {
-      await db.dailyEnergyState.create({
-        data: {
-          userId,
-          date: energy.date,
-          energyLevel: energy.energyLevel,
-          note: energy.note,
-        },
-      })
-    }
-  }
+async function importDailyEnergyStates(
+  userId: string,
+  dailyEnergyStates: UserBackupData["dailyEnergyStates"]
+) {
+  if (!dailyEnergyStates.length) return
+
+  await db.dailyEnergyState.createMany({
+    data: dailyEnergyStates.map((energy) => ({
+      userId,
+      date: energy.date,
+      energyLevel: energy.energyLevel,
+      note: energy.note,
+    })),
+    skipDuplicates: true,
+  })
+}
+
+export async function importUserData(
+  userId: string,
+  backup: UserBackupData
+): Promise<{ itemsImported: number; checkInsImported: number }> {
+  await importCategories(userId, backup.categories || [])
+
+  const { itemIdMap, itemsImported } = await importItems(
+    userId,
+    backup.items || []
+  )
+
+  const [checkInsImported] = await Promise.all([
+    importCheckIns(userId, backup.checkIns || [], itemIdMap),
+    importDailyEnergyStates(userId, backup.dailyEnergyStates || []),
+  ])
 
   return { itemsImported, checkInsImported }
 }

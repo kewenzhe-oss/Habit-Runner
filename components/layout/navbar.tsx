@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import dynamic from "next/dynamic"
 import Image from "next/image"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
@@ -9,10 +10,17 @@ import { User } from "next-auth"
 import { siteConfig } from "@/config/site"
 import { getDictionary, Locale, useI18n } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
-import { QuickAddHabitModal } from "@/components/dashboard/quick-add-habit-modal"
 import { Icons } from "@/components/icons"
 import { NavigationPending } from "@/components/layout/navigation-pending"
 import { UserNavDisplay } from "@/components/user/user-nav-display"
+
+const QuickAddHabitModal = dynamic(
+  () =>
+    import("@/components/dashboard/quick-add-habit-modal").then(
+      (mod) => mod.QuickAddHabitModal
+    ),
+  { ssr: false }
+)
 
 interface NavbarProps extends React.HTMLAttributes<HTMLDivElement> {
   user: Pick<User, "name" | "image" | "email">
@@ -30,6 +38,8 @@ export default function Navbar({
   const pathname = usePathname()
   const router = useRouter()
   const i18n = useI18n()
+  const [quickAddOpen, setQuickAddOpen] = React.useState(false)
+  const [quickAddMounted, setQuickAddMounted] = React.useState(false)
 
   // If explicitly passed (e.g. public frontpage layout), use that fixed dictionary.
   // Otherwise use the active App operation environment dictionary.
@@ -142,19 +152,25 @@ export default function Navbar({
 
           {/* Right user nav & Quick Add */}
           <div className="flex items-center gap-3">
-            <QuickAddHabitModal
-              isAuthenticated={isAuthenticated}
-              onSuccess={() => router.refresh()}
-              trigger={
-                <button
-                  type="button"
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 active:bg-primary/80"
-                >
-                  <Icons.add className="h-3.5 w-3.5" />
-                  <span>{dict.nav.actions.addItem}</span>
-                </button>
-              }
-            />
+            <button
+              type="button"
+              onClick={() => {
+                setQuickAddMounted(true)
+                setQuickAddOpen(true)
+              }}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 active:bg-primary/80"
+            >
+              <Icons.add className="h-3.5 w-3.5" />
+              <span>{dict.nav.actions.addItem}</span>
+            </button>
+            {quickAddMounted && (
+              <QuickAddHabitModal
+                open={quickAddOpen}
+                onOpenChange={setQuickAddOpen}
+                isAuthenticated={isAuthenticated}
+                onSuccess={() => router.refresh()}
+              />
+            )}
             <UserNavDisplay
               isAuthenticated={isAuthenticated}
               user={{

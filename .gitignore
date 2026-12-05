@@ -63,3 +63,6 @@ firebase-debug.*.log
 **/.impeccable/live/annotations/
 **/.impeccable/live/cache/
 **/.impeccable/live/*.png
+
+# repowise local index
+.repowise/

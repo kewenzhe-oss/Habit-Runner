@@ -11,6 +11,144 @@ import { deriveHabitCheckIn, HabitCheckInInput } from "@/lib/domain/checkin"
 import { addCalendarDays, getCalendarWeekDates } from "@/lib/domain/date"
 import { isFlexibleSchedule, isScheduledDate } from "@/lib/domain/schedule"
 
+type ItemStreakTarget = {
+  createdAt: Date
+  frequencyDays?: string | null
+  targetPerWeek?: number | null
+}
+
+type CheckInRecordSlice = {
+  date: string
+  status: string
+}
+
+type StreakSummary = {
+  actionStreak: number
+  rhythmStreak: number
+  longestActionStreak: number
+  maintainedDays: number
+}
+
+const EMPTY_STREAKS: StreakSummary = {
+  actionStreak: 0,
+  rhythmStreak: 0,
+  longestActionStreak: 0,
+  maintainedDays: 0,
+}
+
+function computeMaintainedDays(sortedDescCheckIns: CheckInRecordSlice[]): number {
+  let maintainedDays = 0
+  for (const c of sortedDescCheckIns) {
+    if (c.status === "KEPT") {
+      maintainedDays++
+    } else if (c.status === "LAPSED") {
+      break // current unbroken streak stops at first lapse
+    }
+  }
+  return maintainedDays
+}
+
+function computeFlexibleStreaks(
+  sortedDescCheckIns: CheckInRecordSlice[],
+  maintainedDays: number
+): StreakSummary {
+  let actionStreak = 0
+  let rhythmStreak = 0
+  for (const checkIn of sortedDescCheckIns) {
+    if (checkIn.status === "COMPLETED" || checkIn.status === "KEPT") {
+      actionStreak++
+      rhythmStreak++
+    } else if (checkIn.status === "REST") {
+      rhythmStreak++
+    } else {
+      break
+    }
+  }
+  return {
+    actionStreak,
+    rhythmStreak,
+    longestActionStreak: actionStreak,
+    maintainedDays,
+  }
+}
+
+function computeScheduledStreaks(
+  item: ItemStreakTarget,
+  checkInMap: Map<string, CheckInRecordSlice>,
+  todayStr: string,
+  maintainedDays: number
+): StreakSummary {
+  let actionStreak = 0
+  let rhythmStreak = 0
+  let longestActionStreak = 0
+  let checkDateStr = todayStr
+
+  // If today has no record yet, start checking from yesterday so we don't prematurely report 0
+  if (!checkInMap.get(todayStr) && isScheduledDate(todayStr, item)) {
+    checkDateStr = addCalendarDays(checkDateStr, -1)
+  }
+
+  let streakActive = true
+  let rhythmActive = true
+  let currentRun = 0
+
+  for (let i = 0; i < 120; i++) {
+    const dStr = checkDateStr
+    checkDateStr = addCalendarDays(checkDateStr, -1)
+    if (!isScheduledDate(dStr, item)) {
+      continue
+    }
+
+    const c = checkInMap.get(dStr)
+    if (c && (c.status === "COMPLETED" || c.status === "KEPT")) {
+      if (streakActive) actionStreak++
+      if (rhythmActive) rhythmStreak++
+      currentRun++
+      if (currentRun > longestActionStreak) longestActionStreak = currentRun
+    } else if (c && c.status === "REST") {
+      // Rest preserves Rhythm Streak, pauses Action Streak without resetting
+      if (rhythmActive) rhythmStreak++
+      currentRun = 0
+    } else {
+      streakActive = false
+      rhythmActive = false
+      currentRun = 0
+    }
+  }
+
+  return {
+    actionStreak,
+    rhythmStreak,
+    longestActionStreak: Math.max(longestActionStreak, actionStreak),
+    maintainedDays,
+  }
+}
+
+function computeItemStreaks(
+  item: ItemStreakTarget,
+  checkIns: CheckInRecordSlice[],
+  todayStr: string
+): StreakSummary {
+  if (checkIns.length === 0) {
+    return { ...EMPTY_STREAKS }
+  }
+
+  const checkInMap = new Map<string, CheckInRecordSlice>()
+  for (const c of checkIns) {
+    checkInMap.set(c.date, c)
+  }
+
+  const sortedDesc = [...checkIns].sort((a, b) => b.date.localeCompare(a.date))
+  const maintainedDays = computeMaintainedDays(sortedDesc)
+
+  // Flexible schedules are occurrence based: unplanned days do not create a false break.
+  if (isFlexibleSchedule(item.frequencyDays)) {
+    return computeFlexibleStreaks(sortedDesc, maintainedDays)
+  }
+
+  return computeScheduledStreaks(item, checkInMap, todayStr, maintainedDays)
+}
+
 /**
  * Calculates Action Streak and Rhythm Streak for an item
  */
@@ -18,19 +156,10 @@ export async function calculateItemStreaks(
   itemId: string,
   todayStr: string,
   preloaded?: {
-    item?: {
-      createdAt: Date
-      frequencyDays?: string | null
-      targetPerWeek?: number | null
-    }
-    checkIns?: Array<{ date: string; status: string }>
+    item?: ItemStreakTarget
+    checkIns?: CheckInRecordSlice[]
   }
-): Promise<{
-  actionStreak: number
-  rhythmStreak: number
-  longestActionStreak: number
-  maintainedDays: number
-}> {
+): Promise<StreakSummary> {
   const item = preloaded?.item
     ? preloaded.item
     : await db.item.findUnique({
@@ -38,12 +167,7 @@ export async function calculateItemStreaks(
         select: { createdAt: true, frequencyDays: true, targetPerWeek: true },
       })
   if (!item) {
-    return {
-      actionStreak: 0,
-      rhythmStreak: 0,
-      longestActionStreak: 0,
-      maintainedDays: 0,
-    }
+    return { ...EMPTY_STREAKS }
   }
 
   const checkIns = preloaded?.checkIns
@@ -57,112 +181,7 @@ export async function calculateItemStreaks(
         take: 120, // look back 120 checkin days
       })
 
-  if (checkIns.length === 0) {
-    return {
-      actionStreak: 0,
-      rhythmStreak: 0,
-      longestActionStreak: 0,
-      maintainedDays: 0,
-    }
-  }
-
-  // Map of date string to checkin
-  const checkInMap = new Map<string, (typeof checkIns)[0]>()
-  checkIns.forEach((c) => checkInMap.set(c.date, c))
-
-  // Calculate Quit Habit maintained days
-  let maintainedDays = 0
-  const sortedDates = [...checkIns].sort((a, b) => b.date.localeCompare(a.date))
-  for (const c of sortedDates) {
-    if (c.status === "KEPT") {
-      maintainedDays++
-    } else if (c.status === "LAPSED") {
-      break // current unbroken streak stops at first lapse
-    }
-  }
-
-  // Flexible schedules are occurrence based: unplanned days do not create a false break.
-  if (isFlexibleSchedule(item.frequencyDays)) {
-    let actionStreak = 0
-    let rhythmStreak = 0
-    for (const checkIn of sortedDates) {
-      if (checkIn.status === "COMPLETED" || checkIn.status === "KEPT") {
-        actionStreak++
-        rhythmStreak++
-      } else if (checkIn.status === "REST") {
-        rhythmStreak++
-      } else {
-        break
-      }
-    }
-    return {
-      actionStreak,
-      rhythmStreak,
-      longestActionStreak: actionStreak,
-      maintainedDays,
-    }
-  }
-
-  // Calculate Action Streak & Rhythm Streak on scheduled calendar days.
-  let actionStreak = 0
-  let rhythmStreak = 0
-  let longestActionStreak = 0
-
-  // Start from today or yesterday
-  let checkDateStr = todayStr
-
-  // If today has no record yet, start checking from yesterday so we don't prematurely report 0
-  const todayRecord = checkInMap.get(todayStr)
-  if (!todayRecord && isScheduledDate(todayStr, item)) {
-    checkDateStr = addCalendarDays(checkDateStr, -1)
-  }
-
-  let streakActive = true
-  let rhythmActive = true
-  let tempLongest = 0
-  let currentRun = 0
-
-  // Check past 120 continuous days
-  for (let i = 0; i < 120; i++) {
-    const dStr = checkDateStr
-    if (!isScheduledDate(dStr, item)) {
-      checkDateStr = addCalendarDays(checkDateStr, -1)
-      continue
-    }
-    const c = checkInMap.get(dStr)
-
-    if (c) {
-      if (c.status === "COMPLETED" || c.status === "KEPT") {
-        if (streakActive) actionStreak++
-        if (rhythmActive) rhythmStreak++
-        currentRun++
-        if (currentRun > longestActionStreak) longestActionStreak = currentRun
-      } else if (c.status === "REST") {
-        // Rest preserves Rhythm Streak, pauses Action Streak without resetting
-        if (rhythmActive) rhythmStreak++
-        currentRun = 0
-      } else {
-        // Lapsed / Skipped terminates current active streaks
-        streakActive = false
-        rhythmActive = false
-        currentRun = 0
-      }
-    } else {
-      // Missing day terminates active streaks
-      streakActive = false
-      rhythmActive = false
-      currentRun = 0
-    }
-
-    checkDateStr = addCalendarDays(checkDateStr, -1)
-  }
-
-  return {
-    actionStreak,
-    rhythmStreak,
-    longestActionStreak: Math.max(longestActionStreak, actionStreak),
-    maintainedDays,
-  }
+  return computeItemStreaks(item, checkIns, todayStr)
 }
 
 /**
@@ -294,6 +313,223 @@ export async function recordQuitStatus(
   return { ...checkIn, streaks }
 }
 
+type DashboardCheckInRow = {
+  id: string
+  itemId: string
+  date: string
+  updatedAt: Date
+  status: string
+  actualEnergy: string | null
+  actionText: string | null
+  actualAmount: number | null
+  completionRate: number | null
+  restReasonTag: string | null
+  notes: string | null
+  nextIntent: string | null
+}
+
+function indexDashboardCheckIns(
+  windowCheckIns: DashboardCheckInRow[],
+  dateStr: string,
+  mondayStr: string,
+  sundayStr: string,
+  yesterdayStr: string
+) {
+  const checkInMap = new Map<string, DashboardCheckInRow>()
+  const recentCheckInMap = new Map<string, DashboardCheckInRow>()
+  const nextIntentMap = new Map<string, string>()
+  const completedThisWeekItemIds = new Set<string>()
+
+  for (const c of windowCheckIns) {
+    if (c.date >= mondayStr && c.date <= sundayStr) {
+      recentCheckInMap.set(`${c.itemId}_${c.date}`, c)
+      if (c.date === dateStr) {
+        checkInMap.set(c.itemId, c)
+      }
+      if (c.status === "COMPLETED") {
+        completedThisWeekItemIds.add(c.itemId)
+      }
+    }
+    if (c.date === yesterdayStr && c.nextIntent) {
+      nextIntentMap.set(c.itemId, c.nextIntent)
+    }
+  }
+
+  return {
+    checkInMap,
+    recentCheckInMap,
+    nextIntentMap,
+    completedThisWeekItemIds,
+  }
+}
+
+function filterVisibleDashboardItems(
+  allItems: Awaited<ReturnType<typeof getUserItems>>,
+  completedThisWeekItemIds: Set<string>,
+  checkInMap: Map<string, DashboardCheckInRow>
+) {
+  return allItems.filter(
+    (item) =>
+      item.status === "ACTIVE" ||
+      (item.type === "TODO" &&
+        item.status === "COMPLETED" &&
+        (completedThisWeekItemIds.has(item.id) ||
+          checkInMap.get(item.id)?.status === "COMPLETED"))
+  )
+}
+
+function groupCheckIns120ByItem(
+  batchCheckIns120: Array<{ itemId: string; date: string; status: string }>
+) {
+  const grouped = new Map<string, CheckInRecordSlice[]>()
+  for (const c of batchCheckIns120) {
+    const list = grouped.get(c.itemId)
+    if (list) {
+      list.push(c)
+    } else {
+      grouped.set(c.itemId, [c])
+    }
+  }
+  return grouped
+}
+
+function buildTodayItemDTO(
+  item: Awaited<ReturnType<typeof getUserItems>>[number],
+  ctx: {
+    dateStr: string
+    weekDates: string[]
+    currentEnergy: EnergyLevel
+    checkInMap: Map<string, DashboardCheckInRow>
+    recentCheckInMap: Map<string, DashboardCheckInRow>
+    nextIntentMap: Map<string, string>
+    item120CheckInsMap: Map<string, CheckInRecordSlice[]>
+  }
+): TodayItemDTO {
+  const {
+    dateStr,
+    weekDates,
+    currentEnergy,
+    checkInMap,
+    recentCheckInMap,
+    nextIntentMap,
+    item120CheckInsMap,
+  } = ctx
+
+  const checkIn = checkInMap.get(item.id)
+  const matchingPreset = item.actionPresets.find(
+    (p) => p.energyLevel === currentEnergy
+  )
+  const normalPreset = item.actionPresets.find(
+    (p) => p.energyLevel === "NORMAL"
+  )
+  const recommendedAction =
+    matchingPreset?.actionText || normalPreset?.actionText || item.title
+
+  const matchingTool =
+    item.toolLinks.find((t) => t.energyLevel === currentEnergy) ||
+    item.toolLinks.find((t) => !t.energyLevel) ||
+    item.toolLinks[0] ||
+    null
+
+  const streaks = computeItemStreaks(
+    item,
+    item120CheckInsMap.get(item.id) || [],
+    dateStr
+  )
+
+  const recent7Days = weekDates.map((d, idx) => {
+    const c = recentCheckInMap.get(`${item.id}_${d}`)
+    return {
+      date: d,
+      dayOfWeek: idx + 1, // 1 is Mon, 7 is Sun
+      status: (c?.status as CheckInStatus) || null,
+      actualEnergy: (c?.actualEnergy as EnergyLevel) || null,
+      isScheduled: isScheduledDate(d, item),
+      isToday: d === dateStr,
+      isFuture: d > dateStr,
+    }
+  })
+
+  return {
+    id: item.id,
+    priority: item.priority,
+    sortOrder: item.sortOrder,
+    createdAt: item.createdAt.toISOString(),
+    updatedAt: item.updatedAt.toISOString(),
+    title: item.title,
+    whyPrompt: item.whyPrompt,
+    type: item.type,
+    layer: item.layer,
+    customCategory: item.category?.name || item.customCategory || null,
+    status: item.status,
+    colorCode: item.colorCode,
+    dueDate: item.dueDate,
+    todoRecurrence: item.todoRecurrence || item.frequencyDays,
+    unitType: item.unitType || null,
+    targetAmount: item.targetAmount || null,
+    unitLabel: item.unitLabel || null,
+    recommendedAction,
+    actionPresets: item.actionPresets,
+    recommendedTool: matchingTool,
+    toolLinks: item.toolLinks,
+    tomorrowHint: nextIntentMap.get(item.id) || null,
+    todayCheckIn: checkIn
+      ? {
+          id: checkIn.id,
+          updatedAt: checkIn.updatedAt.toISOString(),
+          status: checkIn.status as CheckInStatus,
+          actualEnergy: checkIn.actualEnergy as EnergyLevel,
+          actionText: checkIn.actionText,
+          actualAmount: checkIn.actualAmount || null,
+          completionRate: checkIn.completionRate || null,
+          restReasonTag: checkIn.restReasonTag || null,
+          notes: checkIn.notes,
+          nextIntent: checkIn.nextIntent || null,
+        }
+      : null,
+    actionStreak: streaks.actionStreak,
+    rhythmStreak: streaks.rhythmStreak,
+    maintainedDays: streaks.maintainedDays,
+    recent7Days,
+  }
+}
+
+function computeDashboardStats(itemDTOs: TodayItemDTO[]) {
+  let totalActiveHabits = 0
+  let totalActiveQuits = 0
+  let totalPendingTodos = 0
+  let completedTodayCount = 0
+  let restTodayCount = 0
+
+  for (const item of itemDTOs) {
+    if (item.type === "HABIT") {
+      totalActiveHabits++
+    } else if (item.type === "QUIT_HABIT") {
+      totalActiveQuits++
+    } else if (
+      item.type === "TODO" &&
+      (!item.todayCheckIn || item.todayCheckIn.status !== "COMPLETED")
+    ) {
+      totalPendingTodos++
+    }
+
+    const status = item.todayCheckIn?.status
+    if (status === "COMPLETED" || status === "KEPT") {
+      completedTodayCount++
+    } else if (status === "REST") {
+      restTodayCount++
+    }
+  }
+
+  return {
+    totalActiveHabits,
+    totalActiveQuits,
+    totalPendingTodos,
+    completedTodayCount,
+    restTodayCount,
+  }
+}
+
 /**
  * Aggregates Today Dashboard data with dynamic action text
  */
@@ -340,179 +576,43 @@ export async function getTodayDashboardData(
     ])
 
   const currentEnergy: EnergyLevel = dailyEnergyState?.energyLevel || "NORMAL"
-  const recentCheckIns = windowCheckIns.filter(
-    (c) => c.date >= mondayStr && c.date <= sundayStr
+  const {
+    checkInMap,
+    recentCheckInMap,
+    nextIntentMap,
+    completedThisWeekItemIds,
+  } = indexDashboardCheckIns(
+    windowCheckIns as DashboardCheckInRow[],
+    dateStr,
+    mondayStr,
+    sundayStr,
+    yesterdayStr
   )
 
-  const checkInMap = new Map<string, (typeof recentCheckIns)[0]>()
-  const recentCheckInMap = new Map<string, (typeof recentCheckIns)[0]>()
-
-  recentCheckIns.forEach((c) => {
-    recentCheckInMap.set(`${c.itemId}_${c.date}`, c)
-    if (c.date === dateStr) {
-      checkInMap.set(c.itemId, c)
-    }
-  })
-
-  const yesterdayCheckIns = windowCheckIns.filter(
-    (c) => c.date === yesterdayStr && c.nextIntent
+  const items = filterVisibleDashboardItems(
+    allItems,
+    completedThisWeekItemIds,
+    checkInMap
   )
-  const nextIntentMap = new Map<string, string>()
-  yesterdayCheckIns.forEach((c) => {
-    if (c.nextIntent) nextIntentMap.set(c.itemId, c.nextIntent)
-  })
+  const item120CheckInsMap = groupCheckIns120ByItem(batchCheckIns120)
 
-  // For completed TODOs, retain those completed within the current natural week or today.
-  // Older completed items are archived to keep the dashboard focused.
-  const completedThisWeekItemIds = new Set(
-    recentCheckIns.filter((c) => c.status === "COMPLETED").map((c) => c.itemId)
-  )
-
-  const items = allItems.filter(
-    (item) =>
-      item.status === "ACTIVE" ||
-      (item.type === "TODO" &&
-        item.status === "COMPLETED" &&
-        (completedThisWeekItemIds.has(item.id) ||
-          checkInMap.get(item.id)?.status === "COMPLETED"))
-  )
-
-  const item120CheckInsMap = new Map<
-    string,
-    Array<{ date: string; status: string }>
-  >()
-  batchCheckIns120.forEach((c) => {
-    let list = item120CheckInsMap.get(c.itemId)
-    if (!list) {
-      list = []
-      item120CheckInsMap.set(c.itemId, list)
-    }
-    list.push(c)
-  })
-
-  // 4. Map to TodayItemDTO with dynamic action text matching current energy
-  const itemDTOs: TodayItemDTO[] = await Promise.all(
-    items.map(async (item) => {
-      const checkIn = checkInMap.get(item.id)
-
-      // Find preset for current energy
-      const matchingPreset = item.actionPresets.find(
-        (p) => p.energyLevel === currentEnergy
-      )
-      const normalPreset = item.actionPresets.find(
-        (p) => p.energyLevel === "NORMAL"
-      )
-
-      const recommendedAction =
-        matchingPreset?.actionText || normalPreset?.actionText || item.title
-
-      // Find recommended tool
-      const matchingTool =
-        item.toolLinks.find((t) => t.energyLevel === currentEnergy) ||
-        item.toolLinks.find((t) => !t.energyLevel) ||
-        item.toolLinks[0] ||
-        null
-
-      // Calculate streak metrics with preloaded item & checkins (in-memory O(1) DB cost)
-      const streaks = await calculateItemStreaks(item.id, dateStr, {
-        item,
-        checkIns: item120CheckInsMap.get(item.id) || [],
-      })
-
-      // Map natural calendar week (Mon-Sun) trace
-      const recent7Days = weekDates.map((d, idx) => {
-        const c = recentCheckInMap.get(`${item.id}_${d}`)
-        const isToday = d === dateStr
-        const isFuture = d > dateStr
-        return {
-          date: d,
-          dayOfWeek: idx + 1, // 1 is Mon, 7 is Sun
-          status: (c?.status as CheckInStatus) || null,
-          actualEnergy: (c?.actualEnergy as EnergyLevel) || null,
-          isScheduled: isScheduledDate(d, item),
-          isToday,
-          isFuture,
-        }
-      })
-
-      return {
-        id: item.id,
-        priority: item.priority,
-        sortOrder: item.sortOrder,
-        createdAt: item.createdAt.toISOString(),
-        updatedAt: item.updatedAt.toISOString(),
-        title: item.title,
-        whyPrompt: item.whyPrompt,
-        type: item.type,
-        layer: item.layer,
-        customCategory: item.category?.name || item.customCategory || null,
-        status: item.status,
-        colorCode: item.colorCode,
-        dueDate: item.dueDate,
-        todoRecurrence: item.todoRecurrence || item.frequencyDays,
-        unitType: item.unitType || null,
-        targetAmount: item.targetAmount || null,
-        unitLabel: item.unitLabel || null,
-        recommendedAction,
-        actionPresets: item.actionPresets,
-        recommendedTool: matchingTool,
-        toolLinks: item.toolLinks,
-        tomorrowHint: nextIntentMap.get(item.id) || null,
-        todayCheckIn: checkIn
-          ? {
-              id: checkIn.id,
-              updatedAt: checkIn.updatedAt.toISOString(),
-              status: checkIn.status as CheckInStatus,
-              actualEnergy: checkIn.actualEnergy as EnergyLevel,
-              actionText: checkIn.actionText,
-              actualAmount: checkIn.actualAmount || null,
-              completionRate: checkIn.completionRate || null,
-              restReasonTag: checkIn.restReasonTag || null,
-              notes: checkIn.notes,
-              nextIntent: checkIn.nextIntent || null,
-            }
-          : null,
-        actionStreak: streaks.actionStreak,
-        rhythmStreak: streaks.rhythmStreak,
-        maintainedDays: streaks.maintainedDays,
-        recent7Days,
-      }
+  const itemDTOs = items.map((item) =>
+    buildTodayItemDTO(item, {
+      dateStr,
+      weekDates,
+      currentEnergy,
+      checkInMap,
+      recentCheckInMap,
+      nextIntentMap,
+      item120CheckInsMap,
     })
   )
-
-  // 5. Compute summary stats
-  const totalActiveHabits = itemDTOs.filter((i) => i.type === "HABIT").length
-  const totalActiveQuits = itemDTOs.filter(
-    (i) => i.type === "QUIT_HABIT"
-  ).length
-  const totalPendingTodos = itemDTOs.filter(
-    (i) =>
-      i.type === "TODO" &&
-      (!i.todayCheckIn || i.todayCheckIn.status !== "COMPLETED")
-  ).length
-
-  const completedTodayCount = itemDTOs.filter(
-    (i) =>
-      i.todayCheckIn &&
-      (i.todayCheckIn.status === "COMPLETED" ||
-        i.todayCheckIn.status === "KEPT")
-  ).length
-
-  const restTodayCount = itemDTOs.filter(
-    (i) => i.todayCheckIn && i.todayCheckIn.status === "REST"
-  ).length
 
   return {
     date: dateStr,
     dailyEnergy: dailyEnergyState?.energyLevel || null,
     dailyEnergyNote: dailyEnergyState?.note,
     items: itemDTOs,
-    stats: {
-      totalActiveHabits,
-      totalActiveQuits,
-      totalPendingTodos,
-      completedTodayCount,
-      restTodayCount,
-    },
+    stats: computeDashboardStats(itemDTOs),
   }
 }

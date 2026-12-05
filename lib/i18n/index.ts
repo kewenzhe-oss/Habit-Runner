@@ -20,9 +20,6 @@ import enItem from "@/messages/en/item.json"
 
 export type Locale = "zh" | "en"
 
-export const PUBLIC_LOCALE: Locale = "en"
-export const DEFAULT_APP_LOCALE: Locale = "zh"
-
 export const dictionaries = {
   zh: {
     common: zhCommon,

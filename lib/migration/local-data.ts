@@ -90,6 +90,55 @@ export function sanitizeItemPayload(raw: any): LocalItemPayload | null {
   return null
 }
 
+function readStoredArray(storage: Storage, key: string): unknown[] {
+  try {
+    const raw = safeGetItem(storage, key)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+function parsePendingDraftRecord(storage: Storage): LocalItemRecord | null {
+  try {
+    const rawPending = safeGetItem(storage, PENDING_NEW_ITEM_KEY)
+    if (!rawPending) return null
+    const parsed = JSON.parse(rawPending)
+    const payload = sanitizeItemPayload(parsed)
+    if (!payload) return null
+    return {
+      localId: `pending_${parsed.createdAt || Date.now()}`,
+      payload,
+      createdAt: parsed.createdAt || Date.now(),
+      migrated: false,
+      source: "草稿暂存",
+    }
+  } catch {
+    return null
+  }
+}
+
+function toLocalItemRecord(
+  rawItem: any,
+  listKey: string,
+  index: number
+): LocalItemRecord | null {
+  if (rawItem?.migrated === true) return null
+  const payload = sanitizeItemPayload(rawItem)
+  if (!payload) return null
+
+  return {
+    localId:
+      rawItem.id || rawItem.localId || `local_${listKey}_${index}_${Date.now()}`,
+    payload,
+    createdAt: rawItem.createdAt || Date.now(),
+    migrated: false,
+    source: "本地创建",
+  }
+}
+
 /**
  * Retrieves all pending un-migrated local items from LocalStorage across supported keys.
  */
@@ -102,63 +151,25 @@ export function getPendingLocalData(
   const seenKeys = new Set<string>()
 
   // 1. Check pending_new_item draft
-  try {
-    const rawPending = safeGetItem(storage, PENDING_NEW_ITEM_KEY)
-    if (rawPending) {
-      const parsed = JSON.parse(rawPending)
-      const payload = sanitizeItemPayload(parsed)
-      if (payload) {
-        const uniqueKey = `${payload.type}:${payload.title.trim().toLowerCase()}`
-        seenKeys.add(uniqueKey)
-        records.push({
-          localId: `pending_${parsed.createdAt || Date.now()}`,
-          payload,
-          createdAt: parsed.createdAt || Date.now(),
-          migrated: false,
-          source: "草稿暂存",
-        })
-      }
-    }
-  } catch {
-    // Ignore corrupt pending item
+  const draftRecord = parsePendingDraftRecord(storage)
+  if (draftRecord) {
+    const uniqueKey = `${draftRecord.payload.type}:${draftRecord.payload.title.trim().toLowerCase()}`
+    seenKeys.add(uniqueKey)
+    records.push(draftRecord)
   }
 
   // 2. Check habit_runner_local_items and fallback local_items
-  const listKeys = [LOCAL_ITEMS_KEY, LEGACY_LOCAL_ITEMS_KEY]
-  for (const listKey of listKeys) {
-    try {
-      const rawList = safeGetItem(storage, listKey)
-      if (rawList) {
-        const parsedList = JSON.parse(rawList)
-        if (Array.isArray(parsedList)) {
-          for (let i = 0; i < parsedList.length; i++) {
-            const rawItem = parsedList[i]
-            if (rawItem?.migrated === true) continue
+  for (const listKey of [LOCAL_ITEMS_KEY, LEGACY_LOCAL_ITEMS_KEY]) {
+    const parsedList = readStoredArray(storage, listKey)
+    for (let i = 0; i < parsedList.length; i++) {
+      const record = toLocalItemRecord(parsedList[i], listKey, i)
+      if (!record) continue
 
-            const payload = sanitizeItemPayload(rawItem)
-            if (payload) {
-              const uniqueKey = `${payload.type}:${payload.title.trim().toLowerCase()}`
-              // Avoid exact duplicate from same storage load
-              const localId =
-                rawItem.id ||
-                rawItem.localId ||
-                `local_${listKey}_${i}_${Date.now()}`
-              if (!seenKeys.has(uniqueKey)) {
-                seenKeys.add(uniqueKey)
-                records.push({
-                  localId,
-                  payload,
-                  createdAt: rawItem.createdAt || Date.now(),
-                  migrated: false,
-                  source: "本地创建",
-                })
-              }
-            }
-          }
-        }
-      }
-    } catch {
-      // Ignore corrupt list item
+      const uniqueKey = `${record.payload.type}:${record.payload.title.trim().toLowerCase()}`
+      if (seenKeys.has(uniqueKey)) continue
+
+      seenKeys.add(uniqueKey)
+      records.push(record)
     }
   }
 
@@ -174,28 +185,18 @@ export function getPendingLocalCheckIns(
   if (!storage) return []
 
   const checkIns: LocalCheckInRecord[] = []
-  const keys = [LOCAL_CHECKINS_KEY, LEGACY_LOCAL_CHECKINS_KEY]
 
-  for (const key of keys) {
-    try {
-      const raw = safeGetItem(storage, key)
-      if (raw) {
-        const parsed = JSON.parse(raw)
-        if (Array.isArray(parsed)) {
-          for (const item of parsed) {
-            const valid = localCheckInSchema.safeParse(item)
-            if (valid.success) {
-              checkIns.push({
-                ...valid.data,
-                localItemId: item.localItemId || item.itemId,
-                itemTitle: item.itemTitle || item.title,
-              })
-            }
-          }
-        }
-      }
-    } catch {
-      // Ignore corrupted check-in data
+  for (const key of [LOCAL_CHECKINS_KEY, LEGACY_LOCAL_CHECKINS_KEY]) {
+    const parsed = readStoredArray(storage, key)
+    for (const item of parsed) {
+      const valid = localCheckInSchema.safeParse(item)
+      if (!valid.success) continue
+      const raw = item as Record<string, any>
+      checkIns.push({
+        ...valid.data,
+        localItemId: raw.localItemId || raw.itemId,
+        itemTitle: raw.itemTitle || raw.title,
+      })
     }
   }
 

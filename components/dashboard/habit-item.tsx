@@ -40,6 +40,26 @@ interface HabitItemProps {
 const WEEKDAY_SHORT_ZH = ["一", "二", "三", "四", "五", "六", "日"]
 const WEEKDAY_SHORT_EN = ["M", "T", "W", "T", "F", "S", "S"]
 
+function describeTraceDay(day: ItemRecentDayStatus, locale: string): string {
+  const isZh = locale === "zh"
+  if (day.status === "COMPLETED" || day.status === "KEPT") {
+    return isZh ? "已完成" : "Done"
+  }
+  if (day.status === "REST") {
+    return isZh ? "休整" : "Rest"
+  }
+  if (day.status === "LAPSED" || day.status === "SKIPPED") {
+    return isZh ? "已记录" : "Logged"
+  }
+  if (day.isFuture) {
+    return isZh ? "未到来" : "Upcoming"
+  }
+  if (day.isToday) {
+    return isZh ? "今日待记录" : "Today pending"
+  }
+  return isZh ? "未记录" : "No record"
+}
+
 /** A readable weekly trace with shape and text alternatives for every state. */
 function ThisWeekTraceBar({
   days,
@@ -50,42 +70,14 @@ function ThisWeekTraceBar({
 }) {
   if (!days?.length) return null
   const labels = locale === "zh" ? WEEKDAY_SHORT_ZH : WEEKDAY_SHORT_EN
-  const states = days.map((day, index) => {
-    const done = day.status === "COMPLETED" || day.status === "KEPT"
-    const resting = day.status === "REST"
-    const interrupted = day.status === "LAPSED" || day.status === "SKIPPED"
-    const description = done
-      ? locale === "zh"
-        ? "已完成"
-        : "Done"
-      : resting
-        ? locale === "zh"
-          ? "休整"
-          : "Rest"
-        : interrupted
-          ? locale === "zh"
-            ? "已记录"
-            : "Logged"
-          : day.isFuture
-            ? locale === "zh"
-              ? "未到来"
-              : "Upcoming"
-            : day.isToday
-              ? locale === "zh"
-                ? "今日待记录"
-                : "Today pending"
-              : locale === "zh"
-                ? "未记录"
-                : "No record"
-    return {
-      day,
-      label: labels[index],
-      done,
-      resting,
-      interrupted,
-      description,
-    }
-  })
+  const states = days.map((day, index) => ({
+    day,
+    label: labels[index],
+    done: day.status === "COMPLETED" || day.status === "KEPT",
+    resting: day.status === "REST",
+    interrupted: day.status === "LAPSED" || day.status === "SKIPPED",
+    description: describeTraceDay(day, locale),
+  }))
   return (
     <div
       role="img"
@@ -134,7 +126,7 @@ function getDomainFromUrl(url: string): string {
   }
 }
 
-export function HabitItem({
+export const HabitItem = React.memo(function HabitItem({
   item,
   onOpenRecord,
   onRefresh,
@@ -695,4 +687,4 @@ export function HabitItem({
       </div>
     </article>
   )
-}
+})

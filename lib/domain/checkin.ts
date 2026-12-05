@@ -33,6 +33,45 @@ export function normalizeUnitType(unitType?: string | null): HabitUnitType {
     : "BINARY"
 }
 
+function validateActualAmount(rawAmount: number): number {
+  if (!Number.isFinite(rawAmount) || rawAmount < 0 || rawAmount > 1_000_000) {
+    throw new Error(
+      "Actual amount must be a finite number between 0 and 1,000,000"
+    )
+  }
+  return rawAmount
+}
+
+function resolveActualEnergy(
+  unitType: HabitUnitType,
+  actualAmount: number,
+  completionRate: number
+): EnergyLevel {
+  if (actualAmount === 0) return "REST"
+  if (unitType === "BINARY") return "NORMAL"
+  if (completionRate >= 120) return "HIGH"
+  if (completionRate >= 80) return "NORMAL"
+  return "LOW"
+}
+
+function formatHabitActionText(
+  title: string,
+  unitType: HabitUnitType,
+  actualEnergy: EnergyLevel,
+  actualAmount: number,
+  completionRate: number,
+  unitLabel: string,
+  restReasonTag: string | null
+): string {
+  if (actualEnergy === "REST") {
+    return `今日休整：${restReasonTag}`
+  }
+  if (unitType === "BINARY") {
+    return `已完成：${title}`
+  }
+  return `完成 ${actualAmount} ${unitLabel} (${completionRate}% ${actualEnergy})`
+}
+
 export function deriveHabitCheckIn(
   item: HabitMetricConfig,
   input: HabitCheckInInput
@@ -42,26 +81,19 @@ export function deriveHabitCheckIn(
     typeof item.targetAmount === "number" && item.targetAmount > 0
       ? item.targetAmount
       : 1
-  const rawAmount =
+  const rawAmount = validateActualAmount(
     input.actualAmount ?? (unitType === "BINARY" ? 1 : targetAmount)
-
-  if (!Number.isFinite(rawAmount) || rawAmount < 0 || rawAmount > 1_000_000) {
-    throw new Error(
-      "Actual amount must be a finite number between 0 and 1,000,000"
-    )
-  }
+  )
 
   const actualAmount =
     unitType === "BINARY" ? (rawAmount > 0 ? 1 : 0) : rawAmount
   const completionRate =
     actualAmount === 0 ? 0 : Math.round((actualAmount / targetAmount) * 100)
-
-  let actualEnergy: EnergyLevel
-  if (actualAmount === 0) actualEnergy = "REST"
-  else if (unitType === "BINARY") actualEnergy = "NORMAL"
-  else if (completionRate >= 120) actualEnergy = "HIGH"
-  else if (completionRate >= 80) actualEnergy = "NORMAL"
-  else actualEnergy = "LOW"
+  const actualEnergy = resolveActualEnergy(
+    unitType,
+    actualAmount,
+    completionRate
+  )
 
   const isRest = actualEnergy === "REST"
   const restReasonTag = isRest
@@ -69,16 +101,19 @@ export function deriveHabitCheckIn(
     : null
   const unitLabel =
     item.unitLabel?.trim() || (unitType === "TIME" ? "分钟" : "次")
-  const actionText = isRest
-    ? `今日休整：${restReasonTag}`
-    : unitType === "BINARY"
-      ? `已完成：${item.title}`
-      : `完成 ${actualAmount} ${unitLabel} (${completionRate}% ${actualEnergy})`
 
   return {
     status: isRest ? "REST" : "COMPLETED",
     actualEnergy,
-    actionText,
+    actionText: formatHabitActionText(
+      item.title,
+      unitType,
+      actualEnergy,
+      actualAmount,
+      completionRate,
+      unitLabel,
+      restReasonTag
+    ),
     actualAmount,
     completionRate,
     restReasonTag,
