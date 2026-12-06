@@ -125,7 +125,7 @@ export function Compact4WeekMatrix({ days }: Compact4WeekMatrixProps) {
   const yLabels = locale === "zh" ? Y_AXIS_ZH : Y_AXIS_EN
 
   return (
-    <Card className="shadow-xs space-y-4 border-border/80 p-4 md:p-6">
+    <Card className="shadow-sm space-y-4 border-border/80 p-4 md:p-6">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="space-y-0.5">
@@ -149,7 +149,7 @@ export function Compact4WeekMatrix({ days }: Compact4WeekMatrixProps) {
       <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2 text-[11px] text-muted-foreground">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-1.5">
-            <span className="rounded-xs flex h-3.5 w-3.5 items-center justify-center bg-emerald-600 text-white dark:bg-emerald-500">
+            <span className="rounded-sm flex h-3.5 w-3.5 items-center justify-center bg-emerald-600 text-white dark:bg-emerald-500">
               <Icons.star className="h-2 w-2 fill-current" />
             </span>
             <span>
@@ -157,7 +157,7 @@ export function Compact4WeekMatrix({ days }: Compact4WeekMatrixProps) {
             </span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="rounded-xs flex h-3.5 w-3.5 items-center justify-center bg-emerald-500 text-white dark:bg-emerald-400">
+            <span className="rounded-sm flex h-3.5 w-3.5 items-center justify-center bg-emerald-500 text-white dark:bg-emerald-400">
               <Icons.check className="h-2 w-2" strokeWidth={3} />
             </span>
             <span>
@@ -165,7 +165,7 @@ export function Compact4WeekMatrix({ days }: Compact4WeekMatrixProps) {
             </span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="rounded-xs flex h-3.5 w-3.5 items-center justify-center bg-amber-500 dark:bg-amber-400">
+            <span className="rounded-sm flex h-3.5 w-3.5 items-center justify-center bg-amber-500 dark:bg-amber-400">
               <span className="h-1 w-1 rounded-full bg-amber-950/80" />
             </span>
             <span>
@@ -173,7 +173,7 @@ export function Compact4WeekMatrix({ days }: Compact4WeekMatrixProps) {
             </span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="rounded-xs flex h-3.5 w-3.5 items-center justify-center bg-purple-500 bg-[repeating-linear-gradient(135deg,rgba(255,255,255,0.45)_0_2px,transparent_2px_5px)] text-white dark:bg-purple-400">
+            <span className="rounded-sm flex h-3.5 w-3.5 items-center justify-center bg-purple-500 bg-[repeating-linear-gradient(135deg,rgba(255,255,255,0.45)_0_2px,transparent_2px_5px)] text-white dark:bg-purple-400">
               <Icons.rest className="h-2 w-2" strokeWidth={2.5} />
             </span>
             <span>
@@ -181,7 +181,7 @@ export function Compact4WeekMatrix({ days }: Compact4WeekMatrixProps) {
             </span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="rounded-xs h-2.5 w-2.5 border border-border bg-muted/50" />
+            <span className="rounded-sm h-2.5 w-2.5 border border-border bg-muted/50" />
             <span>
               {heatmapDict.legendEmpty ||
                 (locale === "zh" ? "未记录" : "No record")}

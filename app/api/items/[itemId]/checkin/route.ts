@@ -1,11 +1,13 @@
 import { getServerSession } from "next-auth/next"
 import { z } from "zod"
 
-import { recordHabitCheckIn } from "@/lib/api/checkin"
+import { deleteHabitCheckIn, recordHabitCheckIn } from "@/lib/api/checkin"
 import { getUserToday } from "@/lib/api/user-date"
 import { authOptions } from "@/lib/auth"
 import { createServerTiming } from "@/lib/server-timing"
 import { checkInCreateSchema } from "@/lib/validations/checkin"
+
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 
 interface RouteProps {
   params: Promise<{ itemId: string }>
@@ -49,6 +51,53 @@ export async function POST(req: Request, { params }: RouteProps) {
     if (error instanceof z.ZodError) {
       return new Response(JSON.stringify(error.issues), { status: 422 })
     }
+    if (error.message === "Item not found or unauthorized") {
+      return new Response("Forbidden", { status: 403 })
+    }
+    if (error.message === "Item type does not support habit check-ins") {
+      return new Response("Invalid item type", { status: 409 })
+    }
+    return new Response("Internal Server Error", { status: 500 })
+  }
+}
+
+export async function DELETE(req: Request, { params }: RouteProps) {
+  try {
+    const { itemId } = await params
+    const timing = createServerTiming()
+    const session = await timing.measure("auth", () =>
+      getServerSession(authOptions)
+    )
+    if (!session?.user?.id) {
+      return new Response("Unauthorized", { status: 401 })
+    }
+
+    const { searchParams } = new URL(req.url)
+    const rawDate = searchParams.get("date")
+    if (rawDate !== null && !DATE_PATTERN.test(rawDate)) {
+      return new Response(
+        JSON.stringify([{ path: ["date"], message: "Date must be YYYY-MM-DD" }]),
+        { status: 422, headers: { "Content-Type": "application/json" } }
+      )
+    }
+
+    const date =
+      rawDate ||
+      (await timing.measure("user_date", () => getUserToday(session.user.id)))
+
+    const result = await timing.measure("save_and_streaks", () =>
+      deleteHabitCheckIn(session.user.id, itemId, date)
+    )
+
+    return new Response(JSON.stringify(result), {
+      status: 200,
+      headers: {
+        "Content-Type": "application/json",
+        "Server-Timing": timing.header(),
+        "Cache-Control": "private, no-store",
+      },
+    })
+  } catch (error: any) {
     if (error.message === "Item not found or unauthorized") {
       return new Response("Forbidden", { status: 403 })
     }

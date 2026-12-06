@@ -1,6 +1,10 @@
 /** @jest-environment node */
 
-import { getTodayDashboardData, recordHabitCheckIn } from "@/lib/api/checkin"
+import {
+  deleteHabitCheckIn,
+  getTodayDashboardData,
+  recordHabitCheckIn,
+} from "@/lib/api/checkin"
 import { getUserItems } from "@/lib/api/items"
 import { authOptions } from "@/lib/auth"
 import { db } from "@/lib/db"
@@ -10,7 +14,7 @@ jest.mock("@/env.mjs", () => ({ env: { ENABLE_DEMO_LOGIN: "false" } }))
 jest.mock("@/lib/db", () => ({
   db: {
     dailyEnergyState: { findUnique: jest.fn() },
-    checkIn: { findMany: jest.fn(), upsert: jest.fn() },
+    checkIn: { findMany: jest.fn(), upsert: jest.fn(), deleteMany: jest.fn() },
     item: { findFirst: jest.fn() },
     user: { findUnique: jest.fn() },
   },
@@ -129,4 +133,45 @@ it("acknowledges a saved check-in even if optional streak loading fails", async 
   await expect(
     recordHabitCheckIn("user", "habit", "2026-10-20", { actualAmount: 5 })
   ).resolves.toMatchObject({ id: "persisted" })
+})
+
+it("deletes a habit check-in after ownership verification and recomputes streaks", async () => {
+  ;(db.item.findFirst as jest.Mock).mockResolvedValue(item)
+  ;(db.checkIn.deleteMany as jest.Mock).mockResolvedValue({ count: 1 })
+  ;(db.checkIn.findMany as jest.Mock).mockResolvedValue([
+    { date: "2026-10-19", status: "COMPLETED" },
+  ])
+
+  const result = await deleteHabitCheckIn("user", "habit", "2026-10-20")
+  expect(db.checkIn.deleteMany).toHaveBeenCalledWith({
+    where: { itemId: "habit", userId: "user", date: "2026-10-20" },
+  })
+  expect(result).toMatchObject({
+    deleted: true,
+    date: "2026-10-20",
+    streaks: { actionStreak: 1, rhythmStreak: 1 },
+  })
+})
+
+it("rejects deleting a check-in owned by another user", async () => {
+  ;(db.item.findFirst as jest.Mock).mockResolvedValue(null)
+  await expect(
+    deleteHabitCheckIn("other", "habit", "2026-10-20")
+  ).rejects.toThrow("unauthorized")
+  expect(db.checkIn.deleteMany).not.toHaveBeenCalled()
+})
+
+it("computes overall streakBeforeToday from consecutive completed days ending yesterday", async () => {
+  ;(db.dailyEnergyState.findUnique as jest.Mock).mockResolvedValue(null)
+  ;(getUserItems as jest.Mock).mockResolvedValue([item])
+  ;(db.checkIn.findMany as jest.Mock)
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce([
+      { itemId: "habit", date: "2026-10-19", status: "COMPLETED" },
+      { itemId: "habit", date: "2026-10-18", status: "REST" },
+      { itemId: "habit", date: "2026-10-16", status: "COMPLETED" },
+    ])
+
+  const dashboard = await getTodayDashboardData("user", "2026-10-20")
+  expect(dashboard.stats.streakBeforeToday).toBe(2)
 })

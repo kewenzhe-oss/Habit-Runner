@@ -21,6 +21,8 @@ import {
   RiBarChartLine, // statsBar
   RiBatteryChargeLine, // normalEnergy
   RiBatteryLowLine, // lowEnergy
+  RiBookOpenLine, // signal / reading
+  RiBookmarkLine, // memory
   RiCalendarLine, // calendar
   RiCheckboxCircleFill, // checkCircle (filled — confirmed state)
   RiCheckboxLine, // todo
@@ -33,24 +35,30 @@ import {
   RiDeleteBinLine, // trash
   RiDoubleQuotesL, // quotes
   RiDownload2Line, // download
+  RiDropLine, // drop
   RiEqualizer2Line, // mixer
   RiErrorWarningLine, // warning
   RiExternalLinkLine, // externalLink
   RiFileCopyLine, // copy
+  RiFireFill, // fireFill
   RiFireLine, // fire
   RiFlashlightLine, // highEnergy
   RiFocus3Line, // habit
   RiGithubFill, // github (fill — brand logo)
   RiGlobalLine, // globe
   RiGoogleFill, // google (fill — brand logo)
+  RiHammerLine, // craft
+  RiHeartPulseLine, // body
   RiLayoutGridLine, // dashboard
   RiLeafLine, // spa
   RiLoader4Line, // spinner
   RiLogoutBoxRLine, // signout
   RiMentalHealthLine, // selfImprovement
+  RiMoonClearLine, // moonClear
   RiMoonLine, // moon
   RiMore2Line, // ellipsis
   RiRefreshLine, // refresh
+  RiScales3Line, // judgment
   RiSettings3Line, // settings
   RiShieldCheckLine, // quitHabit
   RiSparklingLine, // sparkles
@@ -100,6 +108,7 @@ const icons = {
   calendar: RiCalendarLine,
   sort: RiArrowUpDownLine,
   fire: RiFireLine,
+  fireFill: RiFireFill,
   statsBar: RiBarChartLine,
   mixer: RiEqualizer2Line,
   check: RiCheckLine,
@@ -134,6 +143,38 @@ const icons = {
   compass: RiCompass3Line,
   selfImprovement: RiMentalHealthLine,
   spa: RiLeafLine,
+  body: RiHeartPulseLine,
+  craft: RiHammerLine,
+  signal: RiBookOpenLine,
+  memory: RiBookmarkLine,
+  judgment: RiScales3Line,
+  drop: RiDropLine,
+  moonClear: RiMoonClearLine,
 }
 
 export const Icons: IconsType = icons
+
+export function getItemIconKey(item: {
+  type: string
+  layer?: string | null
+}): IconKeys {
+  if (item.type === "QUIT_HABIT") return "quitHabit"
+  if (item.type === "TODO") return "todo"
+  switch (item.layer) {
+    case "BODY":
+      return "body"
+    case "CRAFT":
+      return "craft"
+    case "SIGNAL":
+      return "signal"
+    case "MEMORY":
+      return "memory"
+    case "JUDGMENT":
+      return "judgment"
+    case "CONTEMPLATION":
+      return "selfImprovement"
+    case "LIFE":
+    default:
+      return "sun"
+  }
+}

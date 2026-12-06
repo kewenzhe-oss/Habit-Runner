@@ -83,7 +83,7 @@ export function TodoDetailView({ item }: TodoDetailViewProps) {
       </DashboardHeader>
 
       {/* Task Status & Metadata Card */}
-      <Card className="border-border/80 p-5 shadow-xs">
+      <Card className="border-border/80 p-5 shadow-sm">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2.5">
@@ -189,7 +189,7 @@ export function TodoDetailView({ item }: TodoDetailViewProps) {
                   href={tool.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg border bg-card px-3 py-2 text-xs font-medium text-primary shadow-xs hover:bg-muted"
+                  className="inline-flex items-center gap-1.5 rounded-lg border bg-card px-3 py-2 text-xs font-medium text-primary shadow-sm hover:bg-muted"
                 >
                   <span>{tool.title}</span>
                   <Icons.externalLink className="h-3 w-3" />

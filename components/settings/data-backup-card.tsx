@@ -5,14 +5,20 @@ import * as React from "react"
 import { useI18n } from "@/lib/i18n"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { toast } from "@/components/ui/use-toast"
 import { Icons } from "@/components/icons"
 
 export function DataBackupCard() {
-  const { dict, format } = useI18n()
+  const { dict, format, locale } = useI18n()
   const copy = dict.item.settingsPage.backup
   const [isExporting, setIsExporting] = React.useState(false)
   const [isImporting, setIsImporting] = React.useState(false)
+  const [pendingImport, setPendingImport] = React.useState<{
+    data: unknown
+    itemCount: number
+    checkInCount: number
+  } | null>(null)
   const fileInputRef = React.useRef<HTMLInputElement | null>(null)
 
   const handleExport = async () => {
@@ -51,20 +57,45 @@ export function DataBackupCard() {
     const file = e.target.files?.[0]
     if (!file) return
 
-    setIsImporting(true)
     try {
       const text = await file.text()
       const json = JSON.parse(text)
+      if (!json || typeof json !== "object") {
+        throw new Error("Invalid backup file")
+      }
+      const itemCount = Array.isArray((json as any).items)
+        ? (json as any).items.length
+        : 0
+      const checkInCount = Array.isArray((json as any).checkIns)
+        ? (json as any).checkIns.length
+        : 0
+      setPendingImport({ data: json, itemCount, checkInCount })
+    } catch {
+      toast({
+        variant: "destructive",
+        title: copy.importError,
+      })
+    } finally {
+      if (fileInputRef.current) {
+        fileInputRef.current.value = ""
+      }
+    }
+  }
 
+  const handleConfirmImport = async () => {
+    if (!pendingImport) return
+    setIsImporting(true)
+    try {
       const res = await fetch("/api/data/import", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(json),
+        body: JSON.stringify(pendingImport.data),
       })
 
       if (!res.ok) throw new Error("导入失败")
       const result = await res.json()
 
+      setPendingImport(null)
       toast({
         title: copy.importSuccess,
         description: format(copy.importSummary, {
@@ -83,9 +114,6 @@ export function DataBackupCard() {
       })
     } finally {
       setIsImporting(false)
-      if (fileInputRef.current) {
-        fileInputRef.current.value = ""
-      }
     }
   }
 
@@ -145,6 +173,26 @@ export function DataBackupCard() {
           />
         </div>
       </details>
+
+      <ConfirmDialog
+        open={Boolean(pendingImport)}
+        onOpenChange={(next) => {
+          if (!next) setPendingImport(null)
+        }}
+        title={
+          locale === "zh" ? "确认导入备份数据" : "Confirm backup import"
+        }
+        description={
+          pendingImport
+            ? locale === "zh"
+              ? `检测到 ${pendingImport.itemCount} 个事项与 ${pendingImport.checkInCount} 条记录。导入将与当前账号数据合并，是否继续？`
+              : `Found ${pendingImport.itemCount} items and ${pendingImport.checkInCount} check-ins. Continue importing into your account?`
+            : undefined
+        }
+        confirmLabel={copy.import}
+        isLoading={isImporting}
+        onConfirm={handleConfirmImport}
+      />
     </Card>
   )
 }

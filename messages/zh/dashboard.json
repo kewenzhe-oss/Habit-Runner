@@ -4,6 +4,12 @@
     "subtitle": "保持你的生活节律"
   },
   "compass": {
+    "todayTitle": "今日",
+    "allDoneTitle": "全部完成",
+    "restTitle": "主动休整",
+    "doneRatio": "已完成 {checked}/{total}",
+    "streakUnit": "连续",
+    "doneSectionTitle": "已完成 ({count})",
     "badgeInProgress": "今日进行中 · 已记录 {checked}/{total}",
     "titleInProgress": "今日还有 {count} 项待记录",
     "dayDesc": "今天时间还很充裕，按你的节奏来。",
@@ -23,9 +29,9 @@
     "shuffleQuote": "换一句",
     "copyQuote": "复制金句",
     "quoteCopied": "金句已复制到剪贴板",
-    "dailyWisdom": "每日灵感",
+    "dailyWisdom": "前行动力",
     "progressLabel": "今日日常记录进度",
-    "expandWisdom": "每日灵感"
+    "expandWisdom": "前行动力"
   },
   "energySelector": {
     "title": "今日能量状态",
@@ -146,7 +152,11 @@
     "weekTrace": "本周记录",
     "quitQuestion": "今天做到了吗？",
     "quitKeptRecorded": "已记录：做到了 · 可更改",
-    "quitLapsedRecorded": "已记录：没做到 · 可更改"
+    "quitLapsedRecorded": "已记录：没做到 · 可更改",
+    "quickCompleteAria": "一键完成“{title}”",
+    "quickUndoAria": "撤销今日“{title}”的记录",
+    "adjustActionAria": "记录或调整“{title}”的详情",
+    "undoFailed": "撤销失败"
   },
   "migration": {
     "bannerTitle": "检测到 {count} 条本地未同步数据",

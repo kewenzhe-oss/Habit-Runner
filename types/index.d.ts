@@ -143,6 +143,7 @@ export type TodayDashboardData = {
     totalPendingTodos: number
     completedTodayCount: number
     restTodayCount: number
+    streakBeforeToday?: number
   }
 }
 

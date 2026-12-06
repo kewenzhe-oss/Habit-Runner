@@ -65,7 +65,7 @@ function ThisWeekTraceBar({
           >
             <span
               className={cn(
-                "text-[8px] leading-none",
+                "text-[11px] leading-none",
                 isToday
                   ? "font-bold text-primary"
                   : isFuture

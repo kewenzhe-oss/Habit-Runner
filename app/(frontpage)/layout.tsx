@@ -21,10 +21,10 @@ export default async function FrontPageLayout({
           image: user?.image,
           email: user?.email,
         }}
-        locale="en"
+        locale="zh"
       />
       {children}
-      <Footer locale="en" variant="public" />
+      <Footer locale="zh" variant="public" />
     </>
   )
 }

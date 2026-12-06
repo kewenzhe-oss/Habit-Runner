@@ -4,7 +4,12 @@ import * as React from "react"
 import { EnergyLevel, TodayItemDTO } from "@/types"
 
 import { deriveHabitCheckIn } from "@/lib/domain/checkin"
-import { checkInPatch, type MutateDashboardItem } from "@/lib/domain/dashboard"
+import {
+  checkInPatch,
+  clearCheckInPatch,
+  type MutateDashboardItem,
+} from "@/lib/domain/dashboard"
+import { formatDateInTimeZone } from "@/lib/domain/date"
 import { formatLocalizedUnit, useI18n } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -146,6 +151,8 @@ function buildShortcutAmounts(targetAmount: number): number[] {
 function NumericalAmountPanel({
   unitConfig,
   actualAmount,
+  amountInput,
+  onAmountInputChange,
   onActualAmountChange,
   computedEnergy,
   completionRatio,
@@ -153,6 +160,8 @@ function NumericalAmountPanel({
 }: {
   unitConfig: UnitConfig
   actualAmount: number
+  amountInput: string
+  onAmountInputChange: (raw: string) => void
   onActualAmountChange: (amount: number) => void
   computedEnergy: EnergyLevel
   completionRatio: number
@@ -192,10 +201,16 @@ function NumericalAmountPanel({
           inputMode="decimal"
           step="any"
           min="0"
-          value={actualAmount}
-          onChange={(event) =>
-            onActualAmountChange(Math.max(0, Number(event.target.value)))
-          }
+          value={amountInput}
+          onChange={(event) => {
+            const raw = event.target.value
+            onAmountInputChange(raw)
+            if (raw.trim() === "") return
+            const parsed = Number(raw)
+            if (Number.isFinite(parsed) && parsed >= 0) {
+              onActualAmountChange(parsed)
+            }
+          }}
           className="h-16 appearance-none rounded-xl pr-16 text-3xl font-semibold tabular-nums focus-visible:ring-1 sm:text-3xl [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         />
         <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
@@ -207,11 +222,14 @@ function NumericalAmountPanel({
           <button
             key={amount}
             type="button"
-            aria-pressed={actualAmount === amount}
-            onClick={() => onActualAmountChange(amount)}
+            aria-pressed={actualAmount === amount && amountInput.trim() !== ""}
+            onClick={() => {
+              onActualAmountChange(amount)
+              onAmountInputChange(String(amount))
+            }}
             className={cn(
               "min-h-11 rounded-xl border px-2 py-2 text-sm tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              actualAmount === amount
+              actualAmount === amount && amountInput.trim() !== ""
                 ? "border-foreground bg-foreground font-medium text-background"
                 : "border-input text-muted-foreground hover:bg-muted"
             )}
@@ -224,9 +242,11 @@ function NumericalAmountPanel({
         <button
           type="button"
           aria-pressed={isRestMode}
-          onClick={() =>
-            onActualAmountChange(isRestMode ? unitConfig.targetAmount : 0)
-          }
+          onClick={() => {
+            const next = isRestMode ? unitConfig.targetAmount : 0
+            onActualAmountChange(next)
+            onAmountInputChange(String(next))
+          }}
           className={cn(
             "inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             isRestMode
@@ -402,11 +422,14 @@ export function RecordActionModal({
   onMutate,
   dateStr,
 }: RecordActionModalProps) {
-  const { dict } = useI18n()
+  const { dict, locale } = useI18n()
   const unitConfig = React.useMemo(() => parseItemUnitConfig(item), [item])
 
   const [actualAmount, setActualAmount] = React.useState<number>(
     unitConfig.targetAmount || 20
+  )
+  const [amountInput, setAmountInput] = React.useState<string>(
+    String(unitConfig.targetAmount || 20)
   )
   const [binaryDone, setBinaryDone] = React.useState<boolean>(true)
   const [restReason, setRestReason] = React.useState<string>("")
@@ -420,6 +443,7 @@ export function RecordActionModal({
     if (!item) return
     const defaultAmount = unitConfig.targetAmount || 20
     setActualAmount(defaultAmount)
+    setAmountInput(String(defaultAmount))
     setBinaryDone(true)
     setRestReason("")
     setExtrasOpen(
@@ -434,6 +458,7 @@ export function RecordActionModal({
 
     if (item.todayCheckIn?.status === "REST") {
       setActualAmount(0)
+      setAmountInput("0")
       setBinaryDone(false)
       if (item.todayCheckIn.restReasonTag) {
         setRestReason(item.todayCheckIn.restReasonTag)
@@ -443,6 +468,7 @@ export function RecordActionModal({
       item.todayCheckIn?.actualAmount !== undefined
     ) {
       setActualAmount(item.todayCheckIn.actualAmount)
+      setAmountInput(String(item.todayCheckIn.actualAmount))
     }
   }, [item, unitConfig, open])
 
@@ -511,6 +537,49 @@ export function RecordActionModal({
     }
   }
 
+  const handleRemoveTodayCheckIn = async () => {
+    setIsLoading(true)
+    const targetDate = dateStr || formatDateInTimeZone()
+    try {
+      const remove = async () => {
+        const res = await fetch(
+          `/api/items/${item.id}/checkin?date=${encodeURIComponent(targetDate)}`,
+          { method: "DELETE" }
+        )
+        if (!res.ok) throw new Error(dict.common.notifications.updateFailed)
+        const { streaks } = await res.json()
+        return clearCheckInPatch(item, targetDate, streaks)
+      }
+
+      if (onMutate) {
+        await onMutate(
+          item,
+          clearCheckInPatch(item, targetDate, {
+            actionStreak: Math.max(0, (item.actionStreak ?? 1) - 1),
+            rhythmStreak: Math.max(0, (item.rhythmStreak ?? 1) - 1),
+          }),
+          remove
+        )
+      } else {
+        await remove()
+        onSuccess()
+      }
+
+      toast({
+        title: locale === "zh" ? "已撤销今日记录" : "Today's check-in removed",
+      })
+      onOpenChange(false)
+    } catch (err: any) {
+      toast({
+        title: dict.common.notifications.updateFailed,
+        description: err.message,
+        variant: "destructive",
+      })
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -537,6 +606,8 @@ export function RecordActionModal({
             <NumericalAmountPanel
               unitConfig={unitConfig}
               actualAmount={actualAmount}
+              amountInput={amountInput}
+              onAmountInputChange={setAmountInput}
               onActualAmountChange={setActualAmount}
               computedEnergy={computedEnergy}
               completionRatio={completionRatio}
@@ -578,7 +649,7 @@ export function RecordActionModal({
             </div>
           )}
         </div>
-        <DialogFooter className="shrink-0 border-t pb-[env(safe-area-inset-bottom)] pt-3 sm:pb-0">
+        <DialogFooter className="shrink-0 flex-col gap-2 border-t pb-[env(safe-area-inset-bottom)] pt-3 sm:flex-col sm:space-x-0 sm:pb-0">
           <Button
             type="button"
             onClick={handleSave}
@@ -597,6 +668,17 @@ export function RecordActionModal({
                 ? dict.action.modal.saveRest
                 : dict.action.modal.confirmButton}
           </Button>
+          {item.todayCheckIn && (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={handleRemoveTodayCheckIn}
+              disabled={isLoading}
+              className="min-h-11 w-full rounded-xl text-sm text-red-600 hover:bg-red-500/10 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
+            >
+              {locale === "zh" ? "撤销今日记录" : "Remove today's log"}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

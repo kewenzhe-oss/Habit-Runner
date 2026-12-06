@@ -8,8 +8,9 @@ import { EnergyLevel, TodayItemDTO } from "@/types"
 import { recommendForEnergy } from "@/lib/domain/dashboard"
 import { useI18n } from "@/lib/i18n"
 import { useDashboardItems } from "@/hooks/use-dashboard-items"
+import { useFlipList } from "@/hooks/use-flip-list"
 import { useLocalMigration } from "@/hooks/use-local-migration"
-import { Icons } from "@/components/icons"
+import { IconKeys, Icons } from "@/components/icons"
 import { LocalMigrationBanner } from "@/components/migration/local-migration-banner"
 
 import { HabitItem } from "./habit-item"
@@ -20,6 +21,7 @@ import {
   LowEnergyBanner,
   partitionDashboardItems,
 } from "./habit-list-sections"
+import { useOrbFlight } from "./orb-flight-layer"
 import { TodayCompassCard } from "./today-compass-card"
 
 const RecordActionModal = dynamic(
@@ -48,6 +50,7 @@ interface HabitListProps {
   dailyEnergyNote?: string | null
   dateStr?: string
   userEmail?: string | null
+  streakBeforeToday?: number
 }
 
 export function HabitList({
@@ -57,9 +60,11 @@ export function HabitList({
   dailyEnergyNote,
   dateStr,
   userEmail,
+  streakBeforeToday = 0,
 }: HabitListProps) {
   const { dict, format } = useI18n()
   const secDict = dict.dashboard.sections
+  const compassDict = (dict.dashboard as any).compass || {}
   const {
     items: savedItems,
     setItems,
@@ -85,6 +90,13 @@ export function HabitList({
   const [categoryModalMounted, setCategoryModalMounted] = React.useState(false)
   const [migrationModalMounted, setMigrationModalMounted] =
     React.useState(false)
+
+  const todayCircleRef = React.useRef<HTMLDivElement>(null)
+  const { launchOrb, OrbLayer } = useOrbFlight(todayCircleRef)
+  const [pendingLandIds, setPendingLandIds] = React.useState<Set<string>>(
+    () => new Set()
+  )
+  const hasInteractedRef = React.useRef(false)
 
   const fetchCategories = React.useCallback(async () => {
     try {
@@ -149,6 +161,105 @@ export function HabitList({
     [items, selectedCategory, isLowEnergyMode, showAllEnergy]
   )
 
+  const compassItems = React.useMemo(
+    () => [
+      ...activeHabits,
+      ...items.filter((item) => item.type === "TODO"),
+    ],
+    [activeHabits, items]
+  )
+
+  const flipOrderKey = React.useMemo(
+    () =>
+      `${pendingHabits.map((i) => i.id).join(",")}|${checkedHabits
+        .map((i) => i.id)
+        .join(",")}`,
+    [pendingHabits, checkedHabits]
+  )
+  const { containerRef: listContainerRef, capturePositions } =
+    useFlipList(flipOrderKey)
+
+  const todayAllSatisfied =
+    activeHabits.length > 0 &&
+    pendingHabits.length === 0 &&
+    pendingLandIds.size === 0
+  const shouldCelebrate =
+    todayAllSatisfied || (energy === "REST" && activeHabits.length > 0)
+
+  const [isCelebrationFused, setIsCelebrationFused] = React.useState<boolean>(
+    () => shouldCelebrate
+  )
+
+  React.useEffect(() => {
+    if (!shouldCelebrate) {
+      setIsCelebrationFused(false)
+      return
+    }
+    const reduced =
+      typeof window === "undefined" ||
+      !window.matchMedia ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    if (!hasInteractedRef.current || reduced) {
+      setIsCelebrationFused(true)
+      return
+    }
+    const timer = window.setTimeout(() => {
+      setIsCelebrationFused(true)
+    }, 240)
+    return () => window.clearTimeout(timer)
+  }, [shouldCelebrate])
+
+  const handleCheckInLaunch = React.useCallback(
+    (itemId: string, sourceEl: HTMLElement | null, iconKey: IconKeys) => {
+      hasInteractedRef.current = true
+      capturePositions()
+
+      let willFly = false
+      setPendingLandIds((prev) => {
+        const next = new Set(prev)
+        next.add(itemId)
+        return next
+      })
+
+      willFly = launchOrb({
+        sourceEl,
+        iconKey,
+        onLand: () => {
+          setPendingLandIds((prev) => {
+            if (!prev.has(itemId)) return prev
+            const next = new Set(prev)
+            next.delete(itemId)
+            return next
+          })
+        },
+      })
+
+      if (!willFly) {
+        setPendingLandIds((prev) => {
+          if (!prev.has(itemId)) return prev
+          const next = new Set(prev)
+          next.delete(itemId)
+          return next
+        })
+      }
+    },
+    [capturePositions, launchOrb]
+  )
+
+  const handleCheckInUndo = React.useCallback(
+    (itemId: string) => {
+      hasInteractedRef.current = true
+      capturePositions()
+      setPendingLandIds((prev) => {
+        if (!prev.has(itemId)) return prev
+        const next = new Set(prev)
+        next.delete(itemId)
+        return next
+      })
+    },
+    [capturePositions]
+  )
+
   const migration = useLocalMigration({
     userEmail,
     onSuccess: refreshItems,
@@ -162,6 +273,8 @@ export function HabitList({
 
   return (
     <div className="space-y-5">
+      {OrbLayer}
+
       {migration.isEligible && (
         <LocalMigrationBanner
           count={migration.pendingCount}
@@ -171,116 +284,125 @@ export function HabitList({
         />
       )}
 
-      <TodayCompassCard
-        items={items}
-        dailyEnergy={energy}
-        dateStr={dateStr}
-        initialEnergy={energy}
-        onEnergyChange={setEnergy}
-        initialNote={dailyEnergyNote}
-      />
+      {/* Unified Today Focus Card */}
+      <div className="space-y-3 rounded-2xl border border-border/50 bg-card p-4 shadow-[0_2px_20px_-4px_rgba(15,23,42,0.07),0_1px_3px_rgba(15,23,42,0.04)] dark:border-border/80 dark:shadow-none sm:space-y-4 sm:rounded-3xl sm:p-6">
+        <TodayCompassCard
+          embedded
+          items={compassItems}
+          weeklyHabitItems={activeHabits}
+          dailyEnergy={energy}
+          dateStr={dateStr}
+          initialEnergy={energy}
+          onEnergyChange={(next) => {
+            hasInteractedRef.current = true
+            setEnergy(next)
+          }}
+          initialNote={dailyEnergyNote}
+          streakBeforeToday={streakBeforeToday}
+          pendingLandIds={pendingLandIds}
+          isCelebrationFused={isCelebrationFused}
+          todayCircleRef={todayCircleRef}
+        />
 
-      <LowEnergyBanner
-        energy={energy}
-        hiddenHabitsCount={hiddenHabitsCount}
-        showAllEnergy={showAllEnergy}
-        onToggleShowAll={() => setShowAllEnergy((value) => !value)}
-      />
+        <LowEnergyBanner
+          energy={energy}
+          hiddenHabitsCount={hiddenHabitsCount}
+          showAllEnergy={showAllEnergy}
+          onToggleShowAll={() => setShowAllEnergy((value) => !value)}
+        />
 
-      <CategoryFilterToolbar
-        categories={categories}
-        selectedCategory={selectedCategory}
-        onSelectCategory={setSelectedCategory}
-        onOpenManager={() => {
-          setCategoryModalMounted(true)
-          setCategoryModalOpen(true)
-        }}
-      />
+        <CategoryFilterToolbar
+          categories={categories}
+          selectedCategory={selectedCategory}
+          onSelectCategory={setSelectedCategory}
+          onOpenManager={() => {
+            setCategoryModalMounted(true)
+            setCategoryModalOpen(true)
+          }}
+        />
 
-      <section>
-        <div className="mb-2 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-foreground">
-            {secDict.habitsTitle}
-            {activeHabits.length > 0 && (
-              <span className="ml-1.5 font-normal text-muted-foreground">
-                ({activeHabits.length})
-              </span>
-            )}
-          </h2>
-        </div>
-
-        {activeHabits.length === 0 ? (
-          <div className="rounded-xl border border-dashed py-8 text-center text-xs text-muted-foreground">
-            <p className="text-sm">
-              {hasHabits ? secDict.noMatchingHabits : secDict.noHabits}
-            </p>
-            {hasHabits && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedCategory("ALL")
-                  setShowAllEnergy(true)
-                }}
-                className="mt-3 min-h-11 rounded-lg border px-4 py-2 text-sm font-medium"
+        <section className="border-t border-border/50 pt-3">
+          {activeHabits.length === 0 ? (
+            <div className="rounded-2xl border border-dashed py-8 text-center text-xs text-muted-foreground">
+              <p className="text-sm">
+                {hasHabits ? secDict.noMatchingHabits : secDict.noHabits}
+              </p>
+              {hasHabits && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory("ALL")
+                    setShowAllEnergy(true)
+                  }}
+                  className="mt-3 min-h-11 rounded-lg border px-4 py-2 text-sm font-medium"
+                >
+                  {dict.dashboard.actions.resetFilters}
+                </button>
+              )}
+              <Link
+                href="/items/new"
+                className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
               >
-                {dict.dashboard.actions.resetFilters}
-              </button>
-            )}
-            <Link
-              href="/items/new"
-              className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-            >
-              <Icons.add className="h-4 w-4" />
-              {dict.dashboard.actions.newAction}
-            </Link>
-          </div>
-        ) : (
-          <div className="rounded-xl border border-border/50 bg-card px-4">
-            {pendingHabits.map((item) => (
-              <HabitItem
-                key={item.id}
-                item={item}
-                isLowEnergyMode={isLowEnergyMode}
-                onOpenRecord={handleOpenRecord}
-                onRefresh={refreshItems}
-                onMutate={mutateItem}
-                isPending={pendingIds.has(item.id)}
-                dateStr={dateStr}
-              />
-            ))}
+                <Icons.add className="h-4 w-4" />
+                {dict.dashboard.actions.newAction}
+              </Link>
+            </div>
+          ) : (
+            <div ref={listContainerRef} className="space-y-1">
+              {pendingHabits.map((item) => (
+                <HabitItem
+                  key={item.id}
+                  flipId={item.id}
+                  item={item}
+                  isLowEnergyMode={isLowEnergyMode}
+                  onOpenRecord={handleOpenRecord}
+                  onRefresh={refreshItems}
+                  onMutate={mutateItem}
+                  onCheckInLaunch={handleCheckInLaunch}
+                  onCheckInUndo={handleCheckInUndo}
+                  isPending={pendingIds.has(item.id)}
+                  dateStr={dateStr}
+                />
+              ))}
 
-            {pendingHabits.length > 0 && checkedHabits.length > 0 && (
-              <div className="flex items-center gap-2 py-1">
-                <div className="h-px flex-1 bg-border/40" />
-                <span className="text-xs text-muted-foreground">
-                  {format(secDict.completedCount, {
-                    count: checkedHabits.length,
-                  })}
-                </span>
-                <div className="h-px flex-1 bg-border/40" />
-              </div>
-            )}
-
-            {checkedHabits.map((item) => (
-              <HabitItem
-                key={item.id}
-                item={item}
-                isLowEnergyMode={isLowEnergyMode}
-                isDimmed
-                onOpenRecord={handleOpenRecord}
-                onRefresh={refreshItems}
-                onMutate={mutateItem}
-                isPending={pendingIds.has(item.id)}
-                dateStr={dateStr}
-              />
-            ))}
-          </div>
-        )}
-      </section>
+              {checkedHabits.length > 0 && (
+                <div className="pt-2">
+                  <div className="mb-1 flex items-center gap-2 border-t border-border/40 px-2 pt-3">
+                    <span className="text-xs font-medium text-muted-foreground">
+                      {format(
+                        compassDict.doneSectionTitle || secDict.completedCount,
+                        { count: checkedHabits.length }
+                      )}
+                    </span>
+                  </div>
+                  <div className="space-y-0.5">
+                    {checkedHabits.map((item) => (
+                      <HabitItem
+                        key={item.id}
+                        flipId={item.id}
+                        item={item}
+                        isLowEnergyMode={isLowEnergyMode}
+                        isDimmed
+                        onOpenRecord={handleOpenRecord}
+                        onRefresh={refreshItems}
+                        onMutate={mutateItem}
+                        onCheckInLaunch={handleCheckInLaunch}
+                        onCheckInUndo={handleCheckInUndo}
+                        isPending={pendingIds.has(item.id)}
+                        dateStr={dateStr}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      </div>
 
       {pendingTodos.length > 0 && (
         <section>
-          <div className="mb-2 flex items-center justify-between">
+          <div className="mb-2 flex items-center justify-between px-1">
             <h2 className="text-sm font-semibold text-foreground">
               {secDict.todosTitle}
               <span className="ml-1.5 font-normal text-muted-foreground">
@@ -289,7 +411,7 @@ export function HabitList({
             </h2>
           </div>
 
-          <div className="rounded-xl border border-border/50 bg-card px-4">
+          <div className="rounded-2xl border border-border/50 bg-card px-2.5 py-1.5 shadow-[0_1px_12px_-4px_rgba(15,23,42,0.05)] dark:border-border/80 dark:shadow-none sm:rounded-3xl sm:px-3 sm:py-2">
             {pendingTodos.map((item) => (
               <HabitItem
                 key={item.id}

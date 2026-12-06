@@ -1,11 +1,9 @@
 import { TodayItemDTO } from "@/types"
-import { render, screen } from "@testing-library/react"
+import { act, fireEvent, render, screen } from "@testing-library/react"
 
-import { getDictionary } from "@/lib/i18n"
 import { HabitItem } from "@/components/dashboard/habit-item"
 
 describe("HabitItem", () => {
-  const dict = getDictionary("zh")
   const mockHabit: TodayItemDTO = {
     priority: "NORMAL",
     sortOrder: 0,
@@ -19,6 +17,9 @@ describe("HabitItem", () => {
     status: "ACTIVE",
     colorCode: "#8B5CF6",
     dueDate: null,
+    unitType: "TIME",
+    targetAmount: 20,
+    unitLabel: "分钟",
     recommendedAction: "阅读20分钟",
     actionPresets: [
       {
@@ -58,20 +59,79 @@ describe("HabitItem", () => {
     maintainedDays: 0,
   }
 
-  test("renders habit item with title and quiet state dot trigger", () => {
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
+
+  test("renders habit item with title and one-tap completion button", () => {
     render(
       <HabitItem
         item={mockHabit}
         onOpenRecord={jest.fn()}
         onRefresh={jest.fn()}
+        dateStr="2026-08-28"
       />
     )
 
     expect(screen.getByText("每日深度阅读")).toBeInTheDocument()
-    expect(screen.getByLabelText("点击记录今日行动")).toBeInTheDocument()
+    const checkBtn = screen.getByRole("button", { name: "一键完成“每日深度阅读”" })
+    expect(checkBtn).toBeInTheDocument()
+    expect(checkBtn).toHaveAttribute("aria-pressed", "false")
   })
 
-  test("renders completed state with Low energy state dot tooltip", () => {
+  test("one-tap check-in posts default target amount without opening modal", async () => {
+    const onOpenRecord = jest.fn()
+    const onCheckInLaunch = jest.fn()
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        id: "c_new",
+        status: "COMPLETED",
+        actualEnergy: "NORMAL",
+        streaks: { actionStreak: 4, rhythmStreak: 6 },
+      }),
+    }) as jest.Mock
+
+    render(
+      <HabitItem
+        item={mockHabit}
+        onOpenRecord={onOpenRecord}
+        onRefresh={jest.fn()}
+        onCheckInLaunch={onCheckInLaunch}
+        dateStr="2026-08-28"
+      />
+    )
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "一键完成“每日深度阅读”" }))
+    })
+
+    expect(onOpenRecord).not.toHaveBeenCalled()
+    expect(onCheckInLaunch).toHaveBeenCalledWith(
+      "habit_1",
+      expect.any(HTMLElement),
+      "signal"
+    )
+    expect(global.fetch).toHaveBeenCalledWith(
+      "/api/items/habit_1/checkin",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ actualAmount: 20, date: "2026-08-28" }),
+      })
+    )
+  })
+
+  test("one-tap undo sends DELETE when habit is already checked in", async () => {
+    const onCheckInUndo = jest.fn()
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        deleted: true,
+        date: "2026-08-28",
+        streaks: { actionStreak: 2, rhythmStreak: 4 },
+      }),
+    }) as jest.Mock
+
     const completedMock: TodayItemDTO = {
       ...mockHabit,
       todayCheckIn: {
@@ -88,20 +148,102 @@ describe("HabitItem", () => {
         item={completedMock}
         onOpenRecord={jest.fn()}
         onRefresh={jest.fn()}
+        onCheckInUndo={onCheckInUndo}
+        dateStr="2026-08-28"
       />
     )
 
-    expect(screen.getByLabelText("轻行动完成 — 点击调整")).toBeInTheDocument()
+    const undoBtn = screen.getByRole("button", {
+      name: "撤销今日“每日深度阅读”的记录",
+    })
+    expect(undoBtn).toHaveAttribute("aria-pressed", "true")
+    expect(screen.getByTitle("轻行动完成 — 点击撤销")).toBeInTheDocument()
+
+    await act(async () => {
+      fireEvent.click(undoBtn)
+    })
+
+    expect(onCheckInUndo).toHaveBeenCalledWith("habit_1")
+    expect(global.fetch).toHaveBeenCalledWith(
+      "/api/items/habit_1/checkin?date=2026-08-28",
+      expect.objectContaining({ method: "DELETE" })
+    )
   })
 
-  test("renders Rest state with explicit rest dot tooltip", () => {
+  test("opens detail record modal when clicking row body", () => {
+    const onOpenRecord = jest.fn()
+    render(
+      <HabitItem
+        item={mockHabit}
+        onOpenRecord={onOpenRecord}
+        onRefresh={jest.fn()}
+      />
+    )
+
+    fireEvent.click(screen.getByText(/目标 20 分钟/))
+    expect(onOpenRecord).toHaveBeenCalledWith(mockHabit)
+  })
+
+  test("opens detail modal instead of silent delete when undoing a check-in with rich notes", async () => {
+    const onOpenRecord = jest.fn()
+    global.fetch = jest.fn() as jest.Mock
+    const notedHabit: TodayItemDTO = {
+      ...mockHabit,
+      todayCheckIn: {
+        id: "c_note",
+        status: "COMPLETED",
+        actualEnergy: "HIGH",
+        actualAmount: 30,
+        notes: "读完第三章，很有收获",
+      },
+    }
+
+    render(
+      <HabitItem
+        item={notedHabit}
+        onOpenRecord={onOpenRecord}
+        onRefresh={jest.fn()}
+        dateStr="2026-08-28"
+      />
+    )
+
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "撤销今日“每日深度阅读”的记录" })
+      )
+    })
+
+    expect(onOpenRecord).toHaveBeenCalledWith(notedHabit)
+    expect(global.fetch).not.toHaveBeenCalled()
+  })
+
+  test("renders keyboard-focusable adjust button for habits", () => {
+    const onOpenRecord = jest.fn()
+    render(
+      <HabitItem
+        item={mockHabit}
+        onOpenRecord={onOpenRecord}
+        onRefresh={jest.fn()}
+      />
+    )
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "记录或调整“每日深度阅读”的详情" })
+    )
+    expect(onOpenRecord).toHaveBeenCalledWith(mockHabit)
+  })
+
+  test("renders Rest state with explicit rest tooltip and streak label", () => {
     const restMock: TodayItemDTO = {
       ...mockHabit,
+      actionStreak: 12,
+      rhythmStreak: 12,
       todayCheckIn: {
         id: "c2",
         status: "REST",
         actualEnergy: "REST",
         actionText: "今日有意识休整恢复",
+        restReasonTag: "身体疲惫",
         notes: null,
       },
     }
@@ -114,35 +256,9 @@ describe("HabitItem", () => {
       />
     )
 
-    expect(screen.getByLabelText("主动休整 — 点击调整")).toBeInTheDocument()
-  })
-
-  test("renders streak badge and 7-day mini dots correctly", () => {
-    const habitWithTrace: TodayItemDTO = {
-      ...mockHabit,
-      actionStreak: 12,
-      rhythmStreak: 12,
-      recent7Days: [
-        { date: "2026-08-22", status: "COMPLETED", actualEnergy: "HIGH" },
-        { date: "2026-08-23", status: "COMPLETED", actualEnergy: "NORMAL" },
-        { date: "2026-08-24", status: "REST", actualEnergy: "REST" },
-        { date: "2026-08-25", status: "COMPLETED", actualEnergy: "LOW" },
-        { date: "2026-08-26", status: null, actualEnergy: null },
-        { date: "2026-08-27", status: "COMPLETED", actualEnergy: "NORMAL" },
-        { date: "2026-08-28", status: null, actualEnergy: null },
-      ],
-    }
-
-    render(
-      <HabitItem
-        item={habitWithTrace}
-        onOpenRecord={jest.fn()}
-        onRefresh={jest.fn()}
-      />
-    )
-
+    expect(screen.getByTitle("主动休整 — 点击撤销")).toBeInTheDocument()
+    expect(screen.getByText("身体疲惫")).toBeInTheDocument()
     expect(screen.getByText(/连续 12 天/)).toBeInTheDocument()
-    expect(screen.getByRole("img", { name: /本周记录/ })).toBeInTheDocument()
   })
 
   test("does not render external link icon when item has no tool links", () => {
@@ -159,7 +275,6 @@ describe("HabitItem", () => {
   })
 
   test("renders external tool link icon with domain tooltip and target blank when toolLinks exist", () => {
-    const onOpenRecord = jest.fn()
     const habitWithTool: TodayItemDTO = {
       ...mockHabit,
       toolLinks: [
@@ -178,7 +293,7 @@ describe("HabitItem", () => {
     render(
       <HabitItem
         item={habitWithTool}
-        onOpenRecord={onOpenRecord}
+        onOpenRecord={jest.fn()}
         onRefresh={jest.fn()}
       />
     )

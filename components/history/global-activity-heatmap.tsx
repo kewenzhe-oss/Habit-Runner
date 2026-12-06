@@ -228,7 +228,7 @@ export function GlobalActivityHeatmap({
   }
 
   return (
-    <Card className="min-w-0 max-w-full overflow-hidden shadow-xs space-y-4 border-border/80 p-4 md:p-6">
+    <Card className="min-w-0 max-w-full overflow-hidden shadow-sm space-y-4 border-border/80 p-4 md:p-6">
       <CardHeader className="flex flex-col justify-between gap-3 p-0 sm:flex-row sm:items-center">
         <div className="space-y-0.5">
           <div className="flex items-center gap-2">
@@ -256,7 +256,7 @@ export function GlobalActivityHeatmap({
               className={cn(
                 "min-h-11 min-w-11 rounded-md px-2.5 py-1 text-xs font-semibold transition-[background-color,color,transform] duration-150 active:scale-95 motion-reduce:transform-none",
                 windowWeeks === weeks
-                  ? "shadow-xs bg-background text-foreground"
+                  ? "shadow-sm bg-background text-foreground"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
@@ -285,7 +285,7 @@ export function GlobalActivityHeatmap({
               <div key={state} className="flex items-center gap-1.5">
                 <span
                   className={cn(
-                    "rounded-xs flex h-3.5 w-3.5 items-center justify-center",
+                    "rounded-sm flex h-3.5 w-3.5 items-center justify-center",
                     state === "HIGH" &&
                       "bg-emerald-700 text-white dark:bg-emerald-500",
                     state === "NORMAL" && "bg-emerald-500 dark:bg-emerald-400",
@@ -380,7 +380,7 @@ export function GlobalActivityHeatmap({
                             aria-hidden="true"
                             data-signal={getSignal(day)}
                             className={cn(
-                              "rounded-xs flex h-6 w-6 items-center justify-center transition-transform duration-150 group-hover:scale-110 group-active:scale-95 motion-reduce:transform-none",
+                              "rounded-sm flex h-6 w-6 items-center justify-center transition-transform duration-150 group-hover:scale-110 group-active:scale-95 motion-reduce:transform-none",
                               getColorClass(day),
                               day.isToday &&
                                 "outline outline-1 outline-offset-1 outline-primary/50"
@@ -408,7 +408,7 @@ export function GlobalActivityHeatmap({
                           <span
                             aria-hidden="true"
                             className={cn(
-                              "rounded-xs flex h-6 w-6 shrink-0 items-center justify-center",
+                              "rounded-sm flex h-6 w-6 shrink-0 items-center justify-center",
                               getColorClass(day)
                             )}
                           >

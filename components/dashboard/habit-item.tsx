@@ -2,10 +2,12 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { ItemRecentDayStatus, TodayItemDTO } from "@/types"
+import { TodayItemDTO } from "@/types"
 
+import { deriveHabitCheckIn, normalizeUnitType } from "@/lib/domain/checkin"
 import {
   checkInPatch,
+  clearCheckInPatch,
   isTodoCompleted,
   type MutateDashboardItem,
 } from "@/lib/domain/dashboard"
@@ -14,6 +16,7 @@ import { triggerHaptic } from "@/lib/haptics"
 import { formatLocalizedDate, formatLocalizedUnit, useI18n } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 import { buttonVariants } from "@/components/ui/button"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,8 +24,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { ToastAction } from "@/components/ui/toast"
 import { toast } from "@/components/ui/use-toast"
-import { Icons } from "@/components/icons"
+import { getItemIconKey, IconKeys, Icons } from "@/components/icons"
 
 interface HabitItemProps {
   item: TodayItemDTO
@@ -33,88 +37,33 @@ interface HabitItemProps {
   dateStr?: string
   /** When true, list is in low/rest energy mode — P0 items get extra visual weight */
   isLowEnergyMode?: boolean
-  /** When true, this habit has already been checked in today — dims the card */
+  /** When true, this habit has already been checked in today — softens visual weight */
   isDimmed?: boolean
+  onCheckInLaunch?: (
+    itemId: string,
+    sourceEl: HTMLElement | null,
+    iconKey: IconKeys
+  ) => void
+  onCheckInUndo?: (itemId: string) => void
+  flipId?: string
 }
 
-const WEEKDAY_SHORT_ZH = ["一", "二", "三", "四", "五", "六", "日"]
-const WEEKDAY_SHORT_EN = ["M", "T", "W", "T", "F", "S", "S"]
-
-function describeTraceDay(day: ItemRecentDayStatus, locale: string): string {
-  const isZh = locale === "zh"
-  if (day.status === "COMPLETED" || day.status === "KEPT") {
-    return isZh ? "已完成" : "Done"
+function hasRichCheckInDetails(item: TodayItemDTO): boolean {
+  const c = item.todayCheckIn
+  if (!c) return false
+  if (c.notes?.trim() || c.nextIntent?.trim() || c.restReasonTag?.trim()) {
+    return true
   }
-  if (day.status === "REST") {
-    return isZh ? "休整" : "Rest"
+  if (
+    item.unitType !== "BINARY" &&
+    typeof c.actualAmount === "number" &&
+    typeof item.targetAmount === "number" &&
+    item.targetAmount > 0 &&
+    c.actualAmount !== item.targetAmount
+  ) {
+    return true
   }
-  if (day.status === "LAPSED" || day.status === "SKIPPED") {
-    return isZh ? "已记录" : "Logged"
-  }
-  if (day.isFuture) {
-    return isZh ? "未到来" : "Upcoming"
-  }
-  if (day.isToday) {
-    return isZh ? "今日待记录" : "Today pending"
-  }
-  return isZh ? "未记录" : "No record"
-}
-
-/** A readable weekly trace with shape and text alternatives for every state. */
-function ThisWeekTraceBar({
-  days,
-  locale,
-}: {
-  days?: ItemRecentDayStatus[]
-  locale: string
-}) {
-  if (!days?.length) return null
-  const labels = locale === "zh" ? WEEKDAY_SHORT_ZH : WEEKDAY_SHORT_EN
-  const states = days.map((day, index) => ({
-    day,
-    label: labels[index],
-    done: day.status === "COMPLETED" || day.status === "KEPT",
-    resting: day.status === "REST",
-    interrupted: day.status === "LAPSED" || day.status === "SKIPPED",
-    description: describeTraceDay(day, locale),
-  }))
-  return (
-    <div
-      role="img"
-      aria-label={`${locale === "zh" ? "本周记录" : "This week trace"}: ${states.map(({ day, label, description }) => `${day.date} (${label}) ${description}`).join("; ")}`}
-      className="flex w-full min-w-0 shrink-0 justify-between gap-1 max-[375px]:gap-0.5 sm:w-auto sm:justify-start"
-    >
-      {states.map(({ day, label, done, resting, interrupted, description }) => (
-        <span
-          key={day.date}
-          title={`${day.date}: ${description}`}
-          aria-hidden="true"
-          className={cn(
-            "flex w-5 flex-col items-center gap-1 rounded-md py-1 text-xs text-muted-foreground",
-            day.isToday && "bg-muted font-semibold text-foreground"
-          )}
-        >
-          <span className="leading-none">{label}</span>
-          {done ? (
-            <Icons.check className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
-          ) : resting ? (
-            <Icons.rest className="h-3.5 w-3.5" />
-          ) : interrupted ? (
-            <Icons.close className="h-3.5 w-3.5 text-orange-700 dark:text-orange-400" />
-          ) : (
-            <span className="flex h-3.5 w-3.5 items-center justify-center">
-              <span
-                className={cn(
-                  "h-2 w-2 rounded-full border border-muted-foreground",
-                  day.isFuture && "border-dashed"
-                )}
-              />
-            </span>
-          )}
-        </span>
-      ))}
-    </div>
-  )
+  return false
 }
 
 function getDomainFromUrl(url: string): string {
@@ -135,10 +84,17 @@ export const HabitItem = React.memo(function HabitItem({
   dateStr,
   isLowEnergyMode = false,
   isDimmed = false,
+  onCheckInLaunch,
+  onCheckInUndo,
+  flipId,
 }: HabitItemProps) {
   const { dict, format, locale } = useI18n()
   const [isSaving, setIsLoading] = React.useState(false)
+  const [isCheckHovered, setIsCheckHovered] = React.useState(false)
+  const [deleteDialogOpen, setDeleteDialogOpen] = React.useState(false)
+  const iconBadgeRef = React.useRef<HTMLDivElement>(null)
   const quitMutationInFlight = React.useRef(false)
+  const habitMutationInFlight = React.useRef(false)
   const isLoading = isSaving || isPending
   const todoCompleted = isTodoCompleted(item)
   const mutate: MutateDashboardItem =
@@ -150,6 +106,8 @@ export const HabitItem = React.memo(function HabitItem({
   const isCheckedIn = !!item.todayCheckIn
   const checkInStatus = item.todayCheckIn?.status
   const actualEnergy = item.todayCheckIn?.actualEnergy
+  const iconKey = getItemIconKey(item)
+  const ItemIcon = Icons[iconKey] || Icons.sun
 
   const primaryToolLink =
     item.recommendedTool ||
@@ -174,6 +132,163 @@ export const HabitItem = React.memo(function HabitItem({
       ? item.maintainedDays ?? item.actionStreak ?? 0
       : item.rhythmStreak ?? item.actionStreak ?? 0
 
+  // One-tap check-in or safe one-tap undo for HABIT
+  const handleQuickHabitToggle = async (e: React.MouseEvent) => {
+    e.stopPropagation()
+    setIsCheckHovered(false)
+    if (habitMutationInFlight.current || isLoading) return
+
+    if (isCheckedIn && hasRichCheckInDetails(item)) {
+      triggerHaptic("light")
+      onOpenRecord(item)
+      return
+    }
+
+    habitMutationInFlight.current = true
+    setIsLoading(true)
+    const targetDate = dateStr || formatDateInTimeZone()
+    const itemCopy = dict.dashboard.habitItem
+
+    try {
+      if (isCheckedIn) {
+        const previousCheckIn = item.todayCheckIn
+        triggerHaptic("light")
+        onCheckInUndo?.(item.id)
+        const optimisticStreaks = {
+          actionStreak: Math.max(0, (item.actionStreak ?? 1) - 1),
+          rhythmStreak: Math.max(0, (item.rhythmStreak ?? 1) - 1),
+        }
+        await mutate(
+          item,
+          clearCheckInPatch(item, targetDate, optimisticStreaks),
+          async () => {
+            const res = await fetch(
+              `/api/items/${item.id}/checkin?date=${encodeURIComponent(targetDate)}`,
+              { method: "DELETE" }
+            )
+            if (!res.ok) {
+              throw new Error(
+                itemCopy.undoFailed || dict.common.notifications.updateFailed
+              )
+            }
+            const { streaks } = await res.json()
+            return clearCheckInPatch(item, targetDate, streaks)
+          }
+        )
+
+        const undoLabel = locale === "zh" ? "恢复" : "Undo"
+        toast({
+          title:
+            locale === "zh"
+              ? `已撤销「${item.title}」的今日记录`
+              : `Removed today's check-in for “${item.title}”`,
+          action: (
+            <ToastAction
+              altText={undoLabel}
+              onClick={() => {
+                const unitType = normalizeUnitType(item.unitType)
+                const restoreAmount =
+                  previousCheckIn?.status === "REST"
+                    ? 0
+                    : typeof previousCheckIn?.actualAmount === "number"
+                      ? previousCheckIn.actualAmount
+                      : unitType === "BINARY"
+                        ? 1
+                        : item.targetAmount && item.targetAmount > 0
+                          ? item.targetAmount
+                          : 1
+                const payload = {
+                  actualAmount: restoreAmount,
+                  restReasonTag: previousCheckIn?.restReasonTag || null,
+                  notes: previousCheckIn?.notes || undefined,
+                  nextIntent: previousCheckIn?.nextIntent || undefined,
+                }
+                const derived = deriveHabitCheckIn(item, payload)
+                void mutate(
+                  { ...item, todayCheckIn: null },
+                  checkInPatch(
+                    item,
+                    targetDate,
+                    {
+                      id: `pending-restore-${item.id}`,
+                      updatedAt: new Date().toISOString(),
+                      ...derived,
+                    },
+                    {
+                      actionStreak: item.actionStreak,
+                      rhythmStreak: item.rhythmStreak,
+                    }
+                  ),
+                  async () => {
+                    const res = await fetch(`/api/items/${item.id}/checkin`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ ...payload, date: targetDate }),
+                    })
+                    if (!res.ok)
+                      throw new Error(dict.common.notifications.saveFailed)
+                    const { streaks, ...checkIn } = await res.json()
+                    return checkInPatch(item, targetDate, checkIn, streaks)
+                  }
+                )
+              }}
+            >
+              {undoLabel}
+            </ToastAction>
+          ),
+        })
+      } else {
+        triggerHaptic("success")
+        onCheckInLaunch?.(item.id, iconBadgeRef.current, iconKey)
+        const unitType = normalizeUnitType(item.unitType)
+        const defaultAmount =
+          unitType === "BINARY"
+            ? 1
+            : item.targetAmount && item.targetAmount > 0
+              ? item.targetAmount
+              : 1
+        const derived = deriveHabitCheckIn(item, { actualAmount: defaultAmount })
+        const optimisticCheckIn = {
+          id: `pending-${item.id}`,
+          updatedAt: new Date().toISOString(),
+          ...derived,
+        }
+        const optimisticStreaks = {
+          actionStreak: (item.actionStreak ?? 0) + 1,
+          rhythmStreak: (item.rhythmStreak ?? 0) + 1,
+        }
+        await mutate(
+          item,
+          checkInPatch(item, targetDate, optimisticCheckIn, optimisticStreaks),
+          async () => {
+            const res = await fetch(`/api/items/${item.id}/checkin`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                actualAmount: defaultAmount,
+                date: targetDate,
+              }),
+            })
+            if (!res.ok) throw new Error(dict.common.notifications.saveFailed)
+            const { streaks, ...checkIn } = await res.json()
+            return checkInPatch(item, targetDate, checkIn, streaks)
+          }
+        )
+      }
+    } catch (err: any) {
+      toast({
+        title: isCheckedIn
+          ? itemCopy.undoFailed || dict.common.notifications.updateFailed
+          : dict.common.notifications.saveFailed,
+        description: err?.message,
+        variant: "destructive",
+      })
+    } finally {
+      habitMutationInFlight.current = false
+      setIsLoading(false)
+    }
+  }
+
   // Quit habit status
   const handleQuitStatus = async (
     status: "KEPT" | "LAPSED",
@@ -184,6 +299,11 @@ export const HabitItem = React.memo(function HabitItem({
     quitMutationInFlight.current = true
     setIsLoading(true)
     try {
+      if (status === "KEPT") {
+        onCheckInLaunch?.(item.id, iconBadgeRef.current, iconKey)
+      } else {
+        onCheckInUndo?.(item.id)
+      }
       const optimistic = {
         id: `pending-${item.id}`,
         status,
@@ -319,16 +439,8 @@ export const HabitItem = React.memo(function HabitItem({
     }
   }
 
-  // Delete item
-  const handleDelete = async () => {
-    if (
-      !confirm(
-        format(dict.dashboard.habitItem.deleteConfirm, {
-          title: item.title,
-        })
-      )
-    )
-      return
+  // Delete item (confirmed via in-app ConfirmDialog)
+  const handleConfirmDelete = async () => {
     setIsLoading(true)
     try {
       await mutate(item, null, async () => {
@@ -337,6 +449,7 @@ export const HabitItem = React.memo(function HabitItem({
         return null
       })
       triggerHaptic("medium")
+      setDeleteDialogOpen(false)
       toast({ title: dict.common.notifications.deleteSuccess })
     } catch (err: any) {
       toast({
@@ -349,33 +462,44 @@ export const HabitItem = React.memo(function HabitItem({
     }
   }
 
-  // Tooltip text for state dot
-  const stateDotLabel = isCheckedIn
-    ? checkInStatus === "REST"
-      ? locale === "zh"
-        ? "主动休整 — 点击调整"
-        : "Rest day — tap to adjust"
-      : actualEnergy === "LOW"
-        ? locale === "zh"
-          ? "轻行动完成 — 点击调整"
-          : "Light action done — tap to adjust"
-        : actualEnergy === "HIGH"
-          ? locale === "zh"
-            ? "充沛完成 — 点击调整"
-            : "High energy done — tap to adjust"
-          : locale === "zh"
-            ? "已完成 — 点击调整"
-            : "Done — tap to adjust"
-    : locale === "zh"
-      ? "点击记录今日行动"
-      : "Tap to record today"
-
   const isP0 = item.priority === "HIGH"
   const highlightP0 = isLowEnergyMode && isP0
   const completedItem =
     todoCompleted || checkInStatus === "COMPLETED" || checkInStatus === "KEPT"
+  const isRestChecked = checkInStatus === "REST"
+  const isLapsedChecked = checkInStatus === "LAPSED"
 
   const itemCopy = dict.dashboard.habitItem
+
+  // State tooltip label
+  const stateDotLabel = isCheckedIn
+    ? isRestChecked
+      ? locale === "zh"
+        ? "主动休整 — 点击撤销"
+        : "Rest day — tap to undo"
+      : actualEnergy === "LOW"
+        ? locale === "zh"
+          ? "轻行动完成 — 点击撤销"
+          : "Light action done — tap to undo"
+        : actualEnergy === "HIGH"
+          ? locale === "zh"
+            ? "充沛完成 — 点击撤销"
+            : "High energy done — tap to undo"
+          : locale === "zh"
+            ? "已完成 — 点击撤销"
+            : "Done — tap to undo"
+    : locale === "zh"
+      ? "点击完成今日行动"
+      : "Tap to complete today"
+
+  const habitAriaLabel = isCheckedIn
+    ? format(itemCopy.quickUndoAria || "撤销今日“{title}”的记录", {
+        title: item.title,
+      })
+    : format(itemCopy.quickCompleteAria || "一键完成“{title}”", {
+        title: item.title,
+      })
+
   const goal =
     isLowEnergyMode && item.recommendedAction
       ? item.recommendedAction
@@ -389,45 +513,86 @@ export const HabitItem = React.memo(function HabitItem({
             ),
           })
         : item.recommendedAction
-  const checkedLabel =
-    item.type === "QUIT_HABIT"
-      ? checkInStatus === "KEPT"
-        ? itemCopy.quitKeptDone
-        : itemCopy.quitLapsedDone
-      : checkInStatus === "REST"
-        ? itemCopy.restButton
-        : checkInStatus === "COMPLETED" || checkInStatus === "KEPT"
-          ? itemCopy.doneButton
-          : itemCopy.loggedButton
+
+  const recordedSummary =
+    item.type === "HABIT" && isCheckedIn
+      ? isRestChecked
+        ? item.todayCheckIn?.restReasonTag || itemCopy.restButton
+        : item.unitType !== "BINARY" &&
+            item.todayCheckIn?.actualAmount !== null &&
+            item.todayCheckIn?.actualAmount !== undefined &&
+            item.unitLabel
+          ? `${item.todayCheckIn.actualAmount} ${formatLocalizedUnit(
+              item.todayCheckIn.actualAmount,
+              item.unitLabel,
+              locale
+            )}`
+          : goal
+      : goal
 
   return (
-    <article
-      aria-busy={isLoading}
-      data-completed={completedItem || undefined}
-      className={cn(
-        "relative space-y-2 border-b border-border py-4 transition-[background-color,color,opacity] duration-300 ease-out last:border-b-0",
-        completedItem && "bg-muted/20 opacity-90",
-        highlightP0 && "bg-amber-500/5",
-        isDimmed && "bg-muted/10"
-      )}
-    >
-      <div className="min-w-0 space-y-1.5 pr-10 sm:pr-12">
-        <Link
-          href={`/items/${item.id}`}
-          onClick={(e) => e.stopPropagation()}
+    <>
+      <article
+        data-flip-id={flipId}
+        aria-busy={isLoading}
+        data-completed={completedItem || undefined}
+        className={cn(
+          "group relative flex items-center gap-2.5 rounded-2xl px-1 py-2.5 transition-colors duration-200 sm:gap-3.5 sm:px-2.5",
+          item.type === "QUIT_HABIT" && "flex-wrap sm:flex-nowrap",
+          item.type === "HABIT" && "hover:bg-muted/40",
+          highlightP0 && "bg-amber-500/[0.06]",
+          (completedItem || isDimmed) && "opacity-80"
+        )}
+      >
+        {/* Left circular icon badge (launch origin for orb flight) */}
+        <div
+          ref={iconBadgeRef}
+          aria-hidden="true"
           className={cn(
-            "line-clamp-2 break-words text-base font-semibold leading-6 text-foreground transition-[color,opacity] duration-300 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            completedItem &&
-              "font-medium text-muted-foreground line-through decoration-muted-foreground/35"
+            "flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-all duration-200 sm:h-10 sm:w-10",
+            !isCheckedIn && !todoCompleted && isCheckHovered
+              ? "scale-105 bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
+              : completedItem
+                ? "bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
+                : isRestChecked
+                  ? "bg-violet-500/15 text-violet-700 dark:bg-violet-500/20 dark:text-violet-300"
+                  : isLapsedChecked
+                    ? "bg-muted text-muted-foreground"
+                    : "bg-muted/75 text-foreground/75"
           )}
         >
-          {item.title}
-        </Link>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <ItemIcon className="h-[18px] w-[18px]" />
+        </div>
+
+        {/* Center text block */}
+        <div
+          onClick={() => {
+            if (item.type === "HABIT") {
+              onOpenRecord(item)
+            }
+          }}
+          className={cn(
+            "min-w-0 flex-1 space-y-0.5",
+            item.type === "HABIT" && "cursor-pointer"
+          )}
+        >
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={`/items/${item.id}`}
+            onClick={(e) => e.stopPropagation()}
+            className={cn(
+              "line-clamp-2 break-words text-[15px] font-medium leading-snug transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              completedItem || isRestChecked
+                ? "text-muted-foreground"
+                : "text-foreground"
+            )}
+          >
+            {item.title}
+          </Link>
           {item.priority && item.priority !== "NORMAL" && (
             <span
               className={cn(
-                "rounded-md px-2 py-1 font-medium",
+                "rounded-md px-1.5 py-0.5 text-[11px] font-medium leading-none",
                 isP0
                   ? "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200"
                   : "bg-muted text-muted-foreground"
@@ -436,8 +601,11 @@ export const HabitItem = React.memo(function HabitItem({
               {isP0 ? itemCopy.priorityHigh : itemCopy.priorityLow}
             </span>
           )}
-          {item.type !== "TODO" && streakCount > 0 && (
-            <span>{format(itemCopy.streakLabel, { count: streakCount })}</span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px] leading-snug text-muted-foreground">
+          {item.type === "HABIT" && recordedSummary && (
+            <span className="truncate">{recordedSummary}</span>
           )}
           {item.type === "TODO" && item.dueDate && (
             <span>
@@ -445,167 +613,223 @@ export const HabitItem = React.memo(function HabitItem({
               {formatLocalizedDate(item.dueDate, locale)}
             </span>
           )}
+          {item.type === "QUIT_HABIT" && (
+            <span>{itemCopy.quitQuestion}</span>
+          )}
+          {item.type !== "TODO" && streakCount > 0 && (
+            <>
+              {(recordedSummary || item.type === "QUIT_HABIT") && (
+                <span aria-hidden="true">·</span>
+              )}
+              <span className="tabular-nums">
+                {format(itemCopy.streakLabel, { count: streakCount })}
+              </span>
+            </>
+          )}
         </div>
-        {item.type === "HABIT" && goal && (
-          <p className="break-words text-sm leading-relaxed text-muted-foreground">
-            {goal}
-          </p>
-        )}
+
         {item.tomorrowHint && !item.todayCheckIn && (
-          <p className="break-words text-sm leading-relaxed text-emerald-800 dark:text-emerald-300">
+          <p className="truncate text-xs text-emerald-700 dark:text-emerald-300">
             {locale === "zh" ? "今日方向：" : "Today: "}
             {item.tomorrowHint}
           </p>
         )}
         {item.todayCheckIn?.nextIntent && (
-          <p className="break-words text-sm leading-relaxed text-muted-foreground">
+          <p className="truncate text-xs text-muted-foreground/80">
             {locale === "zh" ? "明日预演：" : "Tomorrow: "}
             {item.todayCheckIn.nextIntent}
           </p>
         )}
       </div>
 
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 max-[375px]:grid max-[375px]:grid-cols-1 max-[375px]:gap-3">
-        {item.type !== "TODO" && (
-          <div className="min-w-0 max-[375px]:w-full">
-            <ThisWeekTraceBar days={item.recent7Days} locale={locale} />
-          </div>
+      {/* Right controls */}
+      <div
+        className={cn(
+          item.type === "QUIT_HABIT"
+            ? "contents sm:flex sm:shrink-0 sm:items-center sm:gap-1"
+            : "flex shrink-0 items-center gap-0.5 sm:gap-1"
         )}
-        <div
-          className={cn(
-            "ml-auto flex min-w-0 items-center justify-end gap-2 max-[375px]:ml-0 max-[375px]:w-full max-[375px]:justify-stretch",
-            item.type === "QUIT_HABIT" && "w-full sm:w-auto"
-          )}
-        >
-          {primaryToolLink?.url && (
-            <a
-              href={primaryToolLink.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(e) => e.stopPropagation()}
-              aria-label={
-                toolAriaLabel ||
-                (locale === "zh"
-                  ? `打开关联工具：${toolDomain}`
-                  : `Open linked tool: ${toolDomain}`)
-              }
-              title={toolTooltip}
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Icons.externalLink aria-hidden="true" className="h-4 w-4" />
-            </a>
-          )}
-          {item.type === "HABIT" && (
+        onClick={(e) => e.stopPropagation()}
+      >
+        {primaryToolLink?.url && (
+          <a
+            href={primaryToolLink.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={
+              toolAriaLabel ||
+              (locale === "zh"
+                ? `打开关联工具：${toolDomain}`
+                : `Open linked tool: ${toolDomain}`)
+            }
+            title={toolTooltip}
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Icons.externalLink aria-hidden="true" className="h-4 w-4" />
+          </a>
+        )}
+
+        {item.type === "HABIT" && (
+          <>
             <button
               type="button"
-              onClick={() => {
-                triggerHaptic("light")
-                onOpenRecord(item)
-              }}
-              aria-label={stateDotLabel}
-              title={stateDotLabel}
-              disabled={isLoading}
-              className={cn(
-                "inline-flex min-h-11 min-w-20 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 max-[375px]:flex-1",
-                isCheckedIn
-                  ? "border-input bg-background hover:bg-muted"
-                  : "border-primary bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/80"
-              )}
-            >
-              {isLoading ? (
-                <Icons.spinner
-                  aria-hidden="true"
-                  className="h-4 w-4 animate-spin"
-                />
-              ) : isCheckedIn ? (
-                <Icons.check aria-hidden="true" className="h-4 w-4" />
-              ) : (
-                <Icons.add aria-hidden="true" className="h-4 w-4" />
-              )}
-              {isCheckedIn ? checkedLabel : itemCopy.recordButton}
-            </button>
-          )}
-          {item.type === "QUIT_HABIT" && (
-            <div
-              role="group"
-              aria-label={itemCopy.quitQuestion}
-              className="flex flex-col gap-2"
-            >
-              <span className="text-xs text-muted-foreground">
-                {itemCopy.quitQuestion}
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={(e) => handleQuitStatus("KEPT", e)}
-                  disabled={isLoading}
-                  aria-pressed={checkInStatus === "KEPT"}
-                  className={cn(
-                    "inline-flex min-h-11 min-w-20 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
-                    checkInStatus === "KEPT"
-                      ? "border-emerald-700 bg-emerald-50 text-emerald-900 dark:border-emerald-500 dark:bg-emerald-950 dark:text-emerald-200"
-                      : "border-input hover:bg-muted"
-                  )}
-                >
-                  {checkInStatus === "KEPT" && <Icons.check aria-hidden="true" className="h-4 w-4" />}
-                  {itemCopy.quitKeptButton}
-                </button>
-                <button
-                  type="button"
-                  onClick={(e) => handleQuitStatus("LAPSED", e)}
-                  disabled={isLoading}
-                  aria-pressed={checkInStatus === "LAPSED"}
-                  className={cn(
-                    "inline-flex min-h-11 min-w-20 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
-                    checkInStatus === "LAPSED"
-                      ? "border-foreground bg-foreground text-background"
-                      : "border-input hover:bg-muted"
-                  )}
-                >
-                  {checkInStatus === "LAPSED" && <Icons.check aria-hidden="true" className="h-4 w-4" />}
-                  {itemCopy.quitLapsedButton}
-                </button>
-              </div>
-              <p role="status" aria-live="polite" className="text-xs text-muted-foreground">
-                {isLoading
-                  ? dict.dashboard.energySelector.saving
-                  : checkInStatus === "KEPT"
-                    ? itemCopy.quitKeptRecorded
-                    : checkInStatus === "LAPSED"
-                      ? itemCopy.quitLapsedRecorded
-                      : ""}
-              </p>
-            </div>
-          )}
-          {item.type === "TODO" && (
-            <button
-              type="button"
-              onClick={handleTodoToggle}
-              disabled={isLoading}
+              onClick={() => onOpenRecord(item)}
               aria-label={format(
-                todoCompleted
-                  ? itemCopy.todoReopenAria
-                  : itemCopy.todoCompleteAria,
+                itemCopy.adjustActionAria || "记录或调整“{title}”的详情",
                 { title: item.title }
               )}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-input px-4 py-2 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 max-[375px]:w-full"
+              title={format(
+                itemCopy.adjustActionAria || "记录或调整“{title}”的详情",
+                { title: item.title }
+              )}
+              disabled={isLoading}
+              className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 sm:inline-flex sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+            >
+              <Icons.mixer aria-hidden="true" className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={handleQuickHabitToggle}
+              onPointerMove={(e) => {
+                if (e.pointerType === "mouse" && !isCheckHovered) {
+                  setIsCheckHovered(true)
+                }
+              }}
+              onPointerLeave={() => setIsCheckHovered(false)}
+              aria-label={habitAriaLabel}
+              aria-pressed={isCheckedIn}
+              title={stateDotLabel}
+              disabled={isLoading}
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+            >
+              <span
+                className={cn(
+                  "flex h-[26px] w-[26px] items-center justify-center rounded-full border-2 transition-all duration-200",
+                  isLoading
+                    ? "border-muted-foreground/40 bg-muted"
+                    : isRestChecked
+                      ? "border-violet-600 bg-violet-600 text-white"
+                      : isCheckedIn
+                        ? "border-[#16A34A] bg-[#16A34A] text-white"
+                        : isCheckHovered
+                          ? "scale-105 border-[#16A34A]/75 bg-emerald-500/10 text-[#16A34A]"
+                          : "border-muted-foreground/35 bg-transparent hover:border-muted-foreground/60"
+                )}
+              >
+              {isLoading ? (
+                <Icons.spinner
+                  aria-hidden="true"
+                  className="h-3.5 w-3.5 animate-spin text-muted-foreground"
+                />
+              ) : isRestChecked ? (
+                <Icons.rest aria-hidden="true" className="h-3.5 w-3.5" />
+              ) : isCheckedIn ? (
+                <Icons.check
+                  aria-hidden="true"
+                  className="h-3.5 w-3.5 stroke-[2.75]"
+                />
+              ) : isCheckHovered ? (
+                <Icons.check
+                  aria-hidden="true"
+                  className="h-3.5 w-3.5 stroke-[2.5] opacity-70"
+                />
+              ) : null}
+              </span>
+            </button>
+          </>
+        )}
+
+        {item.type === "QUIT_HABIT" && (
+          <div
+            role="group"
+            aria-label={itemCopy.quitQuestion}
+            onClick={(e) => e.stopPropagation()}
+            className="order-last flex w-full flex-col items-stretch gap-1 pt-1 sm:order-none sm:w-auto sm:items-end sm:pt-0"
+          >
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-1.5">
+              <button
+                type="button"
+                onClick={(e) => handleQuitStatus("KEPT", e)}
+                disabled={isLoading}
+                aria-pressed={checkInStatus === "KEPT"}
+                className={cn(
+                  "inline-flex min-h-11 items-center justify-center gap-1 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 sm:min-h-10",
+                  checkInStatus === "KEPT"
+                    ? "border-[#15803D] bg-[#15803D] text-white"
+                    : "border-border text-muted-foreground hover:bg-muted hover:text-foreground"
+                )}
+              >
+                {checkInStatus === "KEPT" && (
+                  <Icons.check aria-hidden="true" className="h-3.5 w-3.5" />
+                )}
+                {itemCopy.quitKeptButton}
+              </button>
+              <button
+                type="button"
+                onClick={(e) => handleQuitStatus("LAPSED", e)}
+                disabled={isLoading}
+                aria-pressed={checkInStatus === "LAPSED"}
+                className={cn(
+                  "inline-flex min-h-11 items-center justify-center gap-1 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 sm:min-h-10",
+                  checkInStatus === "LAPSED"
+                    ? "border-foreground bg-foreground text-background"
+                    : "border-border text-muted-foreground hover:bg-muted hover:text-foreground"
+                )}
+              >
+                {checkInStatus === "LAPSED" && (
+                  <Icons.check aria-hidden="true" className="h-3.5 w-3.5" />
+                )}
+                {itemCopy.quitLapsedButton}
+              </button>
+            </div>
+            <p role="status" aria-live="polite" className="text-[11px] text-muted-foreground sm:text-right">
+              {isLoading
+                ? dict.dashboard.energySelector.saving
+                : checkInStatus === "KEPT"
+                  ? itemCopy.quitKeptRecorded
+                  : checkInStatus === "LAPSED"
+                    ? itemCopy.quitLapsedRecorded
+                    : ""}
+            </p>
+          </div>
+        )}
+
+        {item.type === "TODO" && (
+          <button
+            type="button"
+            onClick={handleTodoToggle}
+            disabled={isLoading}
+            aria-label={format(
+              todoCompleted ? itemCopy.todoReopenAria : itemCopy.todoCompleteAria,
+              { title: item.title }
+            )}
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+          >
+            <span
+              className={cn(
+                "flex h-[26px] w-[26px] items-center justify-center rounded-full border-2 transition-all duration-200",
+                isLoading
+                  ? "border-muted-foreground/40 bg-muted"
+                  : todoCompleted
+                    ? "border-[#16A34A] bg-[#16A34A] text-white"
+                    : "border-muted-foreground/35 bg-transparent hover:border-[#16A34A]/70"
+              )}
             >
               {isLoading ? (
                 <Icons.spinner
                   aria-hidden="true"
-                  className="h-4 w-4 animate-spin"
+                  className="h-3.5 w-3.5 animate-spin text-muted-foreground"
                 />
               ) : todoCompleted ? (
-                <Icons.refresh aria-hidden="true" className="h-4 w-4" />
-              ) : (
-                <Icons.check aria-hidden="true" className="h-4 w-4" />
-              )}
-              {todoCompleted ? itemCopy.todoResetBtn : itemCopy.todoCompleteBtn}
-            </button>
-          )}
-        </div>
-      </div>
-      <div className="absolute -right-2 top-2 !mt-0">
+                <Icons.check
+                  aria-hidden="true"
+                  className="h-3.5 w-3.5 stroke-[2.75]"
+                />
+              ) : null}
+            </span>
+          </button>
+        )}
+
         <DropdownMenu>
           <DropdownMenuTrigger
             aria-label={format(dict.dashboard.habitItem.moreOptionsAria, {
@@ -613,7 +837,7 @@ export const HabitItem = React.memo(function HabitItem({
             })}
             className={cn(
               buttonVariants({ variant: "ghost", size: "sm" }),
-              "h-11 w-11 p-0 text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              "h-11 w-11 rounded-full p-0 text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
             )}
           >
             <Icons.ellipsis className="h-4 w-4" />
@@ -622,6 +846,20 @@ export const HabitItem = React.memo(function HabitItem({
             align="end"
             className="[&_[role=menuitem]]:min-h-11"
           >
+            {item.type === "HABIT" && (
+              <>
+                <DropdownMenuItem
+                  onClick={() => onOpenRecord(item)}
+                  className="cursor-pointer font-medium"
+                >
+                  {format(
+                    itemCopy.adjustActionAria || "记录或调整“{title}”的详情",
+                    { title: item.title }
+                  )}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+              </>
+            )}
             <DropdownMenuItem asChild>
               <Link href={`/items/${item.id}`} className="cursor-pointer">
                 {dict.dashboard.habitItem.viewDetails}
@@ -633,7 +871,6 @@ export const HabitItem = React.memo(function HabitItem({
               </Link>
             </DropdownMenuItem>
 
-            {/* Tool links moved into menu */}
             {item.toolLinks.length > 0 && (
               <>
                 <DropdownMenuSeparator />
@@ -653,7 +890,6 @@ export const HabitItem = React.memo(function HabitItem({
               </>
             )}
 
-            {/* Postpone options for TODOs */}
             {item.type === "TODO" && (
               <>
                 <DropdownMenuSeparator />
@@ -677,8 +913,8 @@ export const HabitItem = React.memo(function HabitItem({
 
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              onClick={handleDelete}
-              className="cursor-pointer text-red-600 focus:text-red-600"
+              onClick={() => setDeleteDialogOpen(true)}
+              className="cursor-pointer text-red-600 focus:text-red-600 dark:text-red-400 dark:focus:text-red-300"
             >
               {dict.common.actions.delete}
             </DropdownMenuItem>
@@ -686,5 +922,22 @@ export const HabitItem = React.memo(function HabitItem({
         </DropdownMenu>
       </div>
     </article>
+
+    <ConfirmDialog
+      open={deleteDialogOpen}
+      onOpenChange={setDeleteDialogOpen}
+      title={format(dict.dashboard.habitItem.deleteConfirm, {
+        title: item.title,
+      })}
+      description={
+        locale === "zh"
+          ? "删除后，该项目及其历史记录将从你的列表中永久移除。"
+          : "Deleting this item will permanently remove it and its check-in history."
+      }
+      variant="destructive"
+      isLoading={isLoading}
+      onConfirm={handleConfirmDelete}
+    />
+    </>
   )
 })

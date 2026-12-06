@@ -53,6 +53,12 @@ export function I18nProvider({
     }
   }, [])
 
+  React.useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.documentElement.lang = locale === "zh" ? "zh-CN" : "en"
+    }
+  }, [locale])
+
   const setLocale = React.useCallback((nextLocale: Locale) => {
     setLocaleState(nextLocale)
     try {

@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import dynamic from "next/dynamic"
 import Link from "next/link"
 import { ItemDetailDTO, Layer } from "@/types"
 import { ItemTrendData } from "@/lib/api/trends"
@@ -12,9 +13,21 @@ import { buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { DashboardHeader } from "@/components/pages/dashboard/dashboard-header"
 import { DualStreakCard } from "@/components/items/dual-streak-card"
-import { HabitTrendChart } from "@/components/items/habit-trend-chart"
 import { TodoDetailView } from "@/components/items/todo-detail-view"
 import { Icons } from "@/components/icons"
+
+const HabitTrendChart = dynamic(
+  () =>
+    import("@/components/items/habit-trend-chart").then(
+      (mod) => mod.HabitTrendChart
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-64 animate-pulse rounded-lg border bg-muted/20" />
+    ),
+  }
+)
 
 interface ItemDetailViewProps {
   item: ItemDetailDTO
@@ -77,7 +90,7 @@ export function ItemDetailView({
             href={`/items/${item.id}/edit`}
             className={cn(
               buttonVariants({ variant: "outline", size: "sm" }),
-              "gap-1.5 font-medium shadow-xs"
+              "gap-1.5 font-medium shadow-sm"
             )}
           >
             <Icons.settings className="h-3.5 w-3.5" />
@@ -242,7 +255,7 @@ export function ItemDetailView({
                   href={tool.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg border bg-card px-3 py-2 text-xs font-medium text-primary shadow-xs hover:bg-muted"
+                  className="inline-flex items-center gap-1.5 rounded-lg border bg-card px-3 py-2 text-xs font-medium text-primary shadow-sm hover:bg-muted"
                 >
                   <span>{tool.title}</span>
                   <Icons.externalLink className="h-3 w-3" />
@@ -298,7 +311,7 @@ export function ItemDetailView({
                   {/* Timeline node */}
                   <span
                     className={cn(
-                      "absolute -left-[23px] sm:-left-[31px] top-1 flex h-4 w-4 sm:h-5 sm:w-5 items-center justify-center rounded-full border-2 bg-background shadow-xs",
+                      "absolute -left-[23px] sm:-left-[31px] top-1 flex h-4 w-4 sm:h-5 sm:w-5 items-center justify-center rounded-full border-2 bg-background shadow-sm",
                       c.status === "REST"
                         ? "border-purple-500 text-purple-600"
                         : c.actualEnergy === "HIGH"
@@ -323,7 +336,7 @@ export function ItemDetailView({
                   </span>
 
                   {/* Check-in entry */}
-                  <div className="space-y-2 rounded-xl border border-border/70 bg-card/60 p-3.5 text-xs shadow-xs transition-colors hover:border-border hover:bg-muted/15">
+                  <div className="space-y-2 rounded-xl border border-border/70 bg-card/60 p-3.5 text-xs shadow-sm transition-colors hover:border-border hover:bg-muted/15">
                     {/* Date, energy, and action */}
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">

@@ -171,3 +171,40 @@ it("keeps a recurring todo completed for today when its server status remains ac
     "1"
   )
 })
+
+it("keeps NORMAL-priority habits visible with micro-action copy in LOW energy when no HIGH habits exist", () => {
+  const normalHabit: TodayItemDTO = {
+    id: "h-normal",
+    title: "每日阅读",
+    type: "HABIT",
+    layer: "SIGNAL",
+    priority: "NORMAL",
+    status: "ACTIVE",
+    sortOrder: 0,
+    createdAt: "2026-10-01T00:00:00.000Z",
+    actionPresets: [
+      {
+        id: "p-low",
+        itemId: "h-normal",
+        energyLevel: "LOW",
+        actionText: "读 1 页即可",
+        description: null,
+      },
+    ],
+    toolLinks: [],
+    actionStreak: 2,
+    rhythmStreak: 2,
+  }
+
+  render(
+    <HabitList
+      initialItems={[normalHabit, todo]}
+      dailyEnergy="LOW"
+      dateStr="2026-10-20"
+    />
+  )
+
+  expect(screen.getByText("每日阅读")).toBeInTheDocument()
+  expect(screen.getByText("读 1 页即可")).toBeInTheDocument()
+  expect(screen.queryByText(todo.title)).not.toBeInTheDocument()
+})

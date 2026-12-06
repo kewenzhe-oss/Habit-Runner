@@ -143,10 +143,10 @@ describe("ItemDetailView", () => {
     expect(screen.getByText("No footprints yet")).toBeInTheDocument()
     expect(screen.queryByText(/三档行动能量蓝图/)).not.toBeInTheDocument()
 
-    const dayButton = screen.getByRole("button", {
+    const dayButton = await screen.findByRole("button", {
       name: "2026-10-20 · High-energy action · Read 45 minutes",
     })
-    expect(dayButton).toHaveClass("h-5", "w-5")
+    expect(dayButton).toHaveClass("h-7", "w-7")
 
     const rangeButton = screen.getByRole("button", { name: "Past 30 Days" })
     expect(rangeButton).toHaveClass("min-h-[36px]")

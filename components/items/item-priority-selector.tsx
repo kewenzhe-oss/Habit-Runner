@@ -76,8 +76,8 @@ export function ItemPrioritySelector({
       </div>
       <p id={`${id}-hint`} className="text-xs text-muted-foreground">
         {zh
-          ? "调整同一分组内的显示顺序，同级保持原顺序。"
-          : "Orders items within each group. Equal priorities keep their original order."}
+          ? "调整同一分组内的显示顺序；标记为「优先」的习惯在低能量日会优先保留显示。"
+          : "Orders items within each group. Priority habits stay visible first on low-energy days."}
       </p>
     </fieldset>
   )

@@ -17,15 +17,21 @@ export default function Footer({
   variant = "app",
 }: FooterProps) {
   const i18n = useI18n()
+  const activeLocale = explicitLocale ?? i18n.locale
   const dict = explicitLocale ? getDictionary(explicitLocale) : i18n.dict
+  const isZh = activeLocale === "zh"
 
   const navLinks =
     variant === "public"
       ? [
-          { title: "Home", href: "/", external: false },
-          { title: "About", href: "/about", external: false },
-          { title: "Search", href: "/search", external: false },
-          { title: "Source", href: siteConfig.links.github, external: true },
+          { title: isZh ? "首页" : "Home", href: "/", external: false },
+          { title: isZh ? "关于" : "About", href: "/about", external: false },
+          { title: isZh ? "站内搜索" : "Search", href: "/search", external: false },
+          {
+            title: isZh ? "开源源码" : "Source",
+            href: siteConfig.links.github,
+            external: true,
+          },
         ]
       : [
           {
@@ -43,7 +49,7 @@ export default function Footer({
             href: "/settings",
             external: false,
           },
-          { title: "About", href: "/about", external: false },
+          { title: isZh ? "关于" : "About", href: "/about", external: false },
         ]
 
   const machineLinks = [
@@ -87,31 +93,31 @@ export default function Footer({
         </div>
 
         {/* Compact Sub-row: Copyright, AI Context links, and Philosophy */}
-        <div className="mt-3 flex flex-col items-start justify-between gap-2 border-t border-border/60 pt-2.5 text-[11px] text-muted-foreground/80 sm:flex-row sm:items-center">
+        <div className="mt-3 flex flex-col items-start justify-between gap-2 border-t border-border/60 pt-2.5 text-[11px] text-muted-foreground sm:flex-row sm:items-center">
           <div className="flex flex-wrap items-center gap-2">
             <span>
               © {new Date().getFullYear()} {siteConfig.name}.{" "}
               {dict.landing.footer.allRightsReserved}
             </span>
-            <span className="text-muted-foreground/30">·</span>
+            <span className="text-muted-foreground" aria-hidden="true">·</span>
             <span>by postsoma-2050</span>
-            <span className="text-muted-foreground/30">·</span>
+            <span className="text-muted-foreground" aria-hidden="true">·</span>
             {machineLinks.map((item, idx) => (
               <React.Fragment key={item.href}>
                 <Link
                   href={item.href}
-                  className="text-muted-foreground/60 transition-colors hover:text-foreground hover:underline"
+                  className="text-muted-foreground transition-colors hover:text-foreground hover:underline"
                 >
                   {item.title}
                 </Link>
                 {idx < machineLinks.length - 1 && (
-                  <span className="text-muted-foreground/30">·</span>
+                  <span className="text-muted-foreground" aria-hidden="true">·</span>
                 )}
               </React.Fragment>
             ))}
           </div>
 
-          <span className="text-muted-foreground/70">
+          <span className="text-muted-foreground">
             {dict.landing.footer.philosophy}
           </span>
         </div>

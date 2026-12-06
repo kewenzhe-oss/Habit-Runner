@@ -12,6 +12,7 @@ import { getDictionary, Locale, useI18n } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 import { Icons } from "@/components/icons"
 import { NavigationPending } from "@/components/layout/navigation-pending"
+import { ModeToggle } from "@/components/mode-toggle"
 import { UserNavDisplay } from "@/components/user/user-nav-display"
 
 const QuickAddHabitModal = dynamic(
@@ -41,16 +42,20 @@ export default function Navbar({
   const [quickAddOpen, setQuickAddOpen] = React.useState(false)
   const [quickAddMounted, setQuickAddMounted] = React.useState(false)
 
-  // If explicitly passed (e.g. public frontpage layout), use that fixed dictionary.
-  // Otherwise use the active App operation environment dictionary.
+  const activeLocale = explicitLocale ?? i18n.locale
   const dict = explicitLocale ? getDictionary(explicitLocale) : i18n.dict
+  const isZh = activeLocale === "zh"
 
   const navLinks =
     variant === "public"
       ? [
-          { title: "About", href: "/about", external: false },
-          { title: "Search", href: "/search", external: false },
-          { title: "Source", href: siteConfig.links.github, external: true },
+          { title: isZh ? "关于" : "About", href: "/about", external: false },
+          { title: isZh ? "站内搜索" : "Search", href: "/search", external: false },
+          {
+            title: isZh ? "开源源码" : "Source",
+            href: siteConfig.links.github,
+            external: true,
+          },
         ]
       : [
           {
@@ -73,9 +78,21 @@ export default function Navbar({
   const mobileLinks =
     variant === "public"
       ? [
-          { title: "Home", href: "/", icon: "dashboard" as const },
-          { title: "About", href: "/about", icon: "userAlt" as const },
-          { title: "Search", href: "/search", icon: "globe" as const },
+          {
+            title: isZh ? "首页" : "Home",
+            href: "/",
+            icon: "dashboard" as const,
+          },
+          {
+            title: isZh ? "关于" : "About",
+            href: "/about",
+            icon: "userAlt" as const,
+          },
+          {
+            title: isZh ? "搜索" : "Search",
+            href: "/search",
+            icon: "globe" as const,
+          },
         ]
       : [
           {
@@ -98,7 +115,7 @@ export default function Navbar({
   return (
     <>
       <header className="sticky top-0 z-40 w-full select-none border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <nav className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4 sm:px-6 md:px-8">
+        <nav className="mx-auto flex h-14 max-w-4xl items-center justify-between px-3 sm:px-6 md:h-16 md:px-8">
           {/* Brand */}
           <div className="flex items-center gap-6">
             <Link
@@ -150,26 +167,49 @@ export default function Navbar({
             </div>
           </div>
 
-          {/* Right user nav & Quick Add */}
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                setQuickAddMounted(true)
-                setQuickAddOpen(true)
-              }}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 active:bg-primary/80"
-            >
-              <Icons.add className="h-3.5 w-3.5" />
-              <span>{dict.nav.actions.addItem}</span>
-            </button>
-            {quickAddMounted && (
-              <QuickAddHabitModal
-                open={quickAddOpen}
-                onOpenChange={setQuickAddOpen}
-                isAuthenticated={isAuthenticated}
-                onSuccess={() => router.refresh()}
-              />
+          {/* Right user nav & Quick Add / CTA */}
+          <div className="flex items-center gap-2 sm:gap-3">
+            <div className="md:hidden">
+              <ModeToggle />
+            </div>
+            {variant === "public" ? (
+              <Link
+                href={isAuthenticated ? "/dashboard" : "/signin?redirect=%2Fdashboard"}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 active:bg-primary/80"
+              >
+                <span>
+                  {isAuthenticated
+                    ? isZh
+                      ? "进入看板"
+                      : "Open Dashboard"
+                    : isZh
+                      ? "开始使用"
+                      : "Get started"}
+                </span>
+                <Icons.next className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuickAddMounted(true)
+                    setQuickAddOpen(true)
+                  }}
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 active:bg-primary/80"
+                >
+                  <Icons.add className="h-3.5 w-3.5" />
+                  <span>{dict.nav.actions.addItem}</span>
+                </button>
+                {quickAddMounted && (
+                  <QuickAddHabitModal
+                    open={quickAddOpen}
+                    onOpenChange={setQuickAddOpen}
+                    isAuthenticated={isAuthenticated}
+                    onSuccess={() => router.refresh()}
+                  />
+                )}
+              </>
             )}
             <UserNavDisplay
               isAuthenticated={isAuthenticated}

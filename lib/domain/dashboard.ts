@@ -51,3 +51,22 @@ export function checkInPatch(
     ...streaks,
   }
 }
+
+export function clearCheckInPatch(
+  item: TodayItemDTO,
+  date: string | undefined,
+  streaks?: Partial<
+    Pick<TodayItemDTO, "actionStreak" | "rhythmStreak" | "maintainedDays">
+  >
+): DashboardItemPatch {
+  return {
+    todayCheckIn: null,
+    updatedAt: new Date().toISOString(),
+    recent7Days: item.recent7Days?.map((day) =>
+      day.date === date
+        ? { ...day, status: null, actualEnergy: null }
+        : day
+    ),
+    ...streaks,
+  }
+}

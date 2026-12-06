@@ -110,7 +110,7 @@ interface RootLayoutProps {
 
 export default async function RootLayout({ children }: RootLayoutProps) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="zh-CN" suppressHydrationWarning>
       <head>
         <link
           rel="describedby"
@@ -147,7 +147,7 @@ export default async function RootLayout({ children }: RootLayoutProps) {
           跳到主要内容
         </a>
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
-          <NextTopLoader color="#DC2645" height={2.5} showSpinner={false} />
+          <NextTopLoader color="#16A34A" height={2.5} showSpinner={false} />
           <div
             vaul-drawer-wrapper=""
             className="flex min-h-screen flex-col bg-background"

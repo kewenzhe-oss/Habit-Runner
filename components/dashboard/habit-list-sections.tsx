@@ -40,7 +40,12 @@ export function partitionDashboardItems(
         )
 
   const shouldFilterLowEnergy = isLowEnergyMode && !showAllEnergy
-  const energyFiltered = shouldFilterLowEnergy
+  const hasHighPriorityHabit = categoryFiltered.some(
+    (i) => i.type === "HABIT" && i.priority === "HIGH"
+  )
+  const shouldFilterLowEnergyHabits =
+    shouldFilterLowEnergy && hasHighPriorityHabit
+  const energyFiltered = shouldFilterLowEnergyHabits
     ? categoryFiltered.filter(
         (i) =>
           i.type === "QUIT_HABIT" ||
@@ -75,7 +80,9 @@ export function partitionDashboardItems(
   const hiddenHabitsCount = isLowEnergyMode
     ? categoryFiltered.filter(
         (i) =>
-          (i.type === "HABIT" && i.priority !== "HIGH") ||
+          (hasHighPriorityHabit &&
+            i.type === "HABIT" &&
+            i.priority !== "HIGH") ||
           (i.type === "TODO" && i.priority !== "HIGH" && !isTodoCompleted(i))
       ).length
     : 0
@@ -119,9 +126,11 @@ export function LowEnergyBanner({
 
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-sm text-amber-800 dark:text-amber-300">
-      <span className="text-base leading-none">
-        {energy === "REST" ? "☕" : "🌿"}
-      </span>
+      {energy === "REST" ? (
+        <Icons.rest className="h-4 w-4 shrink-0" aria-hidden="true" />
+      ) : (
+        <Icons.spa className="h-4 w-4 shrink-0" aria-hidden="true" />
+      )}
       <span className="flex-1">{message}</span>
       <button
         type="button"
@@ -282,17 +291,17 @@ export function CompletedTodosSection({
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 px-1 pt-0.5 text-[11px] text-muted-foreground/60">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1 pt-0.5 text-xs text-muted-foreground">
             {archivedCompletedCount > 0 ? (
               <button
                 type="button"
                 onClick={() => setShowAllCompleted((v) => !v)}
-                className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition-colors hover:bg-muted/40 hover:text-foreground"
+                className="inline-flex min-h-11 items-center gap-1 rounded-md px-2.5 py-2 font-medium transition-colors hover:bg-muted/40 hover:text-foreground"
               >
                 {showAllCompleted ? (
                   <>
                     <span>{secDict.collapseArchived}</span>
-                    <Icons.up className="h-3 w-3" />
+                    <Icons.up className="h-3.5 w-3.5" />
                   </>
                 ) : (
                   <>
@@ -301,7 +310,7 @@ export function CompletedTodosSection({
                         count: archivedCompletedCount,
                       })}
                     </span>
-                    <Icons.down className="h-3 w-3" />
+                    <Icons.down className="h-3.5 w-3.5" />
                   </>
                 )}
               </button>
@@ -311,10 +320,10 @@ export function CompletedTodosSection({
 
             <Link
               href="/insights"
-              className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-muted-foreground/50 transition-colors hover:text-foreground hover:underline"
+              className="inline-flex min-h-11 items-center gap-1 rounded-md px-2.5 py-2 text-muted-foreground transition-colors hover:text-foreground hover:underline"
             >
               <span>{secDict.viewHistoryArchive}</span>
-              <Icons.next className="h-3 w-3" />
+              <Icons.next className="h-3.5 w-3.5" />
             </Link>
           </div>
         </div>

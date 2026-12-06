@@ -6,7 +6,6 @@ import { getTodayDashboardData } from "@/lib/api/checkin"
 import { getUserToday } from "@/lib/api/user-date"
 import { authOptions } from "@/lib/auth"
 import { getCurrentUser } from "@/lib/session"
-import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header"
 import { HabitList } from "@/components/dashboard/habit-list"
 
 export const metadata: Metadata = {
@@ -29,11 +28,8 @@ export default async function DashboardPage() {
   ])
 
   return (
-    <div className="space-y-6">
-      {/* Locale-aware Header */}
-      <DashboardPageHeader />
-
-      {/* Main Action Stream — TodayCompassCard is rendered inside HabitList as the first element */}
+    <div className="mx-auto max-w-2xl space-y-5">
+      {/* Main Action Stream — unified Today Focus Card rendered by HabitList */}
       <HabitList
         key={dashboardData.date}
         initialItems={dashboardData.items}
@@ -42,6 +38,7 @@ export default async function DashboardPage() {
         dailyEnergyNote={dashboardData.dailyEnergyNote}
         dateStr={dashboardData.date}
         userEmail={user.email}
+        streakBeforeToday={dashboardData.stats.streakBeforeToday ?? 0}
       />
     </div>
   )

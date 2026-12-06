@@ -313,6 +313,27 @@ export async function recordQuitStatus(
   return { ...checkIn, streaks }
 }
 
+export async function deleteHabitCheckIn(
+  userId: string,
+  itemId: string,
+  date: string
+) {
+  const item = await db.item.findFirst({ where: { id: itemId, userId } })
+  if (!item) throw new Error("Item not found or unauthorized")
+  if (item.type !== "HABIT" && item.type !== "QUIT_HABIT") {
+    throw new Error("Item type does not support habit check-ins")
+  }
+
+  await db.checkIn.deleteMany({
+    where: { itemId, userId, date },
+  })
+
+  const streaks = await calculateItemStreaks(itemId, date, { item }).catch(
+    () => undefined
+  )
+  return { deleted: true, date, streaks }
+}
+
 type DashboardCheckInRow = {
   id: string
   itemId: string
@@ -494,7 +515,65 @@ function buildTodayItemDTO(
   }
 }
 
-function computeDashboardStats(itemDTOs: TodayItemDTO[]) {
+const STREAK_COMPLETION_STATUSES = new Set(["COMPLETED", "KEPT", "REST"])
+
+export function computeOverallStreakBeforeToday(
+  items: Awaited<ReturnType<typeof getUserItems>>,
+  batchCheckIns120: Array<{ itemId: string; date: string; status: string }>,
+  todayStr: string
+): number {
+  const habitItems = items.filter(
+    (item) => item.type === "HABIT" || item.type === "QUIT_HABIT"
+  )
+  if (habitItems.length === 0) return 0
+
+  const statusByItemDate = new Map<string, string>()
+  for (const c of batchCheckIns120) {
+    statusByItemDate.set(`${c.itemId}_${c.date}`, c.status)
+  }
+
+  let streak = 0
+  for (let i = 1; i <= 119; i++) {
+    const dStr = addCalendarDays(todayStr, -i)
+    const eligible = habitItems.filter((item) => {
+      const createdDate =
+        item.createdAt instanceof Date
+          ? item.createdAt.toISOString().slice(0, 10)
+          : String(item.createdAt).slice(0, 10)
+      return createdDate <= dStr && isScheduledDate(dStr, item)
+    })
+
+    if (eligible.length === 0) {
+      const anyPositive = habitItems.some((item) => {
+        const status = statusByItemDate.get(`${item.id}_${dStr}`)
+        return Boolean(status && STREAK_COMPLETION_STATUSES.has(status))
+      })
+      if (anyPositive) {
+        streak++
+        continue
+      }
+      break
+    }
+
+    const allSatisfied = eligible.every((item) => {
+      const status = statusByItemDate.get(`${item.id}_${dStr}`)
+      return Boolean(status && STREAK_COMPLETION_STATUSES.has(status))
+    })
+
+    if (allSatisfied) {
+      streak++
+    } else {
+      break
+    }
+  }
+
+  return streak
+}
+
+function computeDashboardStats(
+  itemDTOs: TodayItemDTO[],
+  streakBeforeToday: number
+) {
   let totalActiveHabits = 0
   let totalActiveQuits = 0
   let totalPendingTodos = 0
@@ -527,6 +606,7 @@ function computeDashboardStats(itemDTOs: TodayItemDTO[]) {
     totalPendingTodos,
     completedTodayCount,
     restTodayCount,
+    streakBeforeToday,
   }
 }
 
@@ -608,11 +688,17 @@ export async function getTodayDashboardData(
     })
   )
 
+  const streakBeforeToday = computeOverallStreakBeforeToday(
+    items,
+    batchCheckIns120,
+    dateStr
+  )
+
   return {
     date: dateStr,
     dailyEnergy: dailyEnergyState?.energyLevel || null,
     dailyEnergyNote: dailyEnergyState?.note,
     items: itemDTOs,
-    stats: computeDashboardStats(itemDTOs),
+    stats: computeDashboardStats(itemDTOs, streakBeforeToday),
   }
 }

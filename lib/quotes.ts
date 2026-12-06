@@ -285,8 +285,8 @@ export const DAILY_QUOTES: QuoteItem[] = [
     "author": "Zat Rana"
   },
   {
-    "quote": "Life is short. Don’t tolerate bullsh*t. Don’t wait until it’s too late.",
-    "author": "Zat Rana"
+    "quote": "Small steps repeated honestly build more trust than grand plans never started.",
+    "author": "Habit Runner"
   },
   {
     "quote": "It’s true that some people have more innate talent. But talent isn’t enough.",
@@ -517,8 +517,8 @@ export const DAILY_QUOTES: QuoteItem[] = [
     "author": "Holly Near"
   },
   {
-    "quote": "Good things come to those who wait but greater things come to those who get off their ass and do anything to make it happen.",
-    "author": "Anonymous"
+    "quote": "Steady daily action compounds quietly long before the results become loud.",
+    "author": "Habit Runner"
   },
   {
     "quote": "Ask and it will be given to you; search and you will find; knock and the door will be opened for you.",
@@ -1053,8 +1053,8 @@ export const DAILY_QUOTES: QuoteItem[] = [
     "author": "Mary Kay Ash"
   },
   {
-    "quote": "I'm selfish, impatient and a little insecure. I make mistakes, I am out of control and at times hard to handle. But if you can't handle me at my worst, then you sure as hell don't deserve me at my best.",
-    "author": "Marilyn Monroe"
+    "quote": "How we spend our days is, of course, how we spend our lives.",
+    "author": "Annie Dillard"
   },
   {
     "quote": "A room without books is like a body without a soul.",
@@ -1198,12 +1198,124 @@ export const DAILY_QUOTES: QuoteItem[] = [
   }
 ]
 
-export function getDailyQuote(dateStr?: string): QuoteItem {
-  if (!DAILY_QUOTES.length) {
-    return {
-      quote: "Start where you are. Use what you have. Do what you can.",
-      author: "Arthur Ashe",
-    }
+export const DAILY_QUOTES_ZH: QuoteItem[] = [
+  {
+    quote: "不积跬步，无以至千里；不积小流，无以成江海。",
+    author: "荀子",
+  },
+  {
+    quote: "合抱之木，生于毫末；九层之台，起于累土；千里之行，始于足下。",
+    author: "老子",
+  },
+  {
+    quote: "我们如何度过每一个今天，就将如何度过自己的一生。",
+    author: "安妮·迪拉德",
+  },
+  {
+    quote: "做自己说过会做的事，是一切自信与踏实感的起点。",
+    author: "Habit Runner",
+  },
+  {
+    quote: "精力有高低，节奏可快可慢；真正重要的是，你没有放弃和自己的约定。",
+    author: "Habit Runner",
+  },
+  {
+    quote: "完成永远比完美重要，做完这五分钟，就已经比昨天更近一步。",
+    author: "Habit Runner",
+  },
+  {
+    quote: "不要因为今天只能迈出一小步，就否定这一步本身的重量。",
+    author: "Habit Runner",
+  },
+  {
+    quote: "有意识地停下来休整，是为了明天能稳稳继续，而不是半途而废。",
+    author: "Habit Runner",
+  },
+  {
+    quote: "天行健，君子以自强不息。",
+    author: "周易",
+  },
+  {
+    quote: "博学之，审问之，慎思之，明辨之，笃行之。",
+    author: "礼记·中庸",
+  },
+  {
+    quote: "知之者不如好之者，好之者不如乐之者。",
+    author: "论语",
+  },
+  {
+    quote: "每天重复的微小选择，最终会塑造你成为什么样的人。",
+    author: "亚里士多德",
+  },
+  {
+    quote: "种一棵树最好的时间是十年前，其次是现在。",
+    author: "谚语",
+  },
+  {
+    quote: "宁可慢一点，也不要停在原地等待状态完美。",
+    author: "Habit Runner",
+  },
+  {
+    quote: "习惯不是冰冷的打卡任务，而是你选择认真对待自己的方式。",
+    author: "Habit Runner",
+  },
+  {
+    quote: "凡事预则立，不预则废。",
+    author: "礼记·中庸",
+  },
+  {
+    quote: "流水不争先，争的是滔滔不绝。",
+    author: "道德经意",
+  },
+  {
+    quote: "真正改变生活的，往往是那些不起眼却每天都在发生的小事。",
+    author: "Habit Runner",
+  },
+  {
+    quote: "不必一次看清整段路，先把眼前这一小步走稳。",
+    author: "Habit Runner",
+  },
+  {
+    quote: "诚实地面对今天的精力，做力所能及的那一份，就是对自己最大的尊重。",
+    author: "Habit Runner",
+  },
+  {
+    quote: "路虽远，行则将至；事虽难，做则必成。",
+    author: "荀子",
+  },
+  {
+    quote: "慢下来不代表退步，是在为长跑保存呼吸的节律。",
+    author: "Habit Runner",
+  },
+  {
+    quote: "每天给未来留一个微小的线索，明天醒来就更容易启程。",
+    author: "Habit Runner",
+  },
+  {
+    quote: "自律的本质不是压抑自己，而是把注意力留给真正重要的事。",
+    author: "Habit Runner",
+  },
+]
+
+function resolvePool(locale: "zh" | "en" = "en"): QuoteItem[] {
+  return locale === "zh" ? DAILY_QUOTES_ZH : DAILY_QUOTES
+}
+
+export function getDailyQuote(
+  dateStr?: string,
+  locale: "zh" | "en" = "en"
+): QuoteItem {
+  const pool = resolvePool(locale)
+  if (!pool.length) {
+    return locale === "zh"
+      ? {
+          quote: "从现在开始，用你手头有的条件，做你能做到的事。",
+          author: "亚瑟·阿什",
+        }
+      : {
+          quote: "Start where you are. Use what you have. Do what you can.",
+          author: "Arthur Ashe",
+        }
   }
   const key = dateStr || new Date().toISOString().split("T")[0]
   let hash = 0
@@ -1211,16 +1323,20 @@ export function getDailyQuote(dateStr?: string): QuoteItem {
     hash = (hash << 5) - hash + key.charCodeAt(i)
     hash |= 0
   }
-  const index = Math.abs(hash) % DAILY_QUOTES.length
-  return DAILY_QUOTES[index]
+  const index = Math.abs(hash) % pool.length
+  return pool[index]
 }
 
-export function getRandomQuote(excludeQuote?: string): QuoteItem {
-  if (DAILY_QUOTES.length <= 1) return DAILY_QUOTES[0]
+export function getRandomQuote(
+  excludeQuote?: string,
+  locale: "zh" | "en" = "en"
+): QuoteItem {
+  const pool = resolvePool(locale)
+  if (pool.length <= 1) return pool[0]
   let attempts = 0
-  let nextQuote = DAILY_QUOTES[Math.floor(Math.random() * DAILY_QUOTES.length)]
+  let nextQuote = pool[Math.floor(Math.random() * pool.length)]
   while (nextQuote.quote === excludeQuote && attempts < 10) {
-    nextQuote = DAILY_QUOTES[Math.floor(Math.random() * DAILY_QUOTES.length)]
+    nextQuote = pool[Math.floor(Math.random() * pool.length)]
     attempts++
   }
   return nextQuote

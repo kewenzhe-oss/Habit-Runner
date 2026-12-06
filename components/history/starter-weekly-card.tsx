@@ -34,29 +34,29 @@ export function StarterWeeklyCard({
     if (day.totalCount > 0) {
       if (day.primaryEnergy === "HIGH") {
         return {
-          bgClass: "bg-emerald-600 dark:bg-emerald-500 text-white shadow-xs",
+          bgClass: "bg-emerald-600 dark:bg-emerald-500 text-white shadow-sm",
           label: locale === "zh" ? "充沛完成" : "High Energy",
-          icon: "⚡",
+          icon: <Icons.highEnergy className="h-4 w-4" aria-hidden="true" />,
         }
       }
       if (day.primaryEnergy === "LOW") {
         return {
-          bgClass: "bg-amber-500 dark:bg-amber-400 text-white shadow-xs",
+          bgClass: "bg-amber-500 dark:bg-amber-400 text-white shadow-sm",
           label: locale === "zh" ? "微行动" : "Micro Action",
-          icon: "🌱",
+          icon: <Icons.spa className="h-4 w-4" aria-hidden="true" />,
         }
       }
       return {
-        bgClass: "bg-emerald-500 dark:bg-emerald-400 text-white shadow-xs",
+        bgClass: "bg-emerald-500 dark:bg-emerald-400 text-white shadow-sm",
         label: locale === "zh" ? "已完成" : "Completed",
-        icon: "✓",
+        icon: <Icons.check className="h-4 w-4" aria-hidden="true" />,
       }
     }
     if (day.hasRest) {
       return {
-        bgClass: "bg-purple-500 dark:bg-purple-400 text-white shadow-xs",
+        bgClass: "bg-purple-500 dark:bg-purple-400 text-white shadow-sm",
         label: locale === "zh" ? "主动休整" : "Rest",
-        icon: "☕",
+        icon: <Icons.rest className="h-4 w-4" aria-hidden="true" />,
       }
     }
     if (isToday) {
@@ -74,7 +74,7 @@ export function StarterWeeklyCard({
   }
 
   return (
-    <Card className="space-y-5 border-border/80 p-4 shadow-xs md:p-6">
+    <Card className="space-y-5 border-border/80 p-4 shadow-sm md:p-6">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="space-y-0.5">
@@ -108,7 +108,7 @@ export function StarterWeeklyCard({
               className={cn(
                 "flex flex-col items-center justify-between rounded-lg p-2 text-center transition-all sm:p-2.5",
                 isToday
-                  ? "bg-primary/5 ring-1.5 ring-primary/40"
+                  ? "bg-primary/5 ring-2 ring-primary/40"
                   : "bg-muted/25 hover:bg-muted/40"
               )}
             >

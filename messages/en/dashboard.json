@@ -4,6 +4,12 @@
     "subtitle": "Keep your daily rhythm"
   },
   "compass": {
+    "todayTitle": "Today",
+    "allDoneTitle": "All done",
+    "restTitle": "Rest day",
+    "doneRatio": "{checked} of {total} done",
+    "streakUnit": "Streak",
+    "doneSectionTitle": "Done ({count})",
     "badgeInProgress": "In Progress · {checked}/{total} recorded",
     "titleInProgress": "{count} routine{s} left to record today",
     "dayDesc": "Plenty of time today. Proceed steadily at your own pace.",
@@ -23,9 +29,9 @@
     "shuffleQuote": "Next",
     "copyQuote": "Copy quote",
     "quoteCopied": "Quote copied to clipboard",
-    "dailyWisdom": "Daily Wisdom",
+    "dailyWisdom": "Daily Fuel",
     "progressLabel": "Today’s routine recording progress",
-    "expandWisdom": "Daily inspiration"
+    "expandWisdom": "Daily Fuel"
   },
   "energySelector": {
     "title": "Daily Energy State",
@@ -146,7 +152,11 @@
     "weekTrace": "This week trace",
     "quitQuestion": "Did you meet your goal today?",
     "quitKeptRecorded": "Recorded: Yes · You can change this",
-    "quitLapsedRecorded": "Recorded: No · You can change this"
+    "quitLapsedRecorded": "Recorded: No · You can change this",
+    "quickCompleteAria": "Complete “{title}”",
+    "quickUndoAria": "Undo today's check-in for “{title}”",
+    "adjustActionAria": "Adjust details for “{title}”",
+    "undoFailed": "Could not undo"
   },
   "migration": {
     "bannerTitle": "{count} un-synced local items detected",

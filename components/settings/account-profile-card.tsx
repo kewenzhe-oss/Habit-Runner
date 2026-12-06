@@ -29,7 +29,7 @@ export function AccountProfileCard({
   const joinedDate = joinedAt ? joinedAt.slice(0, 10) : ""
 
   return (
-    <Card className="overflow-hidden border-border/80 shadow-xs">
+    <Card className="overflow-hidden border-border/80 shadow-sm">
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-sm font-semibold">
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-muted text-muted-foreground">

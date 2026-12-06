@@ -60,23 +60,25 @@ describe("TodayCompassCard", () => {
     toolLinks: [],
   }
 
-  test("renders IN_PROGRESS state when habits remain uncompleted", () => {
+  test("renders IN_PROGRESS state with Today header, weekly strip, and streak", () => {
     render(
       <TodayCompassCard
         items={[mockHabit1, mockHabit2, mockTodo]}
         dailyEnergy="NORMAL"
         dateStr="2026-08-28"
+        streakBeforeToday={12}
       />
     )
 
-    expect(screen.getByText(/今日还有 1 项待记录/)).toBeInTheDocument()
-    expect(screen.getByText(/今日进行中/)).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "今日" })).toBeInTheDocument()
+    expect(screen.getByText(/已完成 1\/2/)).toBeInTheDocument()
+    expect(screen.getByText("12 天")).toBeInTheDocument()
+    expect(screen.getByRole("img", { name: /本周进度/ })).toBeInTheDocument()
     expect(screen.getByText(/另有 1 个待办任务待处理/)).toBeInTheDocument()
-    // Must NOT render individual habit title
     expect(screen.queryByText("每天晨跑 20 分钟")).not.toBeInTheDocument()
   })
 
-  test("renders COMPLETED state when all daily habits are checked in", () => {
+  test("renders All done state and increments streak when all habits are checked in", () => {
     const completedHabit1 = {
       ...mockHabit1,
       todayCheckIn: {
@@ -91,11 +93,13 @@ describe("TodayCompassCard", () => {
         items={[completedHabit1, mockHabit2]}
         dailyEnergy="HIGH"
         dateStr="2026-08-28"
+        streakBeforeToday={12}
       />
     )
 
-    expect(screen.getByText("今天的日常已全部记录")).toBeInTheDocument()
-    expect(screen.getByText(/今日日常已记录/)).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "全部完成" })).toBeInTheDocument()
+    expect(screen.getByText(/已完成 2\/2/)).toBeInTheDocument()
+    expect(screen.getByText("13 天")).toBeInTheDocument()
   })
 
   test("counts a lapsed quit habit as recorded without calling it completed", () => {
@@ -104,15 +108,29 @@ describe("TodayCompassCard", () => {
       type: "QUIT_HABIT",
       todayCheckIn: { id: "lapse", status: "LAPSED", actualEnergy: null },
     }
+    const habitOther: TodayItemDTO = {
+      ...mockHabit1,
+      id: "h_other",
+    }
     const { rerender } = render(
-      <TodayCompassCard items={[lapsedHabit, mockHabit1]} dailyEnergy="NORMAL" dateStr="2026-08-28" />
+      <TodayCompassCard
+        items={[lapsedHabit, habitOther]}
+        dailyEnergy="NORMAL"
+        dateStr="2026-08-28"
+      />
     )
-    expect(screen.getByText(/已记录 1\/2/)).toBeInTheDocument()
-    expect(screen.getByText("今日还有 1 项待记录")).toBeInTheDocument()
+    expect(screen.getByText(/已完成 1\/2/)).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "今日" })).toBeInTheDocument()
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1")
 
-    rerender(<TodayCompassCard items={[lapsedHabit]} dailyEnergy="NORMAL" dateStr="2026-08-28" />)
-    expect(screen.getByText("今天的日常已全部记录")).toBeInTheDocument()
+    rerender(
+      <TodayCompassCard
+        items={[lapsedHabit]}
+        dailyEnergy="NORMAL"
+        dateStr="2026-08-28"
+      />
+    )
+    expect(screen.getByRole("heading", { name: "全部完成" })).toBeInTheDocument()
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1")
   })
 
@@ -122,14 +140,15 @@ describe("TodayCompassCard", () => {
         items={[mockHabit1, mockHabit2]}
         dailyEnergy="REST"
         dateStr="2026-08-28"
+        streakBeforeToday={12}
       />
     )
 
-    expect(screen.getByText("今天处于主动休整状态")).toBeInTheDocument()
-    expect(screen.getByText(/今日主动休整/)).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "主动休整" })).toBeInTheDocument()
+    expect(screen.getByText("13 天")).toBeInTheDocument()
   })
 
-  test("reveals the daily wisdom quote and supports copy and shuffle", async () => {
+  test("shows Daily Fuel quote immediately and supports copy and shuffle", async () => {
     const writeText = jest.fn().mockResolvedValue(undefined)
     const user = userEvent.setup({ writeToClipboard: false })
     Object.defineProperty(navigator, "clipboard", {
@@ -144,13 +163,12 @@ describe("TodayCompassCard", () => {
       />
     )
 
+    expect(screen.getByText("前行动力")).toBeInTheDocument()
     const blockquote = container.querySelector("blockquote")
     expect(blockquote).toBeInTheDocument()
     expect(blockquote?.textContent).toBeTruthy()
     expect(blockquote).toBeVisible()
-    await user.click(screen.getByText("每日灵感"))
-    expect(blockquote).not.toBeVisible()
-    await user.click(screen.getByText("每日灵感"))
+    expect(blockquote?.textContent).toMatch(/[\u4e00-\u9fff]/)
 
     const copyButton = screen.getByRole("button", { name: /复制金句/i })
     await user.click(copyButton)

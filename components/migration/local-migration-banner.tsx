@@ -31,7 +31,7 @@ export function LocalMigrationBanner({
       role="region"
       aria-label={migDict.bannerTitle}
       className={cn(
-        "relative overflow-hidden border-primary/20 bg-gradient-to-r from-primary/5 via-primary/10 to-transparent shadow-xs transition-all",
+        "relative overflow-hidden border-primary/20 bg-gradient-to-r from-primary/5 via-primary/10 to-transparent shadow-sm transition-all",
         className
       )}
     >
@@ -70,7 +70,7 @@ export function LocalMigrationBanner({
             type="button"
             size="sm"
             onClick={onMergeNow}
-            className="gap-1.5 bg-primary text-xs font-semibold text-primary-foreground shadow-xs hover:bg-primary/90"
+            className="gap-1.5 bg-primary text-xs font-semibold text-primary-foreground shadow-sm hover:bg-primary/90"
           >
             <span>{migDict.mergeNow}</span>
             <Icons.next className="h-3.5 w-3.5" />
