@@ -211,15 +211,17 @@ export default function Navbar({
                 )}
               </>
             )}
-            <UserNavDisplay
-              isAuthenticated={isAuthenticated}
-              user={{
-                name: user?.name,
-                image: user?.image,
-                email: user?.email,
-              }}
-              locale={explicitLocale}
-            />
+            {(variant !== "public" || isAuthenticated) && (
+              <UserNavDisplay
+                isAuthenticated={isAuthenticated}
+                user={{
+                  name: user?.name,
+                  image: user?.image,
+                  email: user?.email,
+                }}
+                locale={explicitLocale}
+              />
+            )}
           </div>
         </nav>
       </header>
