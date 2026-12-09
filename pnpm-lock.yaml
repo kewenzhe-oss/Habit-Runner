@@ -19,9 +19,6 @@ importers:
 
   .:
     dependencies:
-      '@hookform/resolvers':
-        specifier: ^3.3.4
-        version: 3.3.4(react-hook-form@7.50.1(react@18.2.0))
       '@next-auth/prisma-adapter':
         specifier: ^1.0.7
         version: 1.0.7(@prisma/client@5.9.1(prisma@5.9.1))(next-auth@4.24.15(next@15.5.25(@babel/core@7.29.6)(@types/node@20.11.17)(react-dom@18.2.0(react@18.2.0))(react@18.2.0))(react-dom@18.2.0(react@18.2.0))(react@18.2.0))
@@ -58,15 +55,6 @@ importers:
       '@t3-oss/env-nextjs':
         specifier: ^0.9.2
         version: 0.9.2(typescript@5.3.3)(zod@3.22.4)
-      '@types/node':
-        specifier: 20.11.17
-        version: 20.11.17
-      '@types/react-dom':
-        specifier: 18.2.19
-        version: 18.2.19
-      autoprefixer:
-        specifier: 10.4.17
-        version: 10.4.17(postcss@8.5.26)
       class-variance-authority:
         specifier: ^0.7.0
         version: 0.7.0
@@ -85,21 +73,12 @@ importers:
       nextjs-toploader:
         specifier: ^1.6.6
         version: 1.6.6(next@15.5.25(@babel/core@7.29.6)(@types/node@20.11.17)(react-dom@18.2.0(react@18.2.0))(react@18.2.0))(react-dom@18.2.0(react@18.2.0))(react@18.2.0)
-      postcss:
-        specifier: 8.5.26
-        version: 8.5.26
       react:
         specifier: 18.2.0
         version: 18.2.0
       react-dom:
         specifier: 18.2.0
         version: 18.2.0(react@18.2.0)
-      react-hook-form:
-        specifier: ^7.50.1
-        version: 7.50.1(react@18.2.0)
-      react-icons:
-        specifier: ^5.0.1
-        version: 5.0.1(react@18.2.0)
       recharts:
         specifier: ^3.10.1
         version: 3.10.1(@types/react@18.2.55)(react-dom@18.2.0(react@18.2.0))(react-is@18.2.0)(react@18.2.0)(redux@5.0.1)
@@ -109,9 +88,6 @@ importers:
       tailwindcss-animate:
         specifier: ^1.0.7
         version: 1.0.7(tailwindcss@3.4.19)
-      typescript:
-        specifier: 5.3.3
-        version: 5.3.3
       zod:
         specifier: ^3.22.4
         version: 3.22.4
@@ -131,12 +107,21 @@ importers:
       '@types/jest':
         specifier: ^29.5.12
         version: 29.5.12
+      '@types/node':
+        specifier: 20.11.17
+        version: 20.11.17
       '@types/react':
         specifier: 18.2.55
         version: 18.2.55
+      '@types/react-dom':
+        specifier: 18.2.19
+        version: 18.2.19
       '@typescript-eslint/parser':
         specifier: 8.68.0
         version: 8.68.0(eslint@8.57.1)(typescript@5.3.3)
+      autoprefixer:
+        specifier: 10.4.17
+        version: 10.4.17(postcss@8.5.26)
       eslint:
         specifier: 8.57.1
         version: 8.57.1
@@ -149,6 +134,9 @@ importers:
       jest-environment-jsdom:
         specifier: ^29.7.0
         version: 29.7.0
+      postcss:
+        specifier: 8.5.26
+        version: 8.5.26
       prettier:
         specifier: ^3.2.5
         version: 3.2.5
@@ -161,6 +149,9 @@ importers:
       tailwindcss:
         specifier: 3.4.19
         version: 3.4.19
+      typescript:
+        specifier: 5.3.3
+        version: 5.3.3
 
 packages:
 
@@ -447,11 +438,6 @@ packages:
 
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
-
-  '@hookform/resolvers@3.3.4':
-    resolution: {integrity: sha512-o5cgpGOuJYrd+iMKvkttOclgwRW86EsWJZZRC23prf0uU2i48Htq4PuT73AVb9ionFyZrwYEITuOFGF+BydEtQ==}
-    peerDependencies:
-      react-hook-form: ^7.0.0
 
   '@humanwhocodes/config-array@0.13.0':
     resolution: {integrity: sha512-DZLEEqFWQFiyK6h5YIeynKx7JlvCYWL0cImfSRXZ9l4Sg2efkFGTuFf6vzXjK1cq6IYkU+Eg/JizXw+TD2vRNw==}
@@ -3422,17 +3408,6 @@ packages:
     peerDependencies:
       react: ^18.2.0
 
-  react-hook-form@7.50.1:
-    resolution: {integrity: sha512-3PCY82oE0WgeOgUtIr3nYNNtNvqtJ7BZjsbxh6TnYNbXButaD5WpjOmTjdxZfheuHKR68qfeFnEDVYoSSFPMTQ==}
-    engines: {node: '>=12.22.0'}
-    peerDependencies:
-      react: ^16.8.0 || ^17 || ^18
-
-  react-icons@5.0.1:
-    resolution: {integrity: sha512-WqLZJ4bLzlhmsvme6iFdgO8gfZP17rfjYEJ2m9RsZjZ+cc4k1hTzknEz63YS1MeT50kVzoa1Nz36f4BEx+Wigw==}
-    peerDependencies:
-      react: '*'
-
   react-is@16.13.1:
     resolution: {integrity: sha512-24e6ynE2H+OKt4kqsOvNd8kBpV65zoxbA4BVsEOB3ARVWQki/DHzaUoC5KuON/BiccDaCCTZBuOcfZs70kR8bQ==}
 
@@ -4421,10 +4396,6 @@ snapshots:
       react-dom: 18.2.0(react@18.2.0)
 
   '@floating-ui/utils@0.2.12': {}
-
-  '@hookform/resolvers@3.3.4(react-hook-form@7.50.1(react@18.2.0))':
-    dependencies:
-      react-hook-form: 7.50.1(react@18.2.0)
 
   '@humanwhocodes/config-array@0.13.0':
     dependencies:
@@ -7816,14 +7787,6 @@ snapshots:
       loose-envify: 1.4.0
       react: 18.2.0
       scheduler: 0.23.0
-
-  react-hook-form@7.50.1(react@18.2.0):
-    dependencies:
-      react: 18.2.0
-
-  react-icons@5.0.1(react@18.2.0):
-    dependencies:
-      react: 18.2.0
 
   react-is@16.13.1: {}
 

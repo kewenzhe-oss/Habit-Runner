@@ -5,9 +5,13 @@ import {
   ItemStatus,
   ItemType,
   Layer,
+  Prisma,
 } from "@prisma/client"
 
 import { db } from "@/lib/db"
+
+const ITEM_CREATE_CHUNK_SIZE = 10
+const BULK_INSERT_CHUNK_SIZE = 1000
 
 export interface UserBackupData {
   version: "1.0"
@@ -23,7 +27,7 @@ export interface UserBackupData {
     title: string
     whyPrompt?: string | null
     type: ItemType
-    layer: Layer
+    layer?: Layer
     customCategory?: string | null
     status?: ItemStatus
     priority?: ItemPriority
@@ -54,6 +58,7 @@ export interface UserBackupData {
   }>
   checkIns: Array<{
     itemTitle: string
+    itemType?: ItemType
     date: string
     status: CheckInStatus
     plannedEnergy?: EnergyLevel | null
@@ -63,6 +68,7 @@ export interface UserBackupData {
     completionRate?: number | null
     restReasonTag?: string | null
     notes?: string | null
+    nextIntent?: string | null
   }>
   dailyEnergyStates: Array<{
     date: string
@@ -70,6 +76,8 @@ export interface UserBackupData {
     note?: string | null
   }>
 }
+
+type DbClient = Prisma.TransactionClient | typeof db
 
 export async function exportUserData(userId: string): Promise<UserBackupData> {
   const user = await db.user.findUnique({
@@ -85,7 +93,7 @@ export async function exportUserData(userId: string): Promise<UserBackupData> {
       checkIns: {
         include: {
           item: {
-            select: { title: true },
+            select: { title: true, type: true },
           },
         },
       },
@@ -142,6 +150,7 @@ export async function exportUserData(userId: string): Promise<UserBackupData> {
     })),
     checkIns: user.checkIns.map((ci) => ({
       itemTitle: ci.item.title,
+      itemType: ci.item.type,
       date: ci.date,
       status: ci.status,
       plannedEnergy: ci.plannedEnergy,
@@ -151,6 +160,7 @@ export async function exportUserData(userId: string): Promise<UserBackupData> {
       completionRate: ci.completionRate,
       restReasonTag: ci.restReasonTag,
       notes: ci.notes,
+      nextIntent: ci.nextIntent,
     })),
     dailyEnergyStates: user.dailyEnergyStates.map((de) => ({
       date: de.date,
@@ -161,14 +171,22 @@ export async function exportUserData(userId: string): Promise<UserBackupData> {
 }
 
 async function importCategories(
+  tx: DbClient,
   userId: string,
   categories: UserBackupData["categories"]
-) {
-  if (!categories.length) return
-  const existingCategories = await db.category.findMany({
+): Promise<Map<string, string>> {
+  const existingCategories = await tx.category.findMany({
     where: { userId },
-    select: { name: true },
+    select: { id: true, name: true },
   })
+  const categoryMap = new Map<string, string>(
+    existingCategories
+      .filter((c): c is { id: string; name: string } => Boolean(c.id))
+      .map((c) => [c.name, c.id])
+  )
+
+  if (!categories.length) return categoryMap
+
   const existingNames = new Set(existingCategories.map((c) => c.name))
   const seenNewNames = new Set<string>()
   const missingCategories = categories.filter((cat) => {
@@ -177,9 +195,9 @@ async function importCategories(
     return true
   })
 
-  if (missingCategories.length === 0) return
+  if (missingCategories.length === 0) return categoryMap
 
-  await db.category.createMany({
+  await tx.category.createMany({
     data: missingCategories.map((cat) => ({
       userId,
       name: cat.name,
@@ -189,93 +207,143 @@ async function importCategories(
     })),
     skipDuplicates: true,
   })
+
+  const refreshedCategories = await tx.category.findMany({
+    where: { userId },
+    select: { id: true, name: true },
+  })
+  for (const cat of refreshedCategories) {
+    if (cat.id) {
+      categoryMap.set(cat.name, cat.id)
+    }
+  }
+
+  return categoryMap
 }
 
 async function importItems(
+  tx: DbClient,
   userId: string,
-  items: UserBackupData["items"]
-): Promise<{ itemIdMap: Map<string, string>; itemsImported: number }> {
-  const existingItems = await db.item.findMany({
+  items: UserBackupData["items"],
+  categoryMap: Map<string, string>
+): Promise<{
+  typedItemIdMap: Map<string, string>
+  titleFallbackMap: Map<string, string>
+  itemsImported: number
+}> {
+  const existingItems = await tx.item.findMany({
     where: { userId },
     select: { id: true, title: true, type: true },
   })
   const existingMap = new Map(
     existingItems.map((i) => [`${i.type}::${i.title}`, i.id])
   )
-  const itemIdMap = new Map<string, string>()
+  const typedItemIdMap = new Map<string, string>()
+  const titleFallbackMap = new Map<string, string>()
   const itemsToCreate: UserBackupData["items"] = []
 
   for (const item of items) {
     const key = `${item.type}::${item.title}`
     const existingId = existingMap.get(key)
     if (existingId) {
-      itemIdMap.set(item.title, existingId)
+      typedItemIdMap.set(key, existingId)
+      if (!titleFallbackMap.has(item.title)) {
+        titleFallbackMap.set(item.title, existingId)
+      }
     } else {
       existingMap.set(key, "__pending__")
       itemsToCreate.push(item)
     }
   }
 
-  const createdItems = await Promise.all(
-    itemsToCreate.map((item) =>
-      db.item.create({
-        data: {
-          userId,
-          title: item.title,
-          whyPrompt: item.whyPrompt,
-          type: item.type,
-          layer: item.layer || "LIFE",
-          customCategory: item.customCategory,
-          status: item.status || "ACTIVE",
-          priority: item.priority ?? "NORMAL",
-          unitType: item.unitType,
-          targetAmount: item.targetAmount,
-          unitLabel: item.unitLabel,
-          frequencyDays: item.frequencyDays,
-          targetPerWeek: item.targetPerWeek,
-          dueDate: item.dueDate,
-          triggerCue: item.triggerCue,
-          quitContext: item.quitContext,
-          highRiskWindow: item.highRiskWindow,
-          todoRecurrence: item.todoRecurrence,
-          sortOrder: item.sortOrder ?? 0,
-          colorCode: item.colorCode,
-          actionPresets: {
-            create: (item.actionPresets || []).map((ap) => ({
-              energyLevel: ap.energyLevel,
-              actionText: ap.actionText,
-              description: ap.description,
-            })),
+  const createdItems: Array<{ id: string; title: string; type?: ItemType }> = []
+  for (let i = 0; i < itemsToCreate.length; i += ITEM_CREATE_CHUNK_SIZE) {
+    const chunk = itemsToCreate.slice(i, i + ITEM_CREATE_CHUNK_SIZE)
+    const batchCreated = await Promise.all(
+      chunk.map((item) => {
+        const resolvedCategoryId = item.customCategory
+          ? (categoryMap.get(item.customCategory) ?? null)
+          : null
+
+        return tx.item.create({
+          data: {
+            userId,
+            categoryId: resolvedCategoryId,
+            title: item.title,
+            whyPrompt: item.whyPrompt,
+            type: item.type,
+            layer: item.layer || "LIFE",
+            customCategory: item.customCategory,
+            status: item.status || "ACTIVE",
+            priority: item.priority ?? "NORMAL",
+            unitType: item.unitType,
+            targetAmount: item.targetAmount,
+            unitLabel: item.unitLabel,
+            frequencyDays: item.frequencyDays,
+            targetPerWeek: item.targetPerWeek,
+            dueDate: item.dueDate,
+            triggerCue: item.triggerCue,
+            quitContext: item.quitContext,
+            highRiskWindow: item.highRiskWindow,
+            todoRecurrence: item.todoRecurrence,
+            sortOrder: item.sortOrder ?? 0,
+            colorCode: item.colorCode,
+            actionPresets: {
+              create: (item.actionPresets || []).map((ap) => ({
+                energyLevel: ap.energyLevel,
+                actionText: ap.actionText,
+                description: ap.description,
+              })),
+            },
+            toolLinks: {
+              create: (item.toolLinks || []).map((tl) => ({
+                title: tl.title,
+                url: tl.url,
+                energyLevel:
+                  tl.energyLevel && (tl.energyLevel as string) !== "ANY"
+                    ? tl.energyLevel
+                    : null,
+                description: tl.description,
+                sortOrder: tl.sortOrder ?? 0,
+              })),
+            },
           },
-          toolLinks: {
-            create: (item.toolLinks || []).map((tl) => ({
-              title: tl.title,
-              url: tl.url,
-              energyLevel: tl.energyLevel,
-              description: tl.description,
-              sortOrder: tl.sortOrder ?? 0,
-            })),
-          },
-        },
-        select: { id: true, title: true },
+          select: { id: true, title: true, type: true },
+        })
       })
     )
-  )
-
-  for (const created of createdItems) {
-    itemIdMap.set(created.title, created.id)
+    createdItems.push(...batchCreated)
   }
 
-  return { itemIdMap, itemsImported: createdItems.length }
+  for (let i = 0; i < createdItems.length; i++) {
+    const created = createdItems[i]
+    const resolvedType = created.type || itemsToCreate[i]?.type
+    if (resolvedType) {
+      typedItemIdMap.set(`${resolvedType}::${created.title}`, created.id)
+    }
+    if (!titleFallbackMap.has(created.title)) {
+      titleFallbackMap.set(created.title, created.id)
+    }
+  }
+
+  return {
+    typedItemIdMap,
+    titleFallbackMap,
+    itemsImported: createdItems.length,
+  }
 }
 
 async function importCheckIns(
+  tx: DbClient,
   userId: string,
   checkIns: UserBackupData["checkIns"],
-  itemIdMap: Map<string, string>
+  typedItemIdMap: Map<string, string>,
+  titleFallbackMap: Map<string, string>
 ): Promise<number> {
   const rows = checkIns.flatMap((checkIn) => {
-    const targetItemId = itemIdMap.get(checkIn.itemTitle)
+    const targetItemId = checkIn.itemType
+      ? typedItemIdMap.get(`${checkIn.itemType}::${checkIn.itemTitle}`)
+      : titleFallbackMap.get(checkIn.itemTitle)
     if (!targetItemId) return []
     return [
       {
@@ -290,51 +358,76 @@ async function importCheckIns(
         completionRate: checkIn.completionRate,
         restReasonTag: checkIn.restReasonTag,
         notes: checkIn.notes,
+        nextIntent: checkIn.nextIntent,
       },
     ]
   })
 
   if (rows.length === 0) return 0
 
-  const result = await db.checkIn.createMany({
-    data: rows,
-    skipDuplicates: true,
-  })
-  return result.count
+  let totalInserted = 0
+  for (let i = 0; i < rows.length; i += BULK_INSERT_CHUNK_SIZE) {
+    const chunk = rows.slice(i, i + BULK_INSERT_CHUNK_SIZE)
+    const result = await tx.checkIn.createMany({
+      data: chunk,
+      skipDuplicates: true,
+    })
+    totalInserted += result.count
+  }
+  return totalInserted
 }
 
 async function importDailyEnergyStates(
+  tx: DbClient,
   userId: string,
   dailyEnergyStates: UserBackupData["dailyEnergyStates"]
 ) {
   if (!dailyEnergyStates.length) return
 
-  await db.dailyEnergyState.createMany({
-    data: dailyEnergyStates.map((energy) => ({
-      userId,
-      date: energy.date,
-      energyLevel: energy.energyLevel,
-      note: energy.note,
-    })),
-    skipDuplicates: true,
-  })
+  for (let i = 0; i < dailyEnergyStates.length; i += BULK_INSERT_CHUNK_SIZE) {
+    const chunk = dailyEnergyStates.slice(i, i + BULK_INSERT_CHUNK_SIZE)
+    await tx.dailyEnergyState.createMany({
+      data: chunk.map((energy) => ({
+        userId,
+        date: energy.date,
+        energyLevel: energy.energyLevel,
+        note: energy.note,
+      })),
+      skipDuplicates: true,
+    })
+  }
 }
 
 export async function importUserData(
   userId: string,
   backup: UserBackupData
 ): Promise<{ itemsImported: number; checkInsImported: number }> {
-  await importCategories(userId, backup.categories || [])
+  return db.$transaction(
+    async (tx) => {
+      const categoryMap = await importCategories(
+        tx,
+        userId,
+        backup.categories || []
+      )
 
-  const { itemIdMap, itemsImported } = await importItems(
-    userId,
-    backup.items || []
+      const { typedItemIdMap, titleFallbackMap, itemsImported } =
+        await importItems(tx, userId, backup.items || [], categoryMap)
+
+      const checkInsImported = await importCheckIns(
+        tx,
+        userId,
+        backup.checkIns || [],
+        typedItemIdMap,
+        titleFallbackMap
+      )
+      await importDailyEnergyStates(
+        tx,
+        userId,
+        backup.dailyEnergyStates || []
+      )
+
+      return { itemsImported, checkInsImported }
+    },
+    { timeout: 30_000 }
   )
-
-  const [checkInsImported] = await Promise.all([
-    importCheckIns(userId, backup.checkIns || [], itemIdMap),
-    importDailyEnergyStates(userId, backup.dailyEnergyStates || []),
-  ])
-
-  return { itemsImported, checkInsImported }
 }

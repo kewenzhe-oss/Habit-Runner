@@ -2,7 +2,7 @@
 runConfig:
   minInstances: 0
   maxInstances: 2
-  concurrency: 80
+  concurrency: 25
   cpu: 1
   memoryMiB: 1024
 
@@ -16,3 +16,12 @@ env:
     secret: DATABASE_URL
   - variable: NEXTAUTH_SECRET
     secret: NEXTAUTH_SECRET
+  # Provision at least one OAuth provider in Secret Manager for production sign-in:
+  # - variable: GOOGLE_CLIENT_ID
+  #   secret: GOOGLE_CLIENT_ID
+  # - variable: GOOGLE_CLIENT_SECRET
+  #   secret: GOOGLE_CLIENT_SECRET
+  # - variable: GITHUB_CLIENT_ID
+  #   secret: GITHUB_CLIENT_ID
+  # - variable: GITHUB_CLIENT_SECRET
+  #   secret: GITHUB_CLIENT_SECRET

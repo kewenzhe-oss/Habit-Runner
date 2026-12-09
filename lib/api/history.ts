@@ -7,6 +7,7 @@ import {
   addCalendarDays,
   calendarDayOfWeek,
   calendarDaysInclusive,
+  createdAtCalendarDate,
   enumerateCalendarDates,
   getCalendarWeekDates,
 } from "@/lib/domain/date"
@@ -332,7 +333,8 @@ async function buildActiveHabitSummaries(
 }
 
 function mapCompletedTodos(
-  recentCompletedTodos: CompletedTodoRow[]
+  recentCompletedTodos: CompletedTodoRow[],
+  timeZone: string
 ): CompletedTodoSummary[] {
   return recentCompletedTodos.map((t) => ({
     id: t.id,
@@ -341,7 +343,7 @@ function mapCompletedTodos(
     categoryIcon: t.category?.icon || null,
     colorCode: t.colorCode,
     completedDate:
-      t.checkIns[0]?.date || t.updatedAt.toISOString().split("T")[0],
+      t.checkIns[0]?.date || createdAtCalendarDate(t.updatedAt, timeZone),
     dueDate: t.dueDate,
   }))
 }
@@ -361,7 +363,8 @@ function determineHistoryStage(
 
 export async function getActivityHistoryData(
   userId: string,
-  todayStr: string
+  todayStr: string,
+  timeZone: string = "UTC"
 ): Promise<ActivityHistoryData> {
   // 1. Generate 112 days (16 full natural weeks Mon-Sun) ending on Sunday of current week
   const thisWeekDates = getCalendarWeekDates(todayStr)
@@ -390,14 +393,14 @@ export async function getActivityHistoryData(
       },
       orderBy: { date: "asc" },
     }),
-    db.checkIn.groupBy({
-      by: ["date"],
-      where: {
-        userId,
-        item: { type: { in: ["HABIT", "QUIT_HABIT"] } },
-      },
-      _count: { id: true },
-    }),
+    db.$queryRaw<Array<{ count: bigint | number }>>`
+      SELECT COUNT(DISTINCT c.date) AS count
+      FROM check_ins c
+      INNER JOIN items i ON i.id = c.item_id
+      WHERE c.user_id = ${userId}
+        AND c.date <= ${todayStr}
+        AND i.type IN ('HABIT', 'QUIT_HABIT')
+    `,
     db.item.findMany({
       where: {
         userId,
@@ -458,7 +461,7 @@ export async function getActivityHistoryData(
     allItems,
     [
       windowCheckIns,
-      allTimeStats,
+      activeDaysRows,
       recentCompletedTodos,
       earliestCheckIn,
       latestActions,
@@ -493,13 +496,14 @@ export async function getActivityHistoryData(
     item120CheckInsMap
   )
   const completedTodos = mapCompletedTodos(
-    recentCompletedTodos as CompletedTodoRow[]
+    recentCompletedTodos as CompletedTodoRow[],
+    timeZone
   )
 
   const effectiveSpanDays = earliestCheckIn
     ? calendarDaysInclusive(earliestCheckIn.date, todayStr)
     : 0
-  const activeDaysCount = allTimeStats.length
+  const activeDaysCount = Number(activeDaysRows[0]?.count ?? 0)
   const { stage, defaultWindowWeeks } = determineHistoryStage(
     effectiveSpanDays,
     activeDaysCount

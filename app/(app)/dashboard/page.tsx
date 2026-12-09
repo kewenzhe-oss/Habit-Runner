@@ -1,10 +1,12 @@
 import { Metadata } from "next"
+import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 
 import { getUserCategories } from "@/lib/api/categories"
 import { getTodayDashboardData } from "@/lib/api/checkin"
 import { getUserToday } from "@/lib/api/user-date"
 import { authOptions } from "@/lib/auth"
+import { getDailyQuote } from "@/lib/quotes"
 import { getCurrentUser } from "@/lib/session"
 import { HabitList } from "@/components/dashboard/habit-list"
 
@@ -21,11 +23,16 @@ export default async function DashboardPage() {
     redirect(authOptions?.pages?.signIn || "/signin")
   }
 
+  const cookieStore = await cookies()
+  const cookieLocale = cookieStore.get("habit_runner_locale")?.value
+  const quoteLocale = cookieLocale === "en" ? "en" : "zh"
+
   const todayStr = await getUserToday(user.id, new Date(), user.timezone)
   const [dashboardData, categories] = await Promise.all([
-    getTodayDashboardData(user.id, todayStr),
+    getTodayDashboardData(user.id, todayStr, user.timezone),
     getUserCategories(user.id),
   ])
+  const initialQuote = getDailyQuote(todayStr, quoteLocale)
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
@@ -39,6 +46,7 @@ export default async function DashboardPage() {
         dateStr={dashboardData.date}
         userEmail={user.email}
         streakBeforeToday={dashboardData.stats.streakBeforeToday ?? 0}
+        initialQuote={initialQuote}
       />
     </div>
   )

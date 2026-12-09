@@ -2,8 +2,8 @@ import { executeMigrationMerge } from "@/lib/api/migration"
 import { db } from "@/lib/db"
 import { createItem, updateItem } from "@/lib/api/items"
 
-jest.mock("@/lib/db", () => ({
-  db: {
+jest.mock("@/lib/db", () => {
+  const mockDb: any = {
     item: {
       findMany: jest.fn(),
     },
@@ -14,8 +14,10 @@ jest.mock("@/lib/db", () => ({
       createMany: jest.fn(),
       upsert: jest.fn(),
     },
-  },
-}))
+  }
+  mockDb.$transaction = jest.fn(async (fn: any) => fn(mockDb))
+  return { db: mockDb }
+})
 
 jest.mock("@/lib/api/items", () => ({
   createItem: jest.fn(),

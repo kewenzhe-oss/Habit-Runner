@@ -2,9 +2,10 @@
 
 import { importUserData, type UserBackupData } from "@/lib/api/data-sync"
 import { db } from "@/lib/db"
+import { backupImportSchema } from "@/lib/validations/data-sync"
 
-jest.mock("@/lib/db", () => ({
-  db: {
+jest.mock("@/lib/db", () => {
+  const mockDb: any = {
     category: {
       findMany: jest.fn(),
       createMany: jest.fn(),
@@ -19,8 +20,10 @@ jest.mock("@/lib/db", () => ({
     dailyEnergyState: {
       createMany: jest.fn(),
     },
-  },
-}))
+  }
+  mockDb.$transaction = jest.fn(async (fn: any) => fn(mockDb))
+  return { db: mockDb }
+})
 
 describe("importUserData", () => {
   beforeEach(() => {
@@ -34,14 +37,20 @@ describe("importUserData", () => {
     })
   })
 
-  it("batches categories, check-ins, and daily energy states with skipDuplicates", async () => {
-    ;(db.category.findMany as jest.Mock).mockResolvedValue([{ name: "已有分类" }])
+  it("batches categories, links categoryId, preserves nextIntent, and resolves cross-type check-ins", async () => {
+    ;(db.category.findMany as jest.Mock)
+      .mockResolvedValueOnce([{ id: "cat_existing", name: "已有分类" }])
+      .mockResolvedValueOnce([
+        { id: "cat_existing", name: "已有分类" },
+        { id: "cat_new", name: "新分类" },
+      ])
     ;(db.item.findMany as jest.Mock).mockResolvedValue([
-      { id: "existing_item", title: "已有习惯", type: "HABIT" },
+      { id: "existing_habit", title: "阅读", type: "HABIT" },
     ])
-    ;(db.item.create as jest.Mock).mockResolvedValue({
-      id: "new_item_1",
-      title: "新习惯",
+    ;(db.item.create as jest.Mock).mockResolvedValueOnce({
+      id: "new_todo",
+      title: "阅读",
+      type: "TODO",
     })
     ;(db.checkIn.createMany as jest.Mock).mockResolvedValue({ count: 2 })
 
@@ -55,12 +64,28 @@ describe("importUserData", () => {
         { name: "新分类", colorCode: "#10B981" },
       ],
       items: [
-        { title: "已有习惯", type: "HABIT", layer: "LIFE" },
-        { title: "新习惯", type: "HABIT", layer: "BODY" },
+        { title: "阅读", type: "HABIT", layer: "LIFE" },
+        {
+          title: "阅读",
+          type: "TODO",
+          layer: "BODY",
+          customCategory: "新分类",
+        },
       ],
       checkIns: [
-        { itemTitle: "已有习惯", date: "2026-10-19", status: "COMPLETED" },
-        { itemTitle: "新习惯", date: "2026-10-20", status: "COMPLETED" },
+        {
+          itemTitle: "阅读",
+          itemType: "HABIT",
+          date: "2026-10-19",
+          status: "COMPLETED",
+          nextIntent: "明天继续",
+        },
+        {
+          itemTitle: "阅读",
+          itemType: "TODO",
+          date: "2026-10-20",
+          status: "COMPLETED",
+        },
         { itemTitle: "不存在的习惯", date: "2026-10-20", status: "COMPLETED" },
       ],
       dailyEnergyStates: [
@@ -70,6 +95,7 @@ describe("importUserData", () => {
 
     const result = await importUserData("user_1", backup)
 
+    expect(db.$transaction).toHaveBeenCalledTimes(1)
     expect(result).toEqual({ itemsImported: 1, checkInsImported: 2 })
     expect(db.category.createMany).toHaveBeenCalledTimes(1)
     expect(db.category.createMany).toHaveBeenCalledWith({
@@ -85,17 +111,26 @@ describe("importUserData", () => {
       skipDuplicates: true,
     })
     expect(db.item.create).toHaveBeenCalledTimes(1)
+    expect(db.item.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          categoryId: "cat_new",
+          customCategory: "新分类",
+        }),
+      })
+    )
     expect(db.checkIn.createMany).toHaveBeenCalledWith({
       data: [
         expect.objectContaining({
           userId: "user_1",
-          itemId: "existing_item",
+          itemId: "existing_habit",
           date: "2026-10-19",
           status: "COMPLETED",
+          nextIntent: "明天继续",
         }),
         expect.objectContaining({
           userId: "user_1",
-          itemId: "new_item_1",
+          itemId: "new_todo",
           date: "2026-10-20",
           status: "COMPLETED",
         }),
@@ -133,5 +168,23 @@ describe("importUserData", () => {
     expect(db.item.create).not.toHaveBeenCalled()
     expect(db.checkIn.createMany).not.toHaveBeenCalled()
     expect(db.dailyEnergyState.createMany).not.toHaveBeenCalled()
+  })
+
+  it("rejects javascript: URLs and impossible calendar dates in backupImportSchema", () => {
+    const xssPayload = {
+      items: [
+        {
+          title: "Evil",
+          type: "HABIT",
+          toolLinks: [{ title: "XSS", url: "javascript:alert(1)" }],
+        },
+      ],
+    }
+    expect(backupImportSchema.safeParse(xssPayload).success).toBe(false)
+
+    const badDatePayload = {
+      items: [{ title: "Bad date", type: "TODO", dueDate: "2026-02-31" }],
+    }
+    expect(backupImportSchema.safeParse(badDatePayload).success).toBe(false)
   })
 })

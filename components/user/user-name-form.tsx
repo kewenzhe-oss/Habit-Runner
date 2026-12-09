@@ -2,10 +2,7 @@
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { zodResolver } from "@hookform/resolvers/zod"
 import { User } from "@prisma/client"
-import { useForm } from "react-hook-form"
-import * as z from "zod"
 
 import { useI18n } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
@@ -26,54 +23,63 @@ interface UserNameFormProps extends React.HTMLAttributes<HTMLFormElement> {
   user: Pick<User, "id" | "name">
 }
 
-type FormData = z.infer<typeof userNameSchema>
-
 export function UserNameForm({ user, className, ...props }: UserNameFormProps) {
   const router = useRouter()
   const { dict } = useI18n()
-  const {
-    handleSubmit,
-    register,
-    formState: { errors, isSubmitting },
-  } = useForm<FormData>({
-    resolver: zodResolver(userNameSchema),
-    defaultValues: {
-      name: user?.name || "",
-    },
-  })
+  const [name, setName] = React.useState(user?.name || "")
+  const [nameError, setNameError] = React.useState<string | null>(null)
+  const [isSubmitting, setIsSubmitting] = React.useState(false)
 
-  async function onSubmit(data: FormData) {
-    const response = await fetch(`/api/users/${user.id}`, {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        name: data.name,
-      }),
-    })
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const parsed = userNameSchema.safeParse({ name })
+    if (!parsed.success) {
+      setNameError(
+        parsed.error.issues[0]?.message || dict.common.notifications.updateFailed
+      )
+      return
+    }
 
-    if (!response?.ok) {
-      return toast({
+    setNameError(null)
+    setIsSubmitting(true)
+    try {
+      const response = await fetch(`/api/users/${user.id}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: parsed.data.name,
+        }),
+      })
+
+      if (!response.ok) {
+        toast({
+          title: dict.common.notifications.updateFailed,
+          description: dict.common.notifications.networkError,
+          variant: "destructive",
+        })
+        return
+      }
+
+      toast({
+        description: dict.item.settingsPage.updateNameSuccess,
+      })
+
+      router.refresh()
+    } catch {
+      toast({
         title: dict.common.notifications.updateFailed,
         description: dict.common.notifications.networkError,
         variant: "destructive",
       })
+    } finally {
+      setIsSubmitting(false)
     }
-
-    toast({
-      description: dict.item.settingsPage.updateNameSuccess,
-    })
-
-    router.refresh()
   }
 
   return (
-    <form
-      className={cn(className)}
-      onSubmit={handleSubmit(onSubmit)}
-      {...props}
-    >
+    <form className={cn(className)} onSubmit={onSubmit} {...props}>
       <Card>
         <CardHeader className="p-4 pb-3 sm:p-5 sm:pb-3">
           <h2 className="text-base font-semibold">
@@ -90,22 +96,23 @@ export function UserNameForm({ user, className, ...props }: UserNameFormProps) {
             </Label>
             <Input
               id="name"
+              name="name"
               className="w-full"
               placeholder={dict.item.settingsPage.displayNamePlaceholder}
-              {...register("name")}
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value)
+                if (nameError) setNameError(null)
+              }}
             />
-            {errors?.name && (
-              <p className="px-1 text-xs text-red-600">{errors.name.message}</p>
+            {nameError && (
+              <p className="px-1 text-xs text-red-600">{nameError}</p>
             )}
           </div>
 
           <button
             type="submit"
-            className={cn(
-              buttonVariants({ size: "sm" }),
-              "min-h-11 px-4",
-              className
-            )}
+            className={cn(buttonVariants({ size: "sm" }), "min-h-11 px-4")}
             disabled={isSubmitting}
           >
             {isSubmitting && (

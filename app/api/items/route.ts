@@ -1,29 +1,52 @@
 import { getServerSession } from "next-auth/next"
+import { NextResponse } from "next/server"
 import { z } from "zod"
 
-import { createItem, getUserItems } from "@/lib/api/items"
+import { CategoryNotFoundError, createItem, getUserItems } from "@/lib/api/items"
 import { authOptions } from "@/lib/auth"
-import { itemCreateSchema } from "@/lib/validations/item"
+import {
+  itemCreateSchema,
+  itemTypeEnum,
+  layerEnum,
+} from "@/lib/validations/item"
+
+const itemQuerySchema = z.object({
+  type: itemTypeEnum.optional(),
+  layer: layerEnum.optional(),
+  status: z.enum(["ACTIVE", "PAUSED", "COMPLETED", "ARCHIVED"]).optional(),
+})
 
 export async function GET(req: Request) {
   try {
     const session = await getServerSession(authOptions)
     if (!session?.user?.id) {
-      return new Response("Unauthorized", { status: 401 })
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     const { searchParams } = new URL(req.url)
-    const type = searchParams.get("type") as any
-    const layer = searchParams.get("layer") as any
-    const status = searchParams.get("status") as any
+    const parsedQuery = itemQuerySchema.safeParse({
+      type: searchParams.get("type") ?? undefined,
+      layer: searchParams.get("layer") ?? undefined,
+      status: searchParams.get("status") ?? undefined,
+    })
 
-    const items = await getUserItems(session.user.id, { type, layer, status })
-    return new Response(JSON.stringify(items), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
+    if (!parsedQuery.success) {
+      return NextResponse.json(
+        { error: "Invalid query parameters", issues: parsedQuery.error.issues },
+        { status: 400 }
+      )
+    }
+
+    const items = await getUserItems(session.user.id, parsedQuery.data)
+    return NextResponse.json(items, {
+      headers: { "Cache-Control": "private, no-store" },
     })
   } catch (error) {
-    return new Response("Internal Server Error", { status: 500 })
+    console.error("GET /api/items error:", error)
+    return NextResponse.json(
+      { error: "Internal Server Error" },
+      { status: 500 }
+    )
   }
 }
 
@@ -31,21 +54,25 @@ export async function POST(req: Request) {
   try {
     const session = await getServerSession(authOptions)
     if (!session?.user?.id) {
-      return new Response("Unauthorized", { status: 401 })
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     const json = await req.json()
     const body = itemCreateSchema.parse(json)
 
     const item = await createItem(session.user.id, body)
-    return new Response(JSON.stringify(item), {
-      status: 201,
-      headers: { "Content-Type": "application/json" },
-    })
+    return NextResponse.json(item, { status: 201 })
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return new Response(JSON.stringify(error.issues), { status: 422 })
+      return NextResponse.json(error.issues, { status: 422 })
     }
-    return new Response("Internal Server Error", { status: 500 })
+    if (error instanceof CategoryNotFoundError) {
+      return NextResponse.json({ error: error.message }, { status: 404 })
+    }
+    console.error("POST /api/items error:", error)
+    return NextResponse.json(
+      { error: "Internal Server Error" },
+      { status: 500 }
+    )
   }
 }

@@ -6,6 +6,7 @@ import Link from "next/link"
 import { EnergyLevel, TodayItemDTO } from "@/types"
 
 import { recommendForEnergy } from "@/lib/domain/dashboard"
+import type { QuoteItem } from "@/lib/quotes"
 import { useI18n } from "@/lib/i18n"
 import { useDashboardItems } from "@/hooks/use-dashboard-items"
 import { useFlipList } from "@/hooks/use-flip-list"
@@ -51,6 +52,7 @@ interface HabitListProps {
   dateStr?: string
   userEmail?: string | null
   streakBeforeToday?: number
+  initialQuote?: QuoteItem
 }
 
 export function HabitList({
@@ -61,6 +63,7 @@ export function HabitList({
   dateStr,
   userEmail,
   streakBeforeToday = 0,
+  initialQuote,
 }: HabitListProps) {
   const { dict, format } = useI18n()
   const secDict = dict.dashboard.sections
@@ -72,7 +75,13 @@ export function HabitList({
     mutateItem,
   } = useDashboardItems(initialItems)
   const [energy, setEnergy] = React.useState(dailyEnergy)
+  const [currentStreakBeforeToday, setCurrentStreakBeforeToday] =
+    React.useState(streakBeforeToday)
   const [showAllEnergy, setShowAllEnergy] = React.useState(false)
+
+  React.useEffect(() => {
+    setCurrentStreakBeforeToday(streakBeforeToday)
+  }, [streakBeforeToday])
   const items = React.useMemo(
     () =>
       savedItems.map((item) => recommendForEnergy(item, energy || "NORMAL")),
@@ -117,6 +126,12 @@ export function HabitList({
       if (res.ok) {
         const data = await res.json()
         setItems(data.items || [])
+        if (data.dailyEnergy !== undefined) {
+          setEnergy(data.dailyEnergy)
+        }
+        if (typeof data.stats?.streakBeforeToday === "number") {
+          setCurrentStreakBeforeToday(data.stats.streakBeforeToday)
+        }
       }
     } catch (e) {
       console.error("Failed to refresh items", e)
@@ -298,7 +313,8 @@ export function HabitList({
             setEnergy(next)
           }}
           initialNote={dailyEnergyNote}
-          streakBeforeToday={streakBeforeToday}
+          streakBeforeToday={currentStreakBeforeToday}
+          initialQuote={initialQuote}
           pendingLandIds={pendingLandIds}
           isCelebrationFused={isCelebrationFused}
           todayCircleRef={todayCircleRef}

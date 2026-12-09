@@ -7,10 +7,10 @@ import { db } from "@/lib/db"
 
 jest.mock("@/lib/db", () => ({
   db: {
+    $queryRaw: jest.fn(),
     checkIn: {
       findMany: jest.fn(),
       findFirst: jest.fn(),
-      groupBy: jest.fn(),
     },
     item: {
       findMany: jest.fn(),
@@ -73,14 +73,14 @@ describe("getActivityHistoryData query scheduling", () => {
     const items = deferred<Array<typeof habitItem>>()
     const windowCheckIns = deferred<unknown[]>()
     const latestActions = deferred<unknown[]>()
-    const allTimeStats = deferred<unknown[]>()
+    const activeDaysRows = deferred<Array<{ count: bigint | number }>>()
     const completedTodos = deferred<unknown[]>()
     const earliestCheckIn = deferred<{ date: string } | null>()
     const batchCheckIns120 =
       deferred<Array<{ itemId: string; date: string; status: string }>>()
 
     ;(getUserItems as jest.Mock).mockReturnValue(items.promise)
-    ;(db.checkIn.groupBy as jest.Mock).mockReturnValue(allTimeStats.promise)
+    ;(db.$queryRaw as jest.Mock).mockReturnValue(activeDaysRows.promise)
     ;(db.item.findMany as jest.Mock).mockReturnValue(completedTodos.promise)
     ;(db.checkIn.findFirst as jest.Mock).mockReturnValue(
       earliestCheckIn.promise
@@ -95,7 +95,7 @@ describe("getActivityHistoryData query scheduling", () => {
 
     expect(getUserItems).toHaveBeenCalledTimes(1)
     expect(db.checkIn.findMany).toHaveBeenCalledTimes(2)
-    expect(db.checkIn.groupBy).toHaveBeenCalledTimes(1)
+    expect(db.$queryRaw).toHaveBeenCalledTimes(1)
     expect(db.item.findMany).toHaveBeenCalledTimes(1)
     expect(db.checkIn.findFirst).toHaveBeenCalledTimes(1)
     expect(
@@ -185,15 +185,10 @@ describe("getActivityHistoryData query scheduling", () => {
 
     // The streak query has started even though the slower aggregate read is
     // still pending.
-    expect(allTimeStats).toBeDefined()
+    expect(activeDaysRows).toBeDefined()
     expect(calculateItemStreaks).not.toHaveBeenCalled()
 
-    allTimeStats.resolve(
-      Array.from({ length: 15 }, (_, index) => ({
-        date: `2026-09-${String(index + 1).padStart(2, "0")}`,
-        _count: { id: 1 },
-      }))
-    )
+    activeDaysRows.resolve([{ count: BigInt(15) }])
 
     const history = await historyPromise
 

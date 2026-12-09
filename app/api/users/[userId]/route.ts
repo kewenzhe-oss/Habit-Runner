@@ -3,7 +3,7 @@ import { z } from "zod"
 
 import { authOptions } from "@/lib/auth"
 import { db } from "@/lib/db"
-import { userNameSchema } from "@/lib/validations/user"
+import { userProfileUpdateSchema } from "@/lib/validations/user"
 
 interface RouteProps {
   params: Promise<{ userId: string }>
@@ -20,23 +20,37 @@ export async function PATCH(req: Request, { params }: RouteProps) {
 
     // Edit user info based on input
     const body = await req.json()
-    const payload = userNameSchema.parse(body)
+    const payload = userProfileUpdateSchema.parse(body)
+
+    const updateData: {
+      name?: string
+      timezone?: string
+      updatedAt: Date
+    } = {
+      updatedAt: new Date(),
+    }
+
+    if (payload.name !== undefined) {
+      updateData.name = payload.name
+    }
+    if (payload.timezone !== undefined) {
+      updateData.timezone = payload.timezone
+    }
 
     await db.user.update({
       where: {
         id: session.user.id,
       },
-      data: {
-        name: payload.name,
-        timezone: payload.timezone,
-        updatedAt: new Date(),
-      },
+      data: updateData,
     })
 
     return new Response(null, { status: 200 })
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return new Response(JSON.stringify(error.issues), { status: 422 })
+      return new Response(JSON.stringify(error.issues), {
+        status: 422,
+        headers: { "Content-Type": "application/json" },
+      })
     }
 
     return new Response(null, { status: 500 })

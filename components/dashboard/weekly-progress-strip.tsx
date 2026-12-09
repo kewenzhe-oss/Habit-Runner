@@ -3,7 +3,7 @@
 import * as React from "react"
 import { TodayItemDTO } from "@/types"
 
-import { formatDateInTimeZone, getCalendarWeekDates } from "@/lib/domain/date"
+import { getBrowserToday, getCalendarWeekDates } from "@/lib/domain/date"
 import { cn } from "@/lib/utils"
 import { Icons } from "@/components/icons"
 
@@ -54,7 +54,7 @@ export function WeeklyProgressStrip({
   isRestDay,
   todayCircleRef,
 }: WeeklyProgressStripProps) {
-  const effectiveToday = dateStr || formatDateInTimeZone()
+  const effectiveToday = dateStr || getBrowserToday()
   const weekDates = React.useMemo(
     () => getCalendarWeekDates(effectiveToday),
     [effectiveToday]

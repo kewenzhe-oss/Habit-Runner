@@ -29,6 +29,7 @@ model Account {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([provider, providerAccountId])
+  @@index([userId])
   @@map(name: "accounts")
 }
 
@@ -39,6 +40,7 @@ model Session {
   expires      DateTime
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([userId])
   @@map(name: "sessions")
 }
 
@@ -181,6 +183,7 @@ model Item {
 
   @@index([userId, status])
   @@index([userId, type])
+  @@index([userId, categoryId])
   @@map(name: "items")
 }
 
@@ -208,6 +211,7 @@ model ToolLink {
 
   item        Item         @relation(fields: [itemId], references: [id], onDelete: Cascade)
 
+  @@index([itemId, sortOrder])
   @@map(name: "tool_links")
 }
 
@@ -224,7 +228,6 @@ model DailyEnergyState {
   user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, date])
-  @@index([userId, date])
   @@map(name: "daily_energy_states")
 }
 
@@ -256,6 +259,5 @@ model CheckIn {
 
   @@unique([itemId, date])
   @@index([userId, date])
-  @@index([itemId, date])
   @@map(name: "check_ins")
 }

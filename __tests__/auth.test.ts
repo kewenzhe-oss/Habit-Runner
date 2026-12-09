@@ -36,19 +36,25 @@ describe("authOptions callbacks", () => {
   describe("redirect", () => {
     const redirect = authOptions.callbacks!.redirect!
 
-    it("allows relative paths and same-origin or trusted subdomain URLs", async () => {
+    it("allows relative paths and exact same-origin URLs", async () => {
       await expect(redirect({ url: "/dashboard", baseUrl })).resolves.toBe(
         `${baseUrl}/dashboard`
       )
       await expect(
         redirect({ url: "https://habits.dpdns.org/insights", baseUrl })
       ).resolves.toBe("https://habits.dpdns.org/insights")
-      await expect(
-        redirect({ url: "https://preview.vercel.app/dashboard", baseUrl })
-      ).resolves.toBe("https://preview.vercel.app/dashboard")
     })
 
-    it("rejects spoofed suffix domains, protocol-relative URLs, and external hosts", async () => {
+    it("rejects multi-tenant wildcard subdomains, protocol-relative URLs, HTTP downgrade, and external hosts", async () => {
+      await expect(
+        redirect({ url: "https://preview.vercel.app/dashboard", baseUrl })
+      ).resolves.toBe(baseUrl)
+      await expect(
+        redirect({ url: "https://evil.dpdns.org/steal", baseUrl })
+      ).resolves.toBe(baseUrl)
+      await expect(
+        redirect({ url: "http://habits.dpdns.org/dashboard", baseUrl })
+      ).resolves.toBe(baseUrl)
       await expect(
         redirect({ url: "https://evildpdns.org/steal", baseUrl })
       ).resolves.toBe(baseUrl)

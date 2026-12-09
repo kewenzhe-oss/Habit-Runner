@@ -1,30 +1,18 @@
-import { getCurrentUser } from "@/lib/session"
+import { PostSomaAnalytics } from "@/components/analytics/post-soma-analytics"
 import Footer from "@/components/layout/footer"
-import Navbar from "@/components/layout/navbar"
+import { PublicNavbar } from "@/components/layout/public-navbar"
 
 interface FrontPageLayoutProps {
   children: React.ReactNode
 }
 
-export default async function FrontPageLayout({
-  children,
-}: FrontPageLayoutProps) {
-  const user = await getCurrentUser()
-
+export default function FrontPageLayout({ children }: FrontPageLayoutProps) {
   return (
     <>
-      <Navbar
-        isAuthenticated={Boolean(user?.id)}
-        variant="public"
-        user={{
-          name: user?.name,
-          image: user?.image,
-          email: user?.email,
-        }}
-        locale="zh"
-      />
+      <PublicNavbar />
       {children}
       <Footer locale="zh" variant="public" />
+      <PostSomaAnalytics />
     </>
   )
 }

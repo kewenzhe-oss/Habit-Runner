@@ -1,12 +1,15 @@
+import { Prisma } from "@prisma/client"
 import { getServerSession } from "next-auth/next"
+import { NextResponse } from "next/server"
 import { z } from "zod"
 
 import { deleteCategory, updateCategory } from "@/lib/api/categories"
 import { authOptions } from "@/lib/auth"
+import { hexColorSchema } from "@/lib/validations/common"
 
 const categoryUpdateSchema = z.object({
-  name: z.string().min(1).max(32).optional(),
-  colorCode: z.string().optional(),
+  name: z.string().trim().min(1).max(32).optional(),
+  colorCode: hexColorSchema.optional(),
 })
 
 interface RouteProps {
@@ -18,9 +21,7 @@ export async function PATCH(req: Request, { params }: RouteProps) {
     const { categoryId } = await params
     const session = await getServerSession(authOptions)
     if (!session?.user?.id) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401,
-      })
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     const json = await req.json()
@@ -28,19 +29,28 @@ export async function PATCH(req: Request, { params }: RouteProps) {
 
     const updated = await updateCategory(categoryId, session.user.id, body)
     if (!updated) {
-      return new Response(JSON.stringify({ error: "Category not found" }), {
-        status: 404,
-      })
+      return NextResponse.json({ error: "Category not found" }, { status: 404 })
     }
 
-    return new Response(JSON.stringify(updated), { status: 200 })
-  } catch (error: any) {
+    return NextResponse.json(updated)
+  } catch (error) {
     if (error instanceof z.ZodError) {
-      return new Response(JSON.stringify(error.issues), { status: 422 })
+      return NextResponse.json(error.issues, { status: 422 })
     }
-    return new Response(JSON.stringify({ error: error.message }), {
-      status: 500,
-    })
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      return NextResponse.json(
+        { error: "Category already exists" },
+        { status: 409 }
+      )
+    }
+    console.error("PATCH /api/categories/[categoryId] error:", error)
+    return NextResponse.json(
+      { error: "Internal Server Error" },
+      { status: 500 }
+    )
   }
 }
 
@@ -49,22 +59,20 @@ export async function DELETE(req: Request, { params }: RouteProps) {
     const { categoryId } = await params
     const session = await getServerSession(authOptions)
     if (!session?.user?.id) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401,
-      })
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     const success = await deleteCategory(categoryId, session.user.id)
     if (!success) {
-      return new Response(JSON.stringify({ error: "Category not found" }), {
-        status: 404,
-      })
+      return NextResponse.json({ error: "Category not found" }, { status: 404 })
     }
 
     return new Response(null, { status: 204 })
-  } catch (error: any) {
-    return new Response(JSON.stringify({ error: error.message }), {
-      status: 500,
-    })
+  } catch (error) {
+    console.error("DELETE /api/categories/[categoryId] error:", error)
+    return NextResponse.json(
+      { error: "Internal Server Error" },
+      { status: 500 }
+    )
   }
 }

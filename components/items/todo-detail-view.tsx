@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ItemDetailDTO } from "@/types"
 import { categoryLabel as localizeCategory } from "@/lib/category-label"
+import { getSafeExternalUrl } from "@/lib/validations/common"
 import { cn } from "@/lib/utils"
 import { useI18n, formatLocalizedDate } from "@/lib/i18n"
 import { buttonVariants } from "@/components/ui/button"
@@ -183,18 +184,22 @@ export function TodoDetailView({ item }: TodoDetailViewProps) {
           </CardHeader>
           <CardContent className="p-0">
             <div className="flex flex-wrap gap-2.5">
-              {item.toolLinks.map((tool) => (
-                <a
-                  key={tool.id}
-                  href={tool.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg border bg-card px-3 py-2 text-xs font-medium text-primary shadow-sm hover:bg-muted"
-                >
-                  <span>{tool.title}</span>
-                  <Icons.externalLink className="h-3 w-3" />
-                </a>
-              ))}
+              {item.toolLinks.map((tool) => {
+                const safeUrl = getSafeExternalUrl(tool.url)
+                if (!safeUrl) return null
+                return (
+                  <a
+                    key={tool.id}
+                    href={safeUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border bg-card px-3 py-2 text-xs font-medium text-primary shadow-sm hover:bg-muted"
+                  >
+                    <span>{tool.title}</span>
+                    <Icons.externalLink className="h-3 w-3" />
+                  </a>
+                )
+              })}
             </div>
           </CardContent>
         </Card>

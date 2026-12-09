@@ -11,7 +11,6 @@ import {
 } from "@/lib/structured-data"
 import { cn } from "@/lib/utils"
 import { Toaster } from "@/components/ui/toaster"
-import { PostSomaAnalytics } from "@/components/analytics/post-soma-analytics"
 import { StructuredData } from "@/components/seo/structured-data"
 import { ThemeProvider } from "@/components/theme-provider"
 
@@ -148,15 +147,11 @@ export default async function RootLayout({ children }: RootLayoutProps) {
         </a>
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
           <NextTopLoader color="#16A34A" height={2.5} showSpinner={false} />
-          <div
-            vaul-drawer-wrapper=""
-            className="flex min-h-screen flex-col bg-background"
-          >
+          <div className="flex min-h-screen flex-col bg-background">
             {children}
           </div>
           <Toaster />
         </ThemeProvider>
-        <PostSomaAnalytics />
       </body>
     </html>
   )

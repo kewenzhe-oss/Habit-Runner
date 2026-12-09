@@ -42,7 +42,7 @@ function validateActualAmount(rawAmount: number): number {
   return rawAmount
 }
 
-function resolveActualEnergy(
+export function resolveActualEnergy(
   unitType: HabitUnitType,
   actualAmount: number,
   completionRate: number

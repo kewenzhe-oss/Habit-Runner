@@ -4,7 +4,7 @@ import * as React from "react"
 import { EnergyLevel, TodayItemDTO } from "@/types"
 
 import { isTodoCompleted } from "@/lib/domain/dashboard"
-import { calendarDayOfWeek, formatDateInTimeZone } from "@/lib/domain/date"
+import { calendarDayOfWeek, getBrowserToday } from "@/lib/domain/date"
 import { sortWithinStatusGroup } from "@/lib/domain/item-order"
 import { triggerHaptic } from "@/lib/haptics"
 import {
@@ -12,7 +12,39 @@ import {
   formatLocalizedDays,
   useI18n,
 } from "@/lib/i18n"
-import { getDailyQuote, getRandomQuote, type QuoteItem } from "@/lib/quotes"
+import type { QuoteItem } from "@/lib/quotes"
+
+const FALLBACK_QUOTES: Record<"zh" | "en", QuoteItem[]> = {
+  zh: [
+    {
+      quote: "每天一点，时间会放大。",
+      author: "Habit Runner",
+    },
+    {
+      quote: "千里之行，始于足下。",
+      author: "老子",
+    },
+  ],
+  en: [
+    {
+      quote: "A little every day, magnified over time.",
+      author: "Habit Runner",
+    },
+    {
+      quote: "What you do today can improve all your tomorrows.",
+      author: "Ralph Marston",
+    },
+  ],
+}
+
+function pickFallbackQuote(
+  locale: "zh" | "en",
+  excludeQuote?: string
+): QuoteItem {
+  const pool = FALLBACK_QUOTES[locale]
+  const candidate = pool.find((q) => q.quote !== excludeQuote)
+  return candidate || pool[0]
+}
 import { cn } from "@/lib/utils"
 import { Card } from "@/components/ui/card"
 import { toast } from "@/components/ui/use-toast"
@@ -33,6 +65,7 @@ interface TodayCompassCardProps {
   pendingLandIds?: Set<string>
   isCelebrationFused?: boolean
   todayCircleRef?: React.Ref<HTMLDivElement>
+  initialQuote?: QuoteItem
 }
 
 export function TodayCompassCard({
@@ -48,6 +81,7 @@ export function TodayCompassCard({
   pendingLandIds,
   isCelebrationFused,
   todayCircleRef,
+  initialQuote,
 }: TodayCompassCardProps) {
   const { dict, format, locale } = useI18n()
   const compassDict = (dict.dashboard as any).compass || {}
@@ -64,24 +98,69 @@ export function TodayCompassCard({
 
   // Daily Fuel quote state (always visible)
   const quoteLocale = locale === "zh" ? "zh" : "en"
-  const [quote, setQuote] = React.useState<QuoteItem>(() =>
-    getDailyQuote(dateStr, quoteLocale)
+  const [quote, setQuote] = React.useState<QuoteItem>(
+    () => initialQuote ?? pickFallbackQuote(quoteLocale)
   )
   const [isFading, setIsFading] = React.useState(false)
   const [isRotating, setIsRotating] = React.useState(false)
   const [isCopied, setIsCopied] = React.useState(false)
+  const shuffleTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  )
+  const rotateTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  )
+  const copyTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
 
   React.useEffect(() => {
-    setQuote(getDailyQuote(dateStr, quoteLocale))
-  }, [dateStr, quoteLocale])
+    return () => {
+      if (shuffleTimerRef.current) clearTimeout(shuffleTimerRef.current)
+      if (rotateTimerRef.current) clearTimeout(rotateTimerRef.current)
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
+    }
+  }, [])
+
+  React.useEffect(() => {
+    if (initialQuote) {
+      setQuote(initialQuote)
+      return
+    }
+    setQuote(pickFallbackQuote(quoteLocale))
+  }, [initialQuote, dateStr, quoteLocale])
 
   const handleShuffleQuote = () => {
     setIsRotating(true)
     setIsFading(true)
-    setTimeout(() => {
-      setQuote((prev) => getRandomQuote(prev?.quote, quoteLocale))
+    if (shuffleTimerRef.current) clearTimeout(shuffleTimerRef.current)
+    if (rotateTimerRef.current) clearTimeout(rotateTimerRef.current)
+    const currentQuoteText = quote?.quote
+    shuffleTimerRef.current = setTimeout(async () => {
+      try {
+        if (typeof fetch === "function") {
+          const params = new URLSearchParams({
+            locale: quoteLocale,
+            ...(currentQuoteText ? { exclude: currentQuoteText } : {}),
+          })
+          const res = await fetch(`/api/quotes/random?${params.toString()}`)
+          if (res.ok) {
+            const nextQuote = (await res.json()) as QuoteItem
+            if (nextQuote?.quote) {
+              setQuote(nextQuote)
+              setIsFading(false)
+              rotateTimerRef.current = setTimeout(
+                () => setIsRotating(false),
+                350
+              )
+              return
+            }
+          }
+        }
+      } catch {
+        // Fallback below if network or fetch is unavailable
+      }
+      setQuote((prev) => pickFallbackQuote(quoteLocale, prev?.quote))
       setIsFading(false)
-      setTimeout(() => setIsRotating(false), 350)
+      rotateTimerRef.current = setTimeout(() => setIsRotating(false), 350)
     }, 150)
   }
 
@@ -93,7 +172,8 @@ export function TodayCompassCard({
       toast({
         title: compassDict.quoteCopied || "金句已复制到剪贴板",
       })
-      setTimeout(() => setIsCopied(false), 2000)
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
+      copyTimerRef.current = setTimeout(() => setIsCopied(false), 2000)
     } catch {
       // ignore
     }
@@ -111,7 +191,7 @@ export function TodayCompassCard({
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          date: dateStr ?? formatDateInTimeZone(),
+          date: dateStr ?? getBrowserToday(),
           energyLevel: nextEnergy,
           note: initialNote || undefined,
         }),
@@ -153,7 +233,7 @@ export function TodayCompassCard({
   )
   const pendingTodosCount = pendingTodos.length
 
-  const effectiveDate = dateStr || formatDateInTimeZone()
+  const effectiveDate = dateStr || getBrowserToday()
   const rawDow = calendarDayOfWeek(effectiveDate)
   const isoDow = ((rawDow + 6) % 7) + 1
   const daysLeftInWeek = Math.max(0, 7 - isoDow)

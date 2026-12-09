@@ -5,8 +5,6 @@ import {
   Area,
   AreaChart,
   CartesianGrid,
-  Line,
-  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -41,6 +39,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
+import { toast } from "@/components/ui/use-toast"
 import { Icons } from "@/components/icons"
 
 interface HabitTrendChartProps {
@@ -174,7 +173,11 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
       setData(updated)
       setRangeDays(newRange)
     } catch {
-      // ignore
+      toast({
+        title: fullDict.common.notifications.updateFailed,
+        description: fullDict.common.notifications.networkError,
+        variant: "destructive",
+      })
     } finally {
       setIsLoading(false)
     }
@@ -280,11 +283,11 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
     if (point.actualEnergy === "HIGH") {
       return "bg-emerald-700 text-white dark:bg-emerald-600 shadow-sm ring-1 ring-emerald-500/40"
     }
-    if (point.actualEnergy === "NORMAL" || point.status === "COMPLETED") {
-      return "bg-emerald-500 text-white shadow-sm ring-1 ring-emerald-400/40"
-    }
     if (point.actualEnergy === "LOW") {
       return "bg-amber-500 text-white dark:bg-amber-600 shadow-sm ring-1 ring-amber-400/40"
+    }
+    if (point.actualEnergy === "NORMAL" || point.status === "COMPLETED") {
+      return "bg-emerald-500 text-white shadow-sm ring-1 ring-emerald-400/40"
     }
     return "bg-muted/60 border border-border/80 hover:bg-muted"
   }
@@ -355,45 +358,13 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
     return null
   }
 
-  // Todo Tooltip
-  const TodoTooltip = ({ active, payload }: any) => {
-    if (active && payload && payload.length) {
-      const p = payload[0].payload
-      const formattedDateRange = formatLocalizedDateRange(
-        p.startDate,
-        p.endDate,
-        locale
-      )
-
-      return (
-        <div className="space-y-1 rounded-lg border bg-background/95 p-3 text-xs shadow-lg backdrop-blur">
-          <div className="font-bold text-foreground">{p.weekLabel}</div>
-          <div className="text-[11px] text-muted-foreground">
-            {formattedDateRange}
-          </div>
-          <div className="border-t pt-1 font-semibold text-foreground">
-            {dict.tooltipTodoRate}
-            <span className="font-bold text-blue-700 dark:text-blue-300">
-              {p.completionRate}%
-            </span>
-          </div>
-        </div>
-      )
-    }
-    return null
-  }
-
   return (
     <Card className="space-y-4">
       <CardHeader className="flex flex-col justify-between gap-3 pb-2 sm:flex-row sm:items-center">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <CardTitle className="text-sm font-semibold tracking-tight">
-              {data.type === "QUIT_HABIT"
-                ? dict.titleQuit
-                : data.type === "TODO"
-                  ? dict.titleTodo
-                  : dict.titleHabit}
+              {data.type === "QUIT_HABIT" ? dict.titleQuit : dict.titleHabit}
             </CardTitle>
             <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
               <Icons.sparkles className="h-3 w-3" />
@@ -403,11 +374,7 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
             </span>
           </div>
           <CardDescription className="text-xs">
-            {data.type === "QUIT_HABIT"
-              ? dict.descQuit
-              : data.type === "TODO"
-                ? dict.descTodo
-                : dict.descHabit}
+            {data.type === "QUIT_HABIT" ? dict.descQuit : dict.descHabit}
           </CardDescription>
         </div>
 
@@ -564,11 +531,11 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
                                         ? "border-purple-200 bg-purple-100 text-purple-800 dark:border-purple-800 dark:bg-purple-950/70 dark:text-purple-300"
                                         : point.actualEnergy === "HIGH"
                                           ? "border-emerald-200 bg-emerald-100 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300"
-                                          : point.actualEnergy === "NORMAL" ||
-                                              point.status === "COMPLETED"
-                                            ? "border-emerald-200 bg-emerald-100 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300"
-                                            : point.actualEnergy === "LOW"
-                                              ? "border-amber-200 bg-amber-100 text-amber-800 dark:border-amber-800 dark:bg-amber-950/70 dark:text-amber-300"
+                                          : point.actualEnergy === "LOW"
+                                            ? "border-amber-200 bg-amber-100 text-amber-800 dark:border-amber-800 dark:bg-amber-950/70 dark:text-amber-300"
+                                            : point.actualEnergy === "NORMAL" ||
+                                                point.status === "COMPLETED"
+                                              ? "border-emerald-200 bg-emerald-100 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300"
                                               : !point.isScheduled
                                                 ? "border-dashed bg-muted/50 text-muted-foreground"
                                                 : "bg-muted text-muted-foreground"
@@ -979,92 +946,6 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
                 </span>
                 <div className="text-xl font-bold text-foreground">
                   {data.summary.observationRate}%
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* TYPE 3: TODO */}
-        {data.type === "TODO" && (
-          <div className="space-y-4">
-            <div className="h-56 w-full">
-              {mounted ? (
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart
-                    data={data.weeklyPoints}
-                    margin={{ top: 10, right: 20, left: -10, bottom: 0 }}
-                  >
-                    <CartesianGrid
-                      strokeDasharray="3 3"
-                      stroke="hsl(var(--border))"
-                      opacity={0.8}
-                    />
-                    <XAxis
-                      dataKey="weekLabel"
-                      tick={{
-                        fontSize: 10,
-                        fill: "hsl(var(--foreground))",
-                        fontWeight: 500,
-                      }}
-                      axisLine={{ stroke: "hsl(var(--border))" }}
-                      tickLine={false}
-                    />
-                    <YAxis
-                      domain={[0, 100]}
-                      unit="%"
-                      tick={{
-                        fontSize: 10,
-                        fill: "hsl(var(--foreground))",
-                        fontWeight: 500,
-                      }}
-                      axisLine={{ stroke: "hsl(var(--border))" }}
-                      tickLine={false}
-                      width={35}
-                    />
-                    <Tooltip content={<TodoTooltip />} />
-                    <Line
-                      type="monotone"
-                      dataKey="completionRate"
-                      stroke="#2563EB"
-                      strokeWidth={2.5}
-                      dot={{
-                        r: 4.5,
-                        fill: "#2563EB",
-                        strokeWidth: 2,
-                        stroke: "hsl(var(--background))",
-                      }}
-                      activeDot={{ r: 6.5 }}
-                      connectNulls={false}
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
-                  {dict.loadingTrend}
-                </div>
-              )}
-            </div>
-
-            {/* Todo Summary Metrics */}
-            <div className="grid grid-cols-2 gap-3 border-t pt-3 text-xs">
-              <div className="space-y-1 rounded-xl border bg-muted/20 p-3">
-                <span className="text-[11px] text-muted-foreground">
-                  {dict.statTotalFinished}
-                </span>
-                <div className="text-xl font-bold text-blue-700 dark:text-blue-300">
-                  {data.summary.totalCompleted}{" "}
-                  <span className="text-xs font-normal text-muted-foreground">
-                    {dict.taskUnit}
-                  </span>
-                </div>
-              </div>
-              <div className="space-y-1 rounded-xl border bg-muted/20 p-3">
-                <span className="text-[11px] text-muted-foreground">
-                  {dict.statOverallRate}
-                </span>
-                <div className="text-xl font-bold text-foreground">
-                  {data.summary.completionRate}%
                 </div>
               </div>
             </div>

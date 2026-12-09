@@ -12,7 +12,12 @@ export async function GET() {
     }
 
     const data = await exportUserData(session.user.id)
-    return NextResponse.json(data)
+    return NextResponse.json(data, {
+      headers: {
+        "Cache-Control": "private, no-store",
+        "Content-Disposition": 'attachment; filename="habit-runner-backup.json"',
+      },
+    })
   } catch (error) {
     console.error("Export data failed:", error)
     return NextResponse.json(
