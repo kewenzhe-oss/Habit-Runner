@@ -146,12 +146,12 @@ export function ItemForm({
       })
       .then((data) => {
         setCategories(data)
-        if (data.length > 0 && !selectedCategoryName && mode === "create") {
-          setSelectedCategoryName(data[0].name)
+        if (data.length > 0 && mode === "create") {
+          setSelectedCategoryName((prev) => prev || data[0].name)
         }
       })
       .catch((e) => console.error("Failed to load categories", e))
-  }, [mode, selectedCategoryName])
+  }, [mode])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -202,12 +202,22 @@ export function ItemForm({
         toolUrl,
       })
 
+      const requestPayload =
+        mode === "edit"
+          ? {
+              ...payload,
+              whyPrompt: whyPrompt.trim() || null,
+              dueDate: type === "TODO" ? dueDate || null : undefined,
+              toolLinks: payload.toolLinks ?? [],
+            }
+          : payload
+
       const endpoint =
         mode === "edit" ? `/api/items/${initialItem?.id}` : "/api/items"
       const res = await fetch(endpoint, {
         method: mode === "edit" ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(requestPayload),
       })
 
       if (!res.ok) throw new Error(dict.common.notifications.saveFailed)

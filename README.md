@@ -66,13 +66,13 @@
 
 | 模块 | 技术选型 |
 |---|---|
-| **前端框架** | [Next.js 15](https://nextjs.org/) (App Router, Server Components, Server Actions) |
+| **前端框架** | [Next.js 15](https://nextjs.org/) (App Router, Server Components, Route Handlers) |
 | **交互与语言** | [React 18](https://react.dev/), [TypeScript 5.3+](https://www.typescriptlang.org/) |
 | **样式与组件** | [Tailwind CSS 3.4](https://tailwindcss.com/), [Radix UI](https://www.radix-ui.com/), [Remix Icon](https://remixicon.com/) |
 | **数据持久化** | [Prisma ORM 5.9](https://www.prisma.io/), [PostgreSQL](https://www.postgresql.org/) |
 | **用户认证** | [NextAuth.js 4](https://next-auth.js.org/) (OAuth & Credentials) |
 | **云端部署** | [Firebase App Hosting](https://firebase.google.com/docs/app-hosting) / [Vercel](https://vercel.com/) |
-| **测试套件** | [Jest](https://jestjs.io/), [Testing Library](https://testing-library.com/) (61+ 全通过单元测试) |
+| **测试套件** | [Jest](https://jestjs.io/), [Testing Library](https://testing-library.com/) (45 组 170+ 全通过单元测试) |
 
 ---
 
@@ -117,8 +117,8 @@ pnpm prisma generate
 # 执行数据库结构同步
 pnpm prisma db push
 
-# (可选) 填充初始分类与预设数据
-pnpm prisma db seed
+# (可选) 填充测试数据（需在本地配置 prisma.seed 或使用 pnpm seed:local）
+pnpm seed:local
 ```
 
 ### 4. 启动本地开发服务
@@ -141,12 +141,13 @@ pnpm dev
 4. 在 App Hosting 设置中添加 Secret 变量：
    - `DATABASE_URL`：你的 PostgreSQL 线上连接串
    - `NEXTAUTH_SECRET`：自定义认证密钥字符串
+   - 至少一组 OAuth 登录密钥：`GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` 或 `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`（并在 `apphosting.yaml` 中启用对应绑定）
 5. 点击部署，Firebase 将自动完成云端构建与部署上线。
 
 ### 方案 B：Vercel 部署
 
 1. 登录 [Vercel](https://vercel.com/)，点击 **Import Project** 选中 `kewenzhe-oss/Habit-Runner`。
-2. 配置环境变量：`DATABASE_URL`、`NEXTAUTH_SECRET`、`NEXTAUTH_URL`。
+2. 配置环境变量：`DATABASE_URL`、`NEXTAUTH_SECRET`、`NEXTAUTH_URL`，以及至少一组 OAuth 密钥（`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` 或 `GITHUB_CLIENT_ID`/`GITHUB_CLIENT_SECRET`）。
 3. 点击 **Deploy** 即可。
 
 ---

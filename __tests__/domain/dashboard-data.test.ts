@@ -11,14 +11,18 @@ import { db } from "@/lib/db"
 
 jest.mock("@/env.mjs", () => ({ env: { ENABLE_DEMO_LOGIN: "false" } }))
 
-jest.mock("@/lib/db", () => ({
-  db: {
+jest.mock("@/lib/db", () => {
+  const mockDb: any = {
     dailyEnergyState: { findUnique: jest.fn() },
     checkIn: { findMany: jest.fn(), upsert: jest.fn(), deleteMany: jest.fn() },
-    item: { findFirst: jest.fn() },
+    item: { findFirst: jest.fn(), update: jest.fn() },
     user: { findUnique: jest.fn() },
-  },
-}))
+  }
+  mockDb.$transaction = jest.fn((ops: any) =>
+    Array.isArray(ops) ? Promise.all(ops) : ops(mockDb)
+  )
+  return { db: mockDb }
+})
 jest.mock("@/lib/api/items", () => ({ getUserItems: jest.fn() }))
 
 const item = {
@@ -174,4 +178,33 @@ it("computes overall streakBeforeToday from consecutive completed days ending ye
 
   const dashboard = await getTodayDashboardData("user", "2026-10-20")
   expect(dashboard.stats.streakBeforeToday).toBe(2)
+})
+
+it("keeps WEEKLY recurring TODO completed across days in the same week", async () => {
+  const weeklyTodo = {
+    ...item,
+    id: "weekly-todo",
+    type: "TODO",
+    todoRecurrence: "WEEKLY",
+  }
+  ;(db.dailyEnergyState.findUnique as jest.Mock).mockResolvedValue(null)
+  ;(getUserItems as jest.Mock).mockResolvedValue([weeklyTodo])
+  ;(db.checkIn.findMany as jest.Mock)
+    .mockResolvedValueOnce([
+      {
+        id: "mon-checkin",
+        itemId: "weekly-todo",
+        date: "2026-10-19",
+        status: "COMPLETED",
+        actualEnergy: "NORMAL",
+        updatedAt: new Date("2026-10-19T12:00:00Z"),
+      },
+    ])
+    .mockResolvedValueOnce([])
+
+  const dashboard = await getTodayDashboardData("user", "2026-10-20", "UTC")
+  expect(dashboard.items[0].todayCheckIn).toMatchObject({
+    id: "mon-checkin",
+    status: "COMPLETED",
+  })
 })

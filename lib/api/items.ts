@@ -5,6 +5,13 @@ import { z } from "zod"
 import { db } from "@/lib/db"
 import { itemCreateSchema, itemUpdateSchema } from "@/lib/validations/item"
 
+export class CategoryNotFoundError extends Error {
+  constructor(message = "Category not found or unauthorized") {
+    super(message)
+    this.name = "CategoryNotFoundError"
+  }
+}
+
 export async function getUserItems(
   userId: string,
   options?: {
@@ -99,13 +106,14 @@ export async function createItem(
     const category = await db.category.findFirst({
       where: { id: itemData.categoryId, userId },
     })
-    if (!category) throw new Error("Category not found or unauthorized")
+    if (!category) throw new CategoryNotFoundError()
     itemData.customCategory = category.name
   }
 
   return await db.item.create({
     data: {
       ...itemData,
+      layer: itemData.layer ?? "LIFE",
       userId,
       actionPresets: actionPresets?.length
         ? {
@@ -145,75 +153,87 @@ export async function updateItem(
 ) {
   const { actionPresets, toolLinks, ...itemData } = input
 
-  // Verify ownership
-  const existing = await db.item.findFirst({
-    where: { id: itemId, userId },
-  })
-
-  if (!existing) {
-    return null
-  }
-
-  if (itemData.categoryId) {
-    const category = await db.category.findFirst({
-      where: { id: itemData.categoryId, userId },
-    })
-    if (!category) throw new Error("Category not found or unauthorized")
-    itemData.customCategory = category.name
-  }
-
-  // Update item details
-  const updated = await db.item.update({
-    where: { id: itemId },
-    data: {
-      ...itemData,
-      updatedAt: new Date(),
-    },
-  })
-
-  // Update action presets if provided
-  if (actionPresets !== undefined) {
-    // Delete existing presets and recreate
-    await db.energyActionPreset.deleteMany({
-      where: { itemId },
+  return db.$transaction(async (tx) => {
+    const existing = await tx.item.findFirst({
+      where: { id: itemId, userId },
     })
 
-    if (actionPresets.length > 0) {
-      await db.energyActionPreset.createMany({
-        data: actionPresets.map((preset) => ({
-          itemId,
-          energyLevel: preset.energyLevel,
-          actionText: preset.actionText,
-          description: preset.description,
-        })),
-      })
+    if (!existing) {
+      return null
     }
-  }
 
-  // Update tool links if provided
-  if (toolLinks !== undefined) {
-    await db.toolLink.deleteMany({
-      where: { itemId },
+    if (itemData.categoryId) {
+      const category = await tx.category.findFirst({
+        where: { id: itemData.categoryId, userId },
+      })
+      if (!category) throw new CategoryNotFoundError()
+      itemData.customCategory = category.name
+    }
+
+    await tx.item.update({
+      where: { id: itemId },
+      data: {
+        ...itemData,
+        updatedAt: new Date(),
+      },
     })
 
-    if (toolLinks.length > 0) {
-      await db.toolLink.createMany({
-        data: toolLinks.map((tool, idx) => ({
-          itemId,
-          title: tool.title,
-          url: tool.url,
-          energyLevel:
-            tool.energyLevel && tool.energyLevel !== "ANY"
-              ? (tool.energyLevel as any)
-              : null,
-          description: tool.description,
-          sortOrder: idx,
-        })),
+    if (actionPresets !== undefined) {
+      await tx.energyActionPreset.deleteMany({
+        where: { itemId },
       })
-    }
-  }
 
-  return getUserItemById(itemId, userId)
+      if (actionPresets.length > 0) {
+        await tx.energyActionPreset.createMany({
+          data: actionPresets.map((preset) => ({
+            itemId,
+            energyLevel: preset.energyLevel,
+            actionText: preset.actionText,
+            description: preset.description,
+          })),
+        })
+      }
+    }
+
+    if (toolLinks !== undefined) {
+      await tx.toolLink.deleteMany({
+        where: { itemId },
+      })
+
+      if (toolLinks.length > 0) {
+        await tx.toolLink.createMany({
+          data: toolLinks.map((tool, idx) => ({
+            itemId,
+            title: tool.title,
+            url: tool.url,
+            energyLevel:
+              tool.energyLevel && tool.energyLevel !== "ANY"
+                ? (tool.energyLevel as any)
+                : null,
+            description: tool.description,
+            sortOrder: idx,
+          })),
+        })
+      }
+    }
+
+    const updatedItem = await tx.item.findFirst({
+      where: { id: itemId, userId },
+      include: {
+        category: true,
+        actionPresets: true,
+        toolLinks: {
+          orderBy: { sortOrder: "asc" },
+        },
+        checkIns: {
+          orderBy: { date: "desc" },
+          take: 365,
+        },
+      },
+    })
+
+    return updatedItem as ItemWithDetails | null
+  })
 }
 
 export async function archiveOrDeleteItem(

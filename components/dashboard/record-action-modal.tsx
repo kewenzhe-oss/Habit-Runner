@@ -3,14 +3,20 @@
 import * as React from "react"
 import { EnergyLevel, TodayItemDTO } from "@/types"
 
-import { deriveHabitCheckIn } from "@/lib/domain/checkin"
+import {
+  deriveHabitCheckIn,
+  resolveActualEnergy,
+  type HabitUnitType,
+} from "@/lib/domain/checkin"
+import { inferInitialUnitConfig } from "@/lib/domain/item-form"
 import {
   checkInPatch,
   clearCheckInPatch,
   type MutateDashboardItem,
 } from "@/lib/domain/dashboard"
-import { formatDateInTimeZone } from "@/lib/domain/date"
+import { getBrowserToday } from "@/lib/domain/date"
 import { formatLocalizedUnit, useI18n } from "@/lib/i18n"
+import { getSafeExternalUrl } from "@/lib/validations/common"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import {
@@ -36,8 +42,6 @@ interface RecordActionModalProps {
   dateStr?: string
 }
 
-export type HabitUnitType = "TIME" | "COUNT" | "BINARY"
-
 interface UnitConfig {
   unitType: HabitUnitType
   targetAmount: number
@@ -49,35 +53,19 @@ function parseItemUnitConfig(item: TodayItemDTO | null): UnitConfig {
     return { unitType: "TIME", targetAmount: 20, unitLabel: "分钟" }
   }
 
-  if (item.unitType) {
-    const fallbackLabel =
-      item.unitType === "TIME"
-        ? "分钟"
-        : item.unitType === "COUNT"
-          ? "个"
-          : "次"
-    return {
-      unitType: item.unitType as HabitUnitType,
-      targetAmount: item.targetAmount || (item.unitType === "BINARY" ? 1 : 20),
-      unitLabel: item.unitLabel || fallbackLabel,
-    }
-  }
-
   const normalPreset = item.actionPresets.find((p) => p.energyLevel === "NORMAL")
+  let hasPresetMeta = false
   if (normalPreset?.description) {
     try {
       const parsed = JSON.parse(normalPreset.description)
-      if (parsed.unitType) {
-        return {
-          unitType: parsed.unitType as HabitUnitType,
-          targetAmount: parsed.targetAmount || 20,
-          unitLabel:
-            parsed.unitLabel || (parsed.unitType === "TIME" ? "分钟" : "个"),
-        }
-      }
+      hasPresetMeta = Boolean(parsed?.unitType)
     } catch {
       // ignore invalid JSON metadata
     }
+  }
+
+  if (item.unitType || hasPresetMeta) {
+    return inferInitialUnitConfig(item as any, "zh")
   }
 
   const text = normalPreset?.actionText || item.title || ""
@@ -116,26 +104,20 @@ function computeActionEnergy(
   actualAmount: number,
   targetAmount: number
 ): { computedEnergy: EnergyLevel; completionRatio: number } {
-  if (unitType === "BINARY") {
-    return {
-      computedEnergy: binaryDone ? "NORMAL" : "REST",
-      completionRatio: binaryDone ? 100 : 0,
-    }
-  }
+  const effectiveAmount =
+    unitType === "BINARY" ? (binaryDone ? 1 : 0) : Math.max(0, actualAmount || 0)
+  const target = unitType === "BINARY" ? 1 : targetAmount > 0 ? targetAmount : 1
+  const completionRatio =
+    effectiveAmount === 0 ? 0 : Math.round((effectiveAmount / target) * 100)
 
-  const target = targetAmount > 0 ? targetAmount : 1
-  const completionRatio = Math.round(((actualAmount || 0) / target) * 100)
-
-  if (actualAmount <= 0) {
-    return { computedEnergy: "REST", completionRatio }
+  return {
+    computedEnergy: resolveActualEnergy(
+      unitType,
+      effectiveAmount,
+      completionRatio
+    ),
+    completionRatio,
   }
-  if (completionRatio >= 120) {
-    return { computedEnergy: "HIGH", completionRatio }
-  }
-  if (completionRatio >= 80) {
-    return { computedEnergy: "NORMAL", completionRatio }
-  }
-  return { computedEnergy: "LOW", completionRatio }
 }
 
 function buildShortcutAmounts(targetAmount: number): number[] {
@@ -539,7 +521,7 @@ export function RecordActionModal({
 
   const handleRemoveTodayCheckIn = async () => {
     setIsLoading(true)
-    const targetDate = dateStr || formatDateInTimeZone()
+    const targetDate = dateStr || getBrowserToday()
     try {
       const remove = async () => {
         const res = await fetch(
@@ -634,18 +616,22 @@ export function RecordActionModal({
 
           {item.toolLinks.length > 0 && (
             <div className="flex flex-wrap gap-2">
-              {item.toolLinks.map((tool) => (
-                <a
-                  key={tool.id}
-                  href={tool.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm text-muted-foreground hover:bg-muted"
-                >
-                  <Icons.externalLink aria-hidden="true" className="h-4 w-4" />
-                  {tool.title}
-                </a>
-              ))}
+              {item.toolLinks.map((tool) => {
+                const safeUrl = getSafeExternalUrl(tool.url)
+                if (!safeUrl) return null
+                return (
+                  <a
+                    key={tool.id}
+                    href={safeUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm text-muted-foreground hover:bg-muted"
+                  >
+                    <Icons.externalLink aria-hidden="true" className="h-4 w-4" />
+                    {tool.title}
+                  </a>
+                )
+              })}
             </div>
           )}
         </div>

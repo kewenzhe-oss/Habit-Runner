@@ -24,6 +24,7 @@ export async function getUserCategories(userId: string) {
         icon: cat.icon,
         sortOrder: idx,
       })),
+      skipDuplicates: true,
     })
 
     categories = await db.category.findMany({

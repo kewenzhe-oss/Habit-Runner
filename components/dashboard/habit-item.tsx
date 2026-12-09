@@ -11,9 +11,10 @@ import {
   isTodoCompleted,
   type MutateDashboardItem,
 } from "@/lib/domain/dashboard"
-import { addCalendarDays, formatDateInTimeZone } from "@/lib/domain/date"
+import { addCalendarDays, getBrowserToday } from "@/lib/domain/date"
 import { triggerHaptic } from "@/lib/haptics"
 import { formatLocalizedDate, formatLocalizedUnit, useI18n } from "@/lib/i18n"
+import { getSafeExternalUrl } from "@/lib/validations/common"
 import { cn } from "@/lib/utils"
 import { buttonVariants } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -95,6 +96,7 @@ export const HabitItem = React.memo(function HabitItem({
   const iconBadgeRef = React.useRef<HTMLDivElement>(null)
   const quitMutationInFlight = React.useRef(false)
   const habitMutationInFlight = React.useRef(false)
+  const todoMutationInFlight = React.useRef(false)
   const isLoading = isSaving || isPending
   const todoCompleted = isTodoCompleted(item)
   const mutate: MutateDashboardItem =
@@ -112,6 +114,7 @@ export const HabitItem = React.memo(function HabitItem({
   const primaryToolLink =
     item.recommendedTool ||
     (item.toolLinks && item.toolLinks.length > 0 ? item.toolLinks[0] : null)
+  const safePrimaryToolUrl = getSafeExternalUrl(primaryToolLink?.url)
 
   const toolDomain = primaryToolLink?.url
     ? getDomainFromUrl(primaryToolLink.url)
@@ -146,7 +149,7 @@ export const HabitItem = React.memo(function HabitItem({
 
     habitMutationInFlight.current = true
     setIsLoading(true)
-    const targetDate = dateStr || formatDateInTimeZone()
+    const targetDate = dateStr || getBrowserToday()
     const itemCopy = dict.dashboard.habitItem
 
     try {
@@ -348,6 +351,8 @@ export const HabitItem = React.memo(function HabitItem({
   // Todo status toggle
   const handleTodoToggle = async (e: React.MouseEvent) => {
     e.stopPropagation()
+    if (todoMutationInFlight.current) return
+    todoMutationInFlight.current = true
     const nextStatus = todoCompleted ? "ACTIVE" : "COMPLETED"
     setIsLoading(true)
     try {
@@ -397,6 +402,7 @@ export const HabitItem = React.memo(function HabitItem({
         variant: "destructive",
       })
     } finally {
+      todoMutationInFlight.current = false
       setIsLoading(false)
     }
   }
@@ -407,7 +413,7 @@ export const HabitItem = React.memo(function HabitItem({
     setIsLoading(true)
     try {
       const nextDateStr = addCalendarDays(
-        item.dueDate || dateStr || formatDateInTimeZone(),
+        item.dueDate || dateStr || getBrowserToday(),
         daysToAdd
       )
       await mutate(item, { dueDate: nextDateStr }, async () => {
@@ -435,6 +441,7 @@ export const HabitItem = React.memo(function HabitItem({
         variant: "destructive",
       })
     } finally {
+      todoMutationInFlight.current = false
       setIsLoading(false)
     }
   }
@@ -458,6 +465,7 @@ export const HabitItem = React.memo(function HabitItem({
         variant: "destructive",
       })
     } finally {
+      todoMutationInFlight.current = false
       setIsLoading(false)
     }
   }
@@ -651,9 +659,9 @@ export const HabitItem = React.memo(function HabitItem({
         )}
         onClick={(e) => e.stopPropagation()}
       >
-        {primaryToolLink?.url && (
+        {safePrimaryToolUrl && (
           <a
-            href={primaryToolLink.url}
+            href={safePrimaryToolUrl}
             target="_blank"
             rel="noopener noreferrer"
             aria-label={
@@ -871,22 +879,26 @@ export const HabitItem = React.memo(function HabitItem({
               </Link>
             </DropdownMenuItem>
 
-            {item.toolLinks.length > 0 && (
+            {item.toolLinks.some((link) => getSafeExternalUrl(link.url)) && (
               <>
                 <DropdownMenuSeparator />
-                {item.toolLinks.map((link, i) => (
-                  <DropdownMenuItem key={i} asChild>
-                    <a
-                      href={link.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="cursor-pointer"
-                    >
-                      <span>{link.title}</span>
-                      <Icons.externalLink className="ml-auto h-3 w-3 opacity-60" />
-                    </a>
-                  </DropdownMenuItem>
-                ))}
+                {item.toolLinks.map((link, i) => {
+                  const safeUrl = getSafeExternalUrl(link.url)
+                  if (!safeUrl) return null
+                  return (
+                    <DropdownMenuItem key={i} asChild>
+                      <a
+                        href={safeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="cursor-pointer"
+                      >
+                        <span>{link.title}</span>
+                        <Icons.externalLink className="ml-auto h-3 w-3 opacity-60" />
+                      </a>
+                    </DropdownMenuItem>
+                  )
+                })}
               </>
             )}
 

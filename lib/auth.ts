@@ -90,17 +90,19 @@ export const authOptions: NextAuthOptions = {
     async redirect({ url, baseUrl }) {
       // Allows relative callback URLs (excluding protocol-relative //evil.com)
       if (url.startsWith("/") && !url.startsWith("//")) return `${baseUrl}${url}`
-      // Allows callback URLs on the same origin or trusted custom domains
       try {
         const parsedUrl = new URL(url)
         const parsedBase = new URL(baseUrl)
-        const hostname = parsedUrl.hostname
+        if (parsedUrl.origin === parsedBase.origin) {
+          return url
+        }
+        const allowedOrigins = (process.env.NEXTAUTH_ALLOWED_ORIGINS || "")
+          .split(",")
+          .map((origin) => origin.trim())
+          .filter(Boolean)
         if (
-          parsedUrl.origin === parsedBase.origin ||
-          hostname === "dpdns.org" ||
-          hostname.endsWith(".dpdns.org") ||
-          hostname === "vercel.app" ||
-          hostname.endsWith(".vercel.app")
+          parsedUrl.protocol === "https:" &&
+          allowedOrigins.includes(parsedUrl.origin)
         ) {
           return url
         }
@@ -119,13 +121,29 @@ export const authOptions: NextAuthOptions = {
 
       return session
     },
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger, session }) {
       if (user) {
         token.id = user.id
         token.name = user.name
         token.email = user.email
         token.picture = user.image
         return token
+      }
+
+      if (trigger === "update" && session) {
+        const nextName =
+          typeof (session as any).name === "string"
+            ? (session as any).name
+            : undefined
+        const nextImage =
+          typeof (session as any).image === "string"
+            ? (session as any).image
+            : undefined
+        return {
+          ...token,
+          ...(nextName !== undefined ? { name: nextName } : {}),
+          ...(nextImage !== undefined ? { picture: nextImage } : {}),
+        }
       }
 
       // Signed tokens already carry the identity. Only recover older tokens

@@ -1,3 +1,5 @@
+import { Prisma } from "@prisma/client"
+
 import { createItem, updateItem } from "@/lib/api/items"
 import { db } from "@/lib/db"
 import {
@@ -5,6 +7,11 @@ import {
   MigrationMergeInput,
   MigrationOperation,
 } from "@/lib/validations/migration"
+
+const ITEM_OP_CHUNK_SIZE = 5
+const CHECKIN_UPSERT_CHUNK_SIZE = 25
+
+type DbClient = Prisma.TransactionClient | typeof db
 
 export interface MigrationMergeResult {
   success: boolean
@@ -26,6 +33,7 @@ interface CheckInBatchRow {
 }
 
 async function preloadMigrationContext(
+  tx: DbClient,
   userId: string,
   operations: MigrationOperation[]
 ): Promise<MigrationContext> {
@@ -42,13 +50,13 @@ async function preloadMigrationContext(
 
   const [ownedItems, categories] = await Promise.all([
     overwriteIds.length > 0
-      ? db.item.findMany({
+      ? tx.item.findMany({
           where: { id: { in: overwriteIds }, userId },
           select: { id: true },
         })
       : Promise.resolve([]),
     needsCategories
-      ? db.category.findMany({
+      ? tx.category.findMany({
           where: { userId },
           select: { id: true, name: true },
         })
@@ -61,10 +69,10 @@ async function preloadMigrationContext(
   }
 }
 
-async function createCheckInsBatch(rows: CheckInBatchRow[]) {
+async function createCheckInsBatch(tx: DbClient, rows: CheckInBatchRow[]) {
   if (rows.length === 0) return
 
-  await db.checkIn.createMany({
+  await tx.checkIn.createMany({
     data: rows.map(({ userId, itemId, checkIn }) => ({
       userId,
       itemId,
@@ -80,38 +88,41 @@ async function createCheckInsBatch(rows: CheckInBatchRow[]) {
   })
 }
 
-async function upsertCheckInsBatch(rows: CheckInBatchRow[]) {
+async function upsertCheckInsBatch(tx: DbClient, rows: CheckInBatchRow[]) {
   if (rows.length === 0) return
 
-  await Promise.all(
-    rows.map(({ userId, itemId, checkIn }) =>
-      db.checkIn.upsert({
-        where: {
-          itemId_date: {
+  for (let i = 0; i < rows.length; i += CHECKIN_UPSERT_CHUNK_SIZE) {
+    const chunk = rows.slice(i, i + CHECKIN_UPSERT_CHUNK_SIZE)
+    await Promise.all(
+      chunk.map(({ userId, itemId, checkIn }) =>
+        tx.checkIn.upsert({
+          where: {
+            itemId_date: {
+              itemId,
+              date: checkIn.date,
+            },
+          },
+          create: {
+            userId,
             itemId,
             date: checkIn.date,
+            status: checkIn.status,
+            plannedEnergy: checkIn.plannedEnergy ?? null,
+            actualEnergy: checkIn.actualEnergy ?? null,
+            actionText: checkIn.actionText ?? null,
+            actualAmount: checkIn.actualAmount ?? null,
+            notes: checkIn.notes ?? null,
           },
-        },
-        create: {
-          userId,
-          itemId,
-          date: checkIn.date,
-          status: checkIn.status,
-          plannedEnergy: checkIn.plannedEnergy ?? null,
-          actualEnergy: checkIn.actualEnergy ?? null,
-          actionText: checkIn.actionText ?? null,
-          actualAmount: checkIn.actualAmount ?? null,
-          notes: checkIn.notes ?? null,
-        },
-        update: {
-          status: checkIn.status,
-          actualEnergy: checkIn.actualEnergy ?? undefined,
-          actionText: checkIn.actionText ?? undefined,
-          actualAmount: checkIn.actualAmount ?? undefined,
-        },
-      })
+          update: {
+            status: checkIn.status,
+            actualEnergy: checkIn.actualEnergy ?? undefined,
+            actionText: checkIn.actionText ?? undefined,
+            actualAmount: checkIn.actualAmount ?? undefined,
+          },
+        })
+      )
     )
-  )
+  }
 }
 
 async function handleOverwriteOperation(
@@ -172,75 +183,98 @@ async function handleCreateOperation(
   }
 }
 
+async function processInChunks<T, R>(
+  items: T[],
+  chunkSize: number,
+  worker: (item: T) => Promise<R>
+): Promise<R[]> {
+  const results: R[] = []
+  for (let i = 0; i < items.length; i += chunkSize) {
+    const chunk = items.slice(i, i + chunkSize)
+    const batch = await Promise.all(chunk.map(worker))
+    results.push(...batch)
+  }
+  return results
+}
+
 /**
- * Executes migration merge operations for the authenticated user using batched DB writes.
+ * Executes migration merge operations for the authenticated user using bounded, transactional DB writes.
  */
 export async function executeMigrationMerge(
   userId: string,
   input: MigrationMergeInput
 ): Promise<MigrationMergeResult> {
-  const context = await preloadMigrationContext(userId, input.operations)
+  return db.$transaction(
+    async (tx) => {
+      const context = await preloadMigrationContext(
+        tx,
+        userId,
+        input.operations
+      )
 
-  let skippedCount = 0
-  const overwriteOps: MigrationOperation[] = []
-  const createOps: MigrationOperation[] = []
+      let skippedCount = 0
+      const overwriteOps: MigrationOperation[] = []
+      const createOps: MigrationOperation[] = []
 
-  for (const op of input.operations) {
-    if (op.action === "skip") {
-      skippedCount++
-    } else if (op.action === "overwrite") {
-      overwriteOps.push(op)
-    } else {
-      createOps.push(op)
-    }
-  }
+      for (const op of input.operations) {
+        if (op.action === "skip") {
+          skippedCount++
+        } else if (op.action === "overwrite") {
+          overwriteOps.push(op)
+        } else {
+          createOps.push(op)
+        }
+      }
 
-  const [overwriteResults, createResults] = await Promise.all([
-    Promise.all(
-      overwriteOps.map(async (op) => {
-        const res = await handleOverwriteOperation(userId, op, context)
-        if (res) return { kind: "overwritten" as const, ...res }
-        // Fallback to creating a new item if target cloud item was not owned/found
-        const created = await handleCreateOperation(userId, op, context)
-        return created ? { kind: "merged" as const, ...created } : null
-      })
-    ),
-    Promise.all(
-      createOps.map(async (op) => {
-        const created = await handleCreateOperation(userId, op, context)
-        return created ? { kind: "merged" as const, ...created } : null
-      })
-    ),
-  ])
+      const overwriteResults = await processInChunks(
+        overwriteOps,
+        ITEM_OP_CHUNK_SIZE,
+        async (op) => {
+          const res = await handleOverwriteOperation(userId, op, context)
+          if (res) return { kind: "overwritten" as const, ...res }
+          const created = await handleCreateOperation(userId, op, context)
+          return created ? { kind: "merged" as const, ...created } : null
+        }
+      )
 
-  let mergedCount = 0
-  let overwrittenCount = 0
-  const processedItemIds: string[] = []
-  const checkInsToUpsert: CheckInBatchRow[] = []
-  const checkInsToCreate: CheckInBatchRow[] = []
+      const createResults = await processInChunks(
+        createOps,
+        ITEM_OP_CHUNK_SIZE,
+        async (op) => {
+          const created = await handleCreateOperation(userId, op, context)
+          return created ? { kind: "merged" as const, ...created } : null
+        }
+      )
 
-  for (const res of [...overwriteResults, ...createResults]) {
-    if (!res) continue
-    processedItemIds.push(res.itemId)
-    if (res.kind === "overwritten") {
-      overwrittenCount++
-      checkInsToUpsert.push(...res.checkIns)
-    } else {
-      mergedCount++
-      checkInsToCreate.push(...res.checkIns)
-    }
-  }
+      let mergedCount = 0
+      let overwrittenCount = 0
+      const processedItemIds: string[] = []
+      const checkInsToUpsert: CheckInBatchRow[] = []
+      const checkInsToCreate: CheckInBatchRow[] = []
 
-  await Promise.all([
-    createCheckInsBatch(checkInsToCreate),
-    upsertCheckInsBatch(checkInsToUpsert),
-  ])
+      for (const res of [...overwriteResults, ...createResults]) {
+        if (!res) continue
+        processedItemIds.push(res.itemId)
+        if (res.kind === "overwritten") {
+          overwrittenCount++
+          checkInsToUpsert.push(...res.checkIns)
+        } else {
+          mergedCount++
+          checkInsToCreate.push(...res.checkIns)
+        }
+      }
 
-  return {
-    success: true,
-    mergedCount,
-    overwrittenCount,
-    skippedCount,
-    processedItemIds,
-  }
+      await createCheckInsBatch(tx, checkInsToCreate)
+      await upsertCheckInsBatch(tx, checkInsToUpsert)
+
+      return {
+        success: true,
+        mergedCount,
+        overwrittenCount,
+        skippedCount,
+        processedItemIds,
+      }
+    },
+    { timeout: 30_000 }
+  )
 }

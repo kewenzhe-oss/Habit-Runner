@@ -1,40 +1,56 @@
 import { getServerSession } from "next-auth/next"
+import { NextResponse } from "next/server"
 import { z } from "zod"
 
 import { setDailyEnergy } from "@/lib/api/checkin"
 import { authOptions } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { dailyEnergySchema } from "@/lib/validations/checkin"
+import { calendarDateSchema } from "@/lib/validations/common"
 
 export async function GET(req: Request) {
   try {
     const session = await getServerSession(authOptions)
     if (!session?.user?.id) {
-      return new Response("Unauthorized", { status: 401 })
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     const { searchParams } = new URL(req.url)
     const date = searchParams.get("date")
 
     if (!date) {
-      return new Response("Date parameter required", { status: 400 })
+      return NextResponse.json(
+        { error: "Date parameter required" },
+        { status: 400 }
+      )
+    }
+
+    const parsedDate = calendarDateSchema.safeParse(date)
+    if (!parsedDate.success) {
+      return NextResponse.json(
+        { error: "Invalid date parameter" },
+        { status: 400 }
+      )
     }
 
     const dailyEnergy = await db.dailyEnergyState.findUnique({
       where: {
         userId_date: {
           userId: session.user.id,
-          date,
+          date: parsedDate.data,
         },
       },
     })
 
-    return new Response(JSON.stringify(dailyEnergy), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
+    return NextResponse.json(dailyEnergy, {
+      headers: { "Cache-Control": "private, no-store" },
     })
   } catch (error) {
-    return new Response("Internal Server Error", { status: 500 })
+    console.error("GET /api/daily-energy error:", error)
+    return NextResponse.json(
+      { error: "Internal Server Error" },
+      { status: 500 }
+    )
   }
 }
 
@@ -42,7 +58,7 @@ export async function PUT(req: Request) {
   try {
     const session = await getServerSession(authOptions)
     if (!session?.user?.id) {
-      return new Response("Unauthorized", { status: 401 })
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     const json = await req.json()
@@ -55,14 +71,15 @@ export async function PUT(req: Request) {
       body.note
     )
 
-    return new Response(JSON.stringify(updated), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    })
+    return NextResponse.json(updated)
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return new Response(JSON.stringify(error.issues), { status: 422 })
+      return NextResponse.json(error.issues, { status: 422 })
     }
-    return new Response("Internal Server Error", { status: 500 })
+    console.error("PUT /api/daily-energy error:", error)
+    return NextResponse.json(
+      { error: "Internal Server Error" },
+      { status: 500 }
+    )
   }
 }

@@ -129,12 +129,16 @@ export function formatLocalizedPercent(value: number): string {
  */
 const UNIT_TRANSLATIONS: Record<string, { zh: string; en: string; enPlural?: string }> = {
   "分钟": { zh: "分钟", en: "min", enPlural: "mins" },
+  "minute": { zh: "分钟", en: "min", enPlural: "mins" },
+  "minutes": { zh: "分钟", en: "min", enPlural: "mins" },
   "min": { zh: "分钟", en: "min", enPlural: "mins" },
   "mins": { zh: "分钟", en: "min", enPlural: "mins" },
   "小时": { zh: "小时", en: "hr", enPlural: "hrs" },
   "hour": { zh: "小时", en: "hr", enPlural: "hrs" },
   "次": { zh: "次", en: "time", enPlural: "times" },
   "个": { zh: "个", en: "count", enPlural: "counts" },
+  "item": { zh: "个", en: "item", enPlural: "items" },
+  "items": { zh: "个", en: "item", enPlural: "items" },
   "页": { zh: "页", en: "page", enPlural: "pages" },
   "组": { zh: "组", en: "set", enPlural: "sets" },
   "km": { zh: "公里", en: "km", enPlural: "km" },

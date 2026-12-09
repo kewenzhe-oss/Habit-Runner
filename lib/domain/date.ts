@@ -1,5 +1,24 @@
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 
+/** Returns the browser's IANA time zone when available, or "UTC" fallback. */
+export function getBrowserTimeZone(): string {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
+    if (tz) {
+      Intl.DateTimeFormat(undefined, { timeZone: tz })
+      return tz
+    }
+  } catch {
+    // ignore
+  }
+  return "UTC"
+}
+
+/** Returns today's calendar date (YYYY-MM-DD) in the browser's local time zone. */
+export function getBrowserToday(now: Date = new Date()): string {
+  return formatDateInTimeZone(now, getBrowserTimeZone())
+}
+
 /** Format an instant as a calendar date in the user's IANA time zone. */
 export function formatDateInTimeZone(
   date: Date = new Date(),

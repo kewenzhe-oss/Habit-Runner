@@ -1,8 +1,10 @@
 import { getServerSession } from "next-auth/next"
+import { NextResponse } from "next/server"
 import { z } from "zod"
 
 import {
   archiveOrDeleteItem,
+  CategoryNotFoundError,
   getUserItemById,
   updateItem,
 } from "@/lib/api/items"
@@ -18,20 +20,23 @@ export async function GET(req: Request, { params }: RouteProps) {
     const { itemId } = await params
     const session = await getServerSession(authOptions)
     if (!session?.user?.id) {
-      return new Response("Unauthorized", { status: 401 })
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     const item = await getUserItemById(itemId, session.user.id)
     if (!item) {
-      return new Response("Not Found", { status: 404 })
+      return NextResponse.json({ error: "Not Found" }, { status: 404 })
     }
 
-    return new Response(JSON.stringify(item), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
+    return NextResponse.json(item, {
+      headers: { "Cache-Control": "private, no-store" },
     })
   } catch (error) {
-    return new Response("Internal Server Error", { status: 500 })
+    console.error("GET /api/items/[itemId] error:", error)
+    return NextResponse.json(
+      { error: "Internal Server Error" },
+      { status: 500 }
+    )
   }
 }
 
@@ -40,7 +45,7 @@ export async function PATCH(req: Request, { params }: RouteProps) {
     const { itemId } = await params
     const session = await getServerSession(authOptions)
     if (!session?.user?.id) {
-      return new Response("Unauthorized", { status: 401 })
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     const json = await req.json()
@@ -48,18 +53,22 @@ export async function PATCH(req: Request, { params }: RouteProps) {
 
     const updated = await updateItem(itemId, session.user.id, body)
     if (!updated) {
-      return new Response("Not Found", { status: 404 })
+      return NextResponse.json({ error: "Not Found" }, { status: 404 })
     }
 
-    return new Response(JSON.stringify(updated), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    })
+    return NextResponse.json(updated)
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return new Response(JSON.stringify(error.issues), { status: 422 })
+      return NextResponse.json(error.issues, { status: 422 })
     }
-    return new Response("Internal Server Error", { status: 500 })
+    if (error instanceof CategoryNotFoundError) {
+      return NextResponse.json({ error: error.message }, { status: 404 })
+    }
+    console.error("PATCH /api/items/[itemId] error:", error)
+    return NextResponse.json(
+      { error: "Internal Server Error" },
+      { status: 500 }
+    )
   }
 }
 

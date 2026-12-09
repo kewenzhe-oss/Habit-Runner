@@ -1,11 +1,7 @@
 import * as z from "zod"
 
-import {
-  energyLevelEnum,
-  itemCreateSchema,
-  itemTypeEnum,
-  layerEnum,
-} from "./item"
+import { calendarDateSchema } from "./common"
+import { energyLevelEnum, itemCreateSchema } from "./item"
 
 export const migrationActionEnum = z.enum([
   "create",
@@ -15,7 +11,7 @@ export const migrationActionEnum = z.enum([
 ])
 
 export const localCheckInSchema = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD"),
+  date: calendarDateSchema,
   status: z.enum(["COMPLETED", "KEPT", "LAPSED", "REST", "SKIPPED"]),
   plannedEnergy: energyLevelEnum.optional().nullable(),
   actualEnergy: energyLevelEnum.optional().nullable(),
@@ -29,12 +25,12 @@ export const migrationOperationSchema = z.object({
   action: migrationActionEnum,
   targetCloudItemId: z.string().optional().nullable(),
   itemData: itemCreateSchema,
-  checkIns: z.array(localCheckInSchema).optional(),
+  checkIns: z.array(localCheckInSchema).max(1000).optional(),
   customTitleSuffix: z.string().max(32).optional(),
 })
 
 export const migrationMergeSchema = z.object({
-  operations: z.array(migrationOperationSchema),
+  operations: z.array(migrationOperationSchema).max(100),
 })
 
 export type MigrationAction = z.infer<typeof migrationActionEnum>

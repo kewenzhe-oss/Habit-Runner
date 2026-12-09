@@ -29,6 +29,7 @@ export default async function SettingsPage() {
       <SettingsPageHeader />
       <div className="grid grid-cols-1 gap-4">
         <AccountProfileCard
+          userId={user.id}
           email={user.email ?? null}
           joinedAt={user.createdAt.toISOString()}
           timezone={user.timezone}

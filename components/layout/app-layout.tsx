@@ -4,6 +4,7 @@ import { I18nProvider, Locale } from "@/lib/i18n"
 import { getCurrentUser } from "@/lib/session"
 import Footer from "@/components/layout/footer"
 import Navbar from "@/components/layout/navbar"
+import { TimezoneSync } from "@/components/layout/timezone-sync"
 
 interface AppLayoutProps {
   children: React.ReactNode
@@ -18,6 +19,12 @@ export async function AppLayout({ children }: AppLayoutProps) {
 
   return (
     <I18nProvider initialLocale={initialLocale}>
+      {user?.id && (
+        <TimezoneSync
+          userId={user.id}
+          currentTimezone={user.timezone || "UTC"}
+        />
+      )}
       <div className="flex min-h-screen flex-col bg-background">
         <Navbar
           isAuthenticated={Boolean(user?.id)}

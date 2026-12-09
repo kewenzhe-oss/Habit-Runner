@@ -27,7 +27,11 @@ export default async function InsightsPage() {
   }
 
   const todayStr = await getUserToday(user.id, new Date(), user.timezone)
-  const historyData = await getActivityHistoryData(user.id, todayStr)
+  const historyData = await getActivityHistoryData(
+    user.id,
+    todayStr,
+    user.timezone
+  )
 
   return (
     <Shell className="space-y-6">

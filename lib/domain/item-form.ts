@@ -84,14 +84,15 @@ export function validateItemFormFields(params: {
     unitType !== "BINARY" &&
     (!targetAmount ||
       !Number.isFinite(Number(targetAmount)) ||
-      Number(targetAmount) <= 0)
+      Number(targetAmount) <= 0 ||
+      Number(targetAmount) > 1_000_000)
   ) {
     return locale === "zh"
       ? "请填写有效的目标量数值"
       : "Please enter a valid target amount"
   }
 
-  if (toolUrl.trim() && !toolUrl.startsWith("https://")) {
+  if (toolUrl.trim() && !toolUrl.trim().startsWith("https://")) {
     return locale === "zh"
       ? "关联工具网址必须以 https:// 开头"
       : "Tool URL must start with https://"
