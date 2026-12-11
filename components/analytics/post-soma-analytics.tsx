@@ -20,7 +20,9 @@ declare global {
 function PostSomaAnalyticsInner() {
   const pathname = usePathname()
   const searchParams = useSearchParams()
-  const searchString = searchParams.toString()
+  const query = new URLSearchParams(searchParams.toString())
+  query.delete("_gl")
+  const searchString = query.toString()
   const [enabled, setEnabled] = useState(false)
   const lastTrackedUrlRef = useRef<string>("")
 
@@ -66,6 +68,18 @@ function PostSomaAnalyticsInner() {
           send_page_view: false,
           project_name: config.projectName,
           cognitive_layer: config.cognitiveLayer,
+        })
+      }
+
+      // Wait for GA4 to read the incoming linker before cleaning the address bar.
+      const incomingLinker = new URLSearchParams(window.location.search).get("_gl")
+      if (incomingLinker !== null) {
+        const replaceState = window.history.replaceState.bind(window.history)
+        window.gtag("get", primaryGaId, "client_id", (clientId: unknown) => {
+          const url = new URL(window.location.href)
+          if (!clientId || url.searchParams.get("_gl") !== incomingLinker) return
+          url.searchParams.delete("_gl")
+          replaceState(window.history.state, "", url)
         })
       }
     }
