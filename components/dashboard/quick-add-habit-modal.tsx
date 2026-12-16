@@ -38,8 +38,8 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { toast } from "@/components/ui/use-toast"
-import { Icons } from "@/components/icons"
 import { QuickAddAdvancedOptions } from "@/components/dashboard/quick-add-advanced-options"
+import { Icons } from "@/components/icons"
 import {
   FormCategoryOption,
   HabitFrequencySelector,
@@ -55,6 +55,7 @@ interface QuickAddHabitModalProps {
   trigger?: React.ReactNode
   open?: boolean
   onOpenChange?: (open: boolean) => void
+  getReturnFocus?: () => HTMLElement | null | undefined
 }
 
 async function submitQuickAddToServer(
@@ -99,6 +100,7 @@ export function QuickAddHabitModal({
   trigger,
   open: controlledOpen,
   onOpenChange,
+  getReturnFocus,
 }: QuickAddHabitModalProps) {
   const router = useRouter()
   const { dict, locale } = useI18n()
@@ -242,7 +244,9 @@ export function QuickAddHabitModal({
     if (!saved) {
       toast({
         title:
-          locale === "zh" ? "暂时无法保存填写内容" : "Unable to keep this draft",
+          locale === "zh"
+            ? "暂时无法保存填写内容"
+            : "Unable to keep this draft",
         description:
           locale === "zh"
             ? "请允许浏览器使用本地存储后再试。"
@@ -338,11 +342,16 @@ export function QuickAddHabitModal({
         Number(targetAmount) <= 0 ||
         Number(targetAmount) > 1000000)
 
-    if (invalidTarget || !saveQuickAddTransfer(payload, customCatInput.trim())) {
+    if (
+      invalidTarget ||
+      !saveQuickAddTransfer(payload, customCatInput.trim())
+    ) {
       event.preventDefault()
       toast({
         title:
-          locale === "zh" ? "无法带入当前内容" : "Could not transfer your draft",
+          locale === "zh"
+            ? "无法带入当前内容"
+            : "Could not transfer your draft",
         description:
           locale === "zh"
             ? "请检查填写内容，并允许浏览器使用本地存储后重试。"
@@ -386,7 +395,10 @@ export function QuickAddHabitModal({
           )}
         </DialogTrigger>
       )}
-      <DialogContent className="bottom-0 top-auto flex max-h-[calc(100dvh-0.5rem)] w-full translate-y-0 flex-col overflow-hidden rounded-b-none rounded-t-2xl pb-[max(1rem,env(safe-area-inset-bottom))] sm:bottom-auto sm:top-1/2 sm:w-[calc(100%-1rem)] sm:max-w-[460px] sm:-translate-y-1/2 sm:rounded-lg sm:pb-6">
+      <DialogContent
+        getReturnFocus={getReturnFocus}
+        className="bottom-0 top-auto flex max-h-[calc(100dvh-0.5rem)] w-full translate-y-0 flex-col overflow-hidden rounded-b-none rounded-t-2xl pb-[max(1rem,env(safe-area-inset-bottom))] sm:bottom-auto sm:top-1/2 sm:w-[calc(100%-1rem)] sm:max-w-[460px] sm:-translate-y-1/2 sm:rounded-lg sm:pb-6"
+      >
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-col">
           <DialogHeader className="shrink-0 space-y-1 pb-2 pr-10 text-left">
             <DialogTitle className="text-lg font-bold leading-snug">

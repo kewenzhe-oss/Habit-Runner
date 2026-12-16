@@ -2,10 +2,11 @@
 
 import * as React from "react"
 import Link from "next/link"
+
 import { HistoryItemSummary } from "@/lib/api/history"
-import { useI18n } from "@/lib/i18n"
-import { Icons } from "@/components/icons"
+import { formatLocalizedDate, useI18n } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
+import { Icons } from "@/components/icons"
 
 interface ActiveHabitsConsistencyListProps {
   items: HistoryItemSummary[]
@@ -16,16 +17,49 @@ const WEEKDAY_SHORT_EN = ["M", "T", "W", "T", "F", "S", "S"]
 
 function ThisWeekTraceBar({
   days,
-  locale,
 }: {
   days: HistoryItemSummary["recent7Days"]
-  locale: string
 }) {
+  const { dict, locale } = useI18n()
   if (!days || days.length === 0) return null
   const labels = locale === "zh" ? WEEKDAY_SHORT_ZH : WEEKDAY_SHORT_EN
+  const traceCopy = dict.insights.activityHistory.activeItems
+  const descriptions = days.map((day) => {
+    const dateLabel = formatLocalizedDate(day.date, locale, {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    })
+    const status =
+      day.status === "COMPLETED"
+        ? day.actualEnergy === "LOW"
+          ? traceCopy.traceMicro
+          : day.actualEnergy === "HIGH"
+            ? traceCopy.traceHigh
+            : traceCopy.traceCompleted
+        : day.status === "KEPT"
+          ? traceCopy.traceKept
+          : day.status === "REST"
+            ? traceCopy.traceRest
+            : day.status === "LAPSED"
+              ? traceCopy.traceLapsed
+              : day.status === "SKIPPED"
+                ? traceCopy.traceSkipped
+                : day.isToday
+                  ? traceCopy.traceTodayPending
+                  : day.isFuture
+                    ? traceCopy.traceUpcoming
+                    : traceCopy.traceNone
+    return `${dateLabel} · ${status}`
+  })
 
   return (
-    <div className="flex items-center gap-1.5" aria-label="This week trace">
+    <div
+      role="img"
+      aria-label={`${traceCopy.traceLabel}. ${descriptions.join(". ")}`}
+      className="flex items-center gap-1.5"
+    >
       {days.map((day, idx) => {
         const isToday = Boolean(day.isToday)
         const isFuture = Boolean(day.isFuture)
@@ -61,16 +95,13 @@ function ThisWeekTraceBar({
           <div
             key={day.date}
             title={statusTitle}
+            aria-hidden="true"
             className="flex flex-col items-center gap-0.5"
           >
             <span
               className={cn(
                 "text-[11px] leading-none",
-                isToday
-                  ? "font-bold text-primary"
-                  : isFuture
-                    ? "text-muted-foreground/30"
-                    : "text-muted-foreground/50"
+                isToday ? "font-bold text-primary" : "text-muted-foreground"
               )}
             >
               {label}
@@ -138,13 +169,13 @@ export function ActiveHabitsConsistencyList({
                         {item.title}
                       </span>
                       {item.type !== "TODO" && streakCount > 0 && (
-                        <span className="text-[11px] text-muted-foreground/60">
+                        <span className="text-xs text-muted-foreground">
                           {streakCount}
                           {locale === "zh" ? "天" : "d"}
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] text-muted-foreground/70">
+                    <p className="text-xs text-muted-foreground">
                       {format(listDict.totalCompleted, {
                         count: item.totalCompletedCount,
                       })}
@@ -155,7 +186,7 @@ export function ActiveHabitsConsistencyList({
                 {/* Right: 7-Day Mini Dots + Arrow */}
                 <div className="flex shrink-0 items-center gap-3 text-xs sm:gap-4">
                   {item.type !== "TODO" && (
-                    <ThisWeekTraceBar days={item.recent7Days} locale={locale} />
+                    <ThisWeekTraceBar days={item.recent7Days} />
                   )}
 
                   <Icons.next className="h-4 w-4 text-muted-foreground/40 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />

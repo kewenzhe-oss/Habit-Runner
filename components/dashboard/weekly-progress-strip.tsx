@@ -4,6 +4,7 @@ import * as React from "react"
 import { TodayItemDTO } from "@/types"
 
 import { getBrowserToday, getCalendarWeekDates } from "@/lib/domain/date"
+import { formatLocalizedDate, useI18n } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 import { Icons } from "@/components/icons"
 
@@ -38,7 +39,6 @@ function getWedgeFill(status: string | undefined): string {
 interface WeeklyProgressStripProps {
   habitItems: TodayItemDTO[]
   dateStr?: string
-  locale: string
   pendingLandIds?: Set<string>
   isCelebrationFused: boolean
   isRestDay: boolean
@@ -48,12 +48,14 @@ interface WeeklyProgressStripProps {
 export function WeeklyProgressStrip({
   habitItems,
   dateStr,
-  locale,
   pendingLandIds,
   isCelebrationFused,
   isRestDay,
   todayCircleRef,
 }: WeeklyProgressStripProps) {
+  const { dict, format, locale } = useI18n()
+  const weekCopy = dict.dashboard.compass.week
+  const heatmapCopy = dict.insights.activityHistory.heatmap
   const effectiveToday = dateStr || getBrowserToday()
   const weekDates = React.useMemo(
     () => getCalendarWeekDates(effectiveToday),
@@ -62,15 +64,63 @@ export function WeeklyProgressStrip({
   const labels = locale === "zh" ? WEEKDAY_SHORT_ZH : WEEKDAY_SHORT_EN
   const totalHabits = habitItems.length
 
-  const summaryLabel = React.useMemo(() => {
-    const doneCount = habitItems.filter(
-      (item) => Boolean(item.todayCheckIn) && !pendingLandIds?.has(item.id)
-    ).length
-    if (locale === "zh") {
-      return `本周进度，今日已完成 ${doneCount}/${totalHabits}`
+  const days = weekDates.map((date) => {
+    const isToday = date === effectiveToday
+    const isFuture = date > effectiveToday
+    const counts = { completed: 0, micro: 0, rest: 0, lapsed: 0, skipped: 0 }
+    if (!isFuture) {
+      for (const item of habitItems) {
+        const entry = isToday
+          ? pendingLandIds?.has(item.id)
+            ? null
+            : item.todayCheckIn
+          : item.recent7Days?.find((day) => day.date === date)
+        switch (entry?.status) {
+          case "COMPLETED":
+            counts[entry.actualEnergy === "LOW" ? "micro" : "completed"]++
+            break
+          case "KEPT":
+            counts.completed++
+            break
+          case "REST":
+            counts.rest++
+            break
+          case "LAPSED":
+            counts.lapsed++
+            break
+          case "SKIPPED":
+            counts.skipped++
+            break
+        }
+      }
     }
-    return `Weekly progress, ${doneCount} of ${totalHabits} done today`
-  }, [habitItems, locale, pendingLandIds, totalHabits])
+    const statuses = Object.keys(counts).flatMap((key) => {
+      const status = key as keyof typeof counts
+      return counts[status]
+        ? [format(weekCopy[status], { count: counts[status] })]
+        : []
+    })
+    const dayLabel = formatLocalizedDate(date, locale, {
+      weekday: "long",
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    })
+    const summary = isFuture
+      ? heatmapCopy.statusUpcoming
+      : statuses.join(locale === "zh" ? "、" : ", ") || heatmapCopy.legendEmpty
+    return {
+      date,
+      isToday,
+      isFuture,
+      counts,
+      description: `${dayLabel} · ${summary}`,
+    }
+  })
+  const summaryLabel = [
+    weekCopy.label,
+    ...days.map((day) => day.description),
+  ].join(locale === "zh" ? "。 " : ". ")
 
   return (
     <div
@@ -78,15 +128,14 @@ export function WeeklyProgressStrip({
       aria-label={summaryLabel}
       className="grid grid-cols-7 gap-1.5 sm:gap-2"
     >
-      {weekDates.map((d, index) => {
-        const isToday = d === effectiveToday
-        const isFuture = d > effectiveToday
+      {days.map(({ date, isToday, isFuture, counts, description }, index) => {
         const dayLabel = labels[index]
 
         if (isToday) {
           return (
             <div
-              key={d}
+              key={date}
+              title={description}
               className="flex flex-col items-center gap-1.5"
               aria-hidden="true"
             >
@@ -112,36 +161,20 @@ export function WeeklyProgressStrip({
           )
         }
 
-        // Past or future day summary
-        let completedCount = 0
-        let restCount = 0
-        let lapsedCount = 0
-        for (const item of habitItems) {
-          const entry = item.recent7Days?.find((day) => day.date === d)
-          if (!entry?.status) continue
-          if (entry.status === "COMPLETED" || entry.status === "KEPT") {
-            completedCount++
-          } else if (entry.status === "REST") {
-            restCount++
-          } else if (entry.status === "LAPSED" || entry.status === "SKIPPED") {
-            lapsedCount++
-          }
-        }
-
+        const completedCount = counts.completed + counts.micro
+        const restCount = counts.rest
         const positiveTotal = completedCount + restCount
         const allDonePast =
           !isFuture && totalHabits > 0 && positiveTotal >= totalHabits
         const allRestPast =
           !isFuture && totalHabits > 0 && restCount >= totalHabits
         const partialPast =
-          !isFuture &&
-          totalHabits > 0 &&
-          positiveTotal + lapsedCount > 0 &&
-          !allDonePast
+          !isFuture && totalHabits > 0 && positiveTotal > 0 && !allDonePast
 
         return (
           <div
-            key={d}
+            key={date}
+            title={description}
             className="flex flex-col items-center gap-1.5"
             aria-hidden="true"
           >
@@ -163,12 +196,7 @@ export function WeeklyProgressStrip({
                   className="h-8 w-8 sm:h-9 sm:w-9"
                   aria-hidden="true"
                 >
-                  <circle
-                    cx="20"
-                    cy="20"
-                    r="19"
-                    className="fill-muted/75"
-                  />
+                  <circle cx="20" cy="20" r="19" className="fill-muted/75" />
                   {positiveTotal > 0 && (
                     <path
                       d={createWedgePath(
@@ -190,7 +218,11 @@ export function WeeklyProgressStrip({
                 <div
                   className={cn(
                     "h-8 w-8 rounded-full sm:h-9 sm:w-9",
-                    isFuture ? "bg-muted/55" : "bg-muted/80"
+                    counts.lapsed || counts.skipped
+                      ? "border border-muted-foreground/70 bg-muted"
+                      : isFuture
+                        ? "border border-dashed border-border"
+                        : "bg-muted/80"
                   )}
                 />
               )}
@@ -225,18 +257,16 @@ function TodaySegmentedCircle({
         )}
       >
         {isRestDay ? (
-          <Icons.rest className="h-4 w-4 animate-check-spring" />
+          <Icons.rest className="animate-check-spring h-4 w-4" />
         ) : (
-          <Icons.check className="h-4 w-4 animate-check-spring stroke-[2.5]" />
+          <Icons.check className="animate-check-spring h-4 w-4 stroke-[2.5]" />
         )}
       </div>
     )
   }
 
   if (total === 0) {
-    return (
-      <div className="h-8 w-8 rounded-full bg-muted/75 sm:h-9 sm:w-9" />
-    )
+    return <div className="h-8 w-8 rounded-full bg-muted/75 sm:h-9 sm:w-9" />
   }
 
   if (total > 8) {

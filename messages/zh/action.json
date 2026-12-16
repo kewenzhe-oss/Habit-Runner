@@ -1,6 +1,8 @@
 {
   "modal": {
     "actualAmountLabel": "完成量",
+    "amountPlaceholder": "输入实际完成量",
+    "amountInvalid": "请输入 0 至 100 万之间的数值。",
     "targetBaselinePrefix": "目标 ",
     "toolLinkPrefix": "关联外部工具：",
     "shortcuts": {

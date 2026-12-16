@@ -228,7 +228,7 @@ export function GlobalActivityHeatmap({
   }
 
   return (
-    <Card className="min-w-0 max-w-full overflow-hidden shadow-sm space-y-4 border-border/80 p-4 md:p-6">
+    <Card className="min-w-0 max-w-full space-y-4 overflow-hidden border-border/80 p-4 shadow-sm md:p-6">
       <CardHeader className="flex flex-col justify-between gap-3 p-0 sm:flex-row sm:items-center">
         <div className="space-y-0.5">
           <div className="flex items-center gap-2">
@@ -256,7 +256,7 @@ export function GlobalActivityHeatmap({
               className={cn(
                 "min-h-11 min-w-11 rounded-md px-2.5 py-1 text-xs font-semibold transition-[background-color,color,transform] duration-150 active:scale-95 motion-reduce:transform-none",
                 windowWeeks === weeks
-                  ? "shadow-sm bg-background text-foreground"
+                  ? "bg-background text-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
@@ -271,7 +271,7 @@ export function GlobalActivityHeatmap({
       </CardHeader>
 
       <CardContent className="min-w-0 max-w-full space-y-3 p-0">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2 text-[11px] text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2 text-xs text-muted-foreground">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             {(
               [
@@ -285,7 +285,7 @@ export function GlobalActivityHeatmap({
               <div key={state} className="flex items-center gap-1.5">
                 <span
                   className={cn(
-                    "rounded-sm flex h-3.5 w-3.5 items-center justify-center",
+                    "flex h-3.5 w-3.5 items-center justify-center rounded-sm",
                     state === "HIGH" &&
                       "bg-emerald-700 text-white dark:bg-emerald-500",
                     state === "NORMAL" && "bg-emerald-500 dark:bg-emerald-400",
@@ -302,14 +302,13 @@ export function GlobalActivityHeatmap({
                   {state === "LOW" && (
                     <span className="h-1 w-1 rounded-full bg-amber-950/80" />
                   )}
-
                 </span>
                 <span>{label}</span>
               </div>
             ))}
           </div>
 
-          <span className="text-[10px] text-muted-foreground/80">
+          <span className="text-xs text-muted-foreground">
             {heatmapDict.calendarWeeks}
           </span>
         </div>
@@ -321,9 +320,9 @@ export function GlobalActivityHeatmap({
         >
           <div className="inline-block min-w-full">
             <div
-              className="mb-1 grid gap-1 pl-6 text-[10px] font-medium text-muted-foreground/80"
+              className="mb-1 grid gap-1 pl-6 text-xs font-medium text-muted-foreground"
               style={{
-                gridTemplateColumns: `repeat(${numColumns}, 32px)`,
+                gridTemplateColumns: `repeat(${numColumns}, 2.75rem)`,
               }}
             >
               {Array.from({ length: numColumns }).map((_, colIdx) => {
@@ -339,11 +338,11 @@ export function GlobalActivityHeatmap({
             </div>
 
             <div className="flex items-start gap-2">
-              <div className="sticky left-0 z-10 grid grid-rows-7 gap-1 bg-card pt-2 text-[9px] font-medium text-muted-foreground/75">
+              <div className="sticky left-0 z-10 grid grid-rows-7 gap-1 bg-card pt-2 text-xs font-medium text-muted-foreground">
                 {yLabels.map((label, index) => (
                   <div
                     key={index}
-                    className="flex h-8 w-4 items-center justify-center"
+                    className="flex h-11 w-4 items-center justify-center"
                   >
                     {label}
                   </div>
@@ -355,7 +354,7 @@ export function GlobalActivityHeatmap({
                 aria-label={heatmapDict.gridLabel}
                 className="grid grid-flow-col grid-rows-7 gap-1"
                 style={{
-                  gridTemplateColumns: `repeat(${numColumns}, 32px)`,
+                  gridTemplateColumns: `repeat(${numColumns}, 2.75rem)`,
                 }}
               >
                 {visibleDays.map((day, index) => {
@@ -374,13 +373,13 @@ export function GlobalActivityHeatmap({
                           title={ariaLabel}
                           onFocus={() => setActiveIndex(index)}
                           onKeyDown={(event) => handleDayKeyDown(event, index)}
-                          className="group flex h-8 w-8 items-center justify-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                          className="group flex h-11 w-11 items-center justify-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                         >
                           <span
                             aria-hidden="true"
                             data-signal={getSignal(day)}
                             className={cn(
-                              "rounded-sm flex h-6 w-6 items-center justify-center transition-transform duration-150 group-hover:scale-110 group-active:scale-95 motion-reduce:transform-none",
+                              "flex h-6 w-6 items-center justify-center rounded-sm transition-transform duration-150 group-hover:scale-110 group-active:scale-95 motion-reduce:transform-none",
                               getColorClass(day),
                               day.isToday &&
                                 "outline outline-1 outline-offset-1 outline-primary/50"
@@ -408,7 +407,7 @@ export function GlobalActivityHeatmap({
                           <span
                             aria-hidden="true"
                             className={cn(
-                              "rounded-sm flex h-6 w-6 shrink-0 items-center justify-center",
+                              "flex h-6 w-6 shrink-0 items-center justify-center rounded-sm",
                               getColorClass(day)
                             )}
                           >

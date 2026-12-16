@@ -41,6 +41,7 @@ export default function Navbar({
   const i18n = useI18n()
   const [quickAddOpen, setQuickAddOpen] = React.useState(false)
   const [quickAddMounted, setQuickAddMounted] = React.useState(false)
+  const quickAddTriggerRef = React.useRef<HTMLButtonElement>(null)
 
   const activeLocale = explicitLocale ?? i18n.locale
   const dict = explicitLocale ? getDictionary(explicitLocale) : i18n.dict
@@ -50,7 +51,11 @@ export default function Navbar({
     variant === "public"
       ? [
           { title: isZh ? "关于" : "About", href: "/about", external: false },
-          { title: isZh ? "站内搜索" : "Search", href: "/search", external: false },
+          {
+            title: isZh ? "站内搜索" : "Search",
+            href: "/search",
+            external: false,
+          },
           {
             title: isZh ? "开源源码" : "Source",
             href: siteConfig.links.github,
@@ -174,7 +179,11 @@ export default function Navbar({
             </div>
             {variant === "public" ? (
               <Link
-                href={isAuthenticated ? "/dashboard" : "/signin?redirect=%2Fdashboard"}
+                href={
+                  isAuthenticated
+                    ? "/dashboard"
+                    : "/signin?redirect=%2Fdashboard"
+                }
                 className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 active:bg-primary/80"
               >
                 <span>
@@ -191,7 +200,9 @@ export default function Navbar({
             ) : (
               <>
                 <button
+                  ref={quickAddTriggerRef}
                   type="button"
+                  aria-haspopup="dialog"
                   onClick={() => {
                     setQuickAddMounted(true)
                     setQuickAddOpen(true)
@@ -205,6 +216,7 @@ export default function Navbar({
                   <QuickAddHabitModal
                     open={quickAddOpen}
                     onOpenChange={setQuickAddOpen}
+                    getReturnFocus={() => quickAddTriggerRef.current}
                     isAuthenticated={isAuthenticated}
                     onSuccess={() => router.refresh()}
                   />

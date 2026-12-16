@@ -2,9 +2,10 @@
 
 import * as React from "react"
 import Link from "next/link"
+
 import { CompletedTodoSummary } from "@/lib/api/history"
 import { categoryLabel } from "@/lib/category-label"
-import { useI18n, formatLocalizedDate } from "@/lib/i18n"
+import { formatLocalizedDate, useI18n } from "@/lib/i18n"
 import { Icons } from "@/components/icons"
 
 interface CompletedTodosCardProps {
@@ -25,7 +26,9 @@ export function CompletedTodosCard({
     <section className="space-y-3">
       <div className="flex items-center gap-2">
         <Icons.check className="h-4 w-4 text-muted-foreground/50" />
-        <h2 className="text-sm font-semibold text-foreground">{todoDict.title}</h2>
+        <h2 className="text-sm font-semibold text-foreground">
+          {todoDict.title}
+        </h2>
       </div>
 
       <div className="divide-y divide-border/40 rounded-xl border border-border/50 bg-card">
@@ -41,14 +44,17 @@ export function CompletedTodosCard({
                 {todo.title}
               </span>
               {todo.customCategory && (
-                <span className="text-[10px] text-muted-foreground/60">
-                  {categoryLabel({ name: todo.customCategory, icon: todo.categoryIcon }, locale)}
+                <span className="text-xs text-muted-foreground">
+                  {categoryLabel(
+                    { name: todo.customCategory, icon: todo.categoryIcon },
+                    locale
+                  )}
                 </span>
               )}
             </div>
 
             {todo.completedDate && (
-              <div className="shrink-0 text-[11px] text-muted-foreground/60">
+              <div className="shrink-0 text-xs text-muted-foreground">
                 {format(todoDict.completedOn, {
                   date: formatLocalizedDate(todo.completedDate, locale),
                 })}

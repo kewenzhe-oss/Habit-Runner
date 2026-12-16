@@ -7,7 +7,12 @@ import {
 
 import { getUserItems } from "@/lib/api/items"
 import { db } from "@/lib/db"
-import { deriveHabitCheckIn, HabitCheckInInput } from "@/lib/domain/checkin"
+import {
+  deriveHabitCheckIn,
+  getHabitRecordingUnit,
+  isRhythmCheckInStatus,
+  type HabitCheckInInput,
+} from "@/lib/domain/checkin"
 import {
   addCalendarDays,
   createdAtCalendarDate,
@@ -40,7 +45,9 @@ const EMPTY_STREAKS: StreakSummary = {
   maintainedDays: 0,
 }
 
-function computeMaintainedDays(sortedDescCheckIns: CheckInRecordSlice[]): number {
+function computeMaintainedDays(
+  sortedDescCheckIns: CheckInRecordSlice[]
+): number {
   let maintainedDays = 0
   for (const c of sortedDescCheckIns) {
     if (c.status === "KEPT") {
@@ -294,11 +301,33 @@ export async function recordHabitCheckIn(
   if (item.type !== "HABIT")
     throw new Error("Item type does not support habit check-ins")
 
+  const needsMetricFallback =
+    !item.unitType || !item.targetAmount || !item.unitLabel
+  const metric = needsMetricFallback
+    ? {
+        ...item,
+        ...getHabitRecordingUnit(
+          {
+            ...item,
+            actionPresets: await db.energyActionPreset.findMany({
+              where: { itemId, energyLevel: "NORMAL" },
+              take: 1,
+              select: {
+                energyLevel: true,
+                actionText: true,
+                description: true,
+              },
+            }),
+          },
+          "zh"
+        ),
+      }
+    : item
   const checkIn = await recordCheckIn(
     userId,
     itemId,
     date,
-    deriveHabitCheckIn(item, input)
+    deriveHabitCheckIn(metric, input)
   )
   // The write has succeeded. Optional display metrics must not turn a saved
   // record into a failed response if the follow-up read is unavailable.
@@ -577,8 +606,6 @@ function buildTodayItemDTO(
   }
 }
 
-const STREAK_COMPLETION_STATUSES = new Set(["COMPLETED", "KEPT", "REST"])
-
 export function computeOverallStreakBeforeToday(
   items: Awaited<ReturnType<typeof getUserItems>>,
   batchCheckIns120: Array<{ itemId: string; date: string; status: string }>,
@@ -610,7 +637,7 @@ export function computeOverallStreakBeforeToday(
     if (eligible.length === 0) {
       const anyPositive = habitItems.some((item) => {
         const status = statusByItemDate.get(`${item.id}_${dStr}`)
-        return Boolean(status && STREAK_COMPLETION_STATUSES.has(status))
+        return isRhythmCheckInStatus(status)
       })
       if (anyPositive) {
         streak++
@@ -621,7 +648,7 @@ export function computeOverallStreakBeforeToday(
 
     const allSatisfied = eligible.every((item) => {
       const status = statusByItemDate.get(`${item.id}_${dStr}`)
-      return Boolean(status && STREAK_COMPLETION_STATUSES.has(status))
+      return isRhythmCheckInStatus(status)
     })
 
     if (allSatisfied) {

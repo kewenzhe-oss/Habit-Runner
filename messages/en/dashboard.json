@@ -7,9 +7,9 @@
     "todayTitle": "Today",
     "allDoneTitle": "All done",
     "restTitle": "Rest day",
-    "doneRatio": "{checked} of {total} done",
+    "doneRatio": "{checked} of {total} recorded",
     "streakUnit": "Streak",
-    "doneSectionTitle": "Done ({count})",
+    "doneSectionTitle": "Recorded ({count})",
     "badgeInProgress": "In Progress · {checked}/{total} recorded",
     "titleInProgress": "{count} routine{s} left to record today",
     "dayDesc": "Plenty of time today. Proceed steadily at your own pace.",
@@ -31,7 +31,15 @@
     "quoteCopied": "Quote copied to clipboard",
     "dailyWisdom": "Daily Fuel",
     "progressLabel": "Today’s routine recording progress",
-    "expandWisdom": "Daily Fuel"
+    "expandWisdom": "Daily Fuel",
+    "week": {
+      "label": "Weekly progress",
+      "completed": "Completed: {count}",
+      "micro": "Micro-actions: {count}",
+      "rest": "Rest: {count}",
+      "lapsed": "Goals not met: {count}",
+      "skipped": "Skipped: {count}"
+    }
   },
   "energySelector": {
     "title": "Daily Energy State",
@@ -155,7 +163,8 @@
     "quitLapsedRecorded": "Recorded: No · You can change this",
     "quickCompleteAria": "Complete “{title}”",
     "quickUndoAria": "Undo today's check-in for “{title}”",
-    "adjustActionAria": "Adjust details for “{title}”",
+    "recordActionAria": "Record “{title}”",
+    "adjustActionAria": "Adjust record for “{title}”",
     "undoFailed": "Could not undo"
   },
   "migration": {

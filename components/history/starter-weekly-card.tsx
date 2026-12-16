@@ -1,18 +1,33 @@
 "use client"
 
 import * as React from "react"
+
 import { GlobalHeatmapDay, RecentActionRecord } from "@/lib/api/history"
 import { useI18n } from "@/lib/i18n"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Icons } from "@/components/icons"
 import { cn } from "@/lib/utils"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
+import { Icons } from "@/components/icons"
 
 interface StarterWeeklyCardProps {
   thisWeekDays: GlobalHeatmapDay[]
   recentActions: RecentActionRecord[]
 }
 
-const WEEKDAY_NAMES_ZH = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
+const WEEKDAY_NAMES_ZH = [
+  "周一",
+  "周二",
+  "周三",
+  "周四",
+  "周五",
+  "周六",
+  "周日",
+]
 const WEEKDAY_NAMES_EN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 export function StarterWeeklyCard({
@@ -23,10 +38,15 @@ export function StarterWeeklyCard({
   const starterDict = (dict.insights as any)?.activityHistory?.starter || {}
   const labels = locale === "zh" ? WEEKDAY_NAMES_ZH : WEEKDAY_NAMES_EN
 
-  const getDayStatusDisplay = (day: GlobalHeatmapDay, isToday: boolean, isFuture: boolean) => {
+  const getDayStatusDisplay = (
+    day: GlobalHeatmapDay,
+    isToday: boolean,
+    isFuture: boolean
+  ) => {
     if (isFuture) {
       return {
-        bgClass: "border border-dashed border-muted-foreground/30 bg-muted/10 text-muted-foreground/40",
+        bgClass:
+          "border border-dashed border-muted-foreground/30 bg-muted/10 text-muted-foreground/40",
         label: locale === "zh" ? "未到来" : "Upcoming",
         icon: null,
       }
@@ -61,14 +81,16 @@ export function StarterWeeklyCard({
     }
     if (isToday) {
       return {
-        bgClass: "border border-dashed border-primary bg-primary/10 text-primary font-bold animate-pulse",
+        bgClass:
+          "border border-dashed border-primary bg-primary/10 text-primary font-bold animate-pulse",
         label: locale === "zh" ? "今日待办" : "Pending",
         icon: "○",
       }
     }
     return {
       bgClass: "bg-muted/40 border border-border/50 text-muted-foreground/60",
-      label: starterDict.statusNone || (locale === "zh" ? "未记录" : "No record"),
+      label:
+        starterDict.statusNone || (locale === "zh" ? "未记录" : "No record"),
       icon: null,
     }
   }
@@ -81,7 +103,8 @@ export function StarterWeeklyCard({
           <div className="flex items-center gap-2">
             <Icons.check className="h-4 w-4 text-muted-foreground/60" />
             <CardTitle className="text-base font-bold tracking-tight text-foreground">
-              {starterDict.title || (locale === "zh" ? "本周生活节律" : "This Week Rhythm")}
+              {starterDict.title ||
+                (locale === "zh" ? "本周生活节律" : "This Week Rhythm")}
             </CardTitle>
           </div>
           <CardDescription className="text-xs text-muted-foreground">
@@ -106,7 +129,7 @@ export function StarterWeeklyCard({
             <div
               key={day.dateStr}
               className={cn(
-                "flex flex-col items-center justify-between rounded-lg p-2 text-center transition-all sm:p-2.5",
+                "flex flex-col items-center justify-between rounded-lg px-0.5 py-2 text-center transition-all sm:p-2.5",
                 isToday
                   ? "bg-primary/5 ring-2 ring-primary/40"
                   : "bg-muted/25 hover:bg-muted/40"
@@ -122,22 +145,26 @@ export function StarterWeeklyCard({
                 >
                   {weekdayLabel}
                 </span>
-                <p className="text-[9px] text-muted-foreground/60">{datePart}</p>
+                <p className="text-xs text-muted-foreground">{datePart}</p>
               </div>
 
               {/* Status Pill */}
               <div
                 className={cn(
-                  "mt-2 flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold transition-transform sm:h-9 sm:w-9",
+                  "mt-2 flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition-transform sm:h-9 sm:w-9",
                   display.bgClass
                 )}
                 title={`${day.dateStr}: ${display.label}`}
               >
-                {display.icon ? <span>{display.icon}</span> : <span className="h-1.5 w-1.5 rounded-full bg-current opacity-40" />}
+                {display.icon ? (
+                  <span>{display.icon}</span>
+                ) : (
+                  <span className="h-1.5 w-1.5 rounded-full bg-current opacity-40" />
+                )}
               </div>
 
               {/* Status Text Label */}
-              <span className="mt-1.5 truncate text-[10px] font-medium text-muted-foreground/80">
+              <span className="mt-1.5 break-words text-xs font-medium text-muted-foreground">
                 {display.label}
               </span>
             </div>
@@ -149,17 +176,27 @@ export function StarterWeeklyCard({
       {recentActions.length > 0 && (
         <div className="space-y-2 border-t pt-3">
           <div className="flex items-center justify-between text-xs font-semibold text-foreground">
-            <span>{starterDict.recentTitle || (locale === "zh" ? "最近打卡记录" : "Recent Check-ins")}</span>
+            <span>
+              {starterDict.recentTitle ||
+                (locale === "zh" ? "最近打卡记录" : "Recent Check-ins")}
+            </span>
             <span className="text-[10px] font-normal text-muted-foreground">
-              {format(starterDict.recentSubtext || (locale === "zh" ? "近 {count} 笔行动" : "Latest {count} events"), {
-                count: recentActions.length,
-              })}
+              {format(
+                starterDict.recentSubtext ||
+                  (locale === "zh"
+                    ? "近 {count} 笔行动"
+                    : "Latest {count} events"),
+                {
+                  count: recentActions.length,
+                }
+              )}
             </span>
           </div>
 
           <div className="grid gap-1.5 sm:grid-cols-2">
             {recentActions.map((action) => {
-              const dow = locale === "zh" ? action.dayOfWeekZh : action.dayOfWeekEn
+              const dow =
+                locale === "zh" ? action.dayOfWeekZh : action.dayOfWeekEn
               return (
                 <div
                   key={action.id}

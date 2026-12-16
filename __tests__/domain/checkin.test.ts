@@ -1,4 +1,4 @@
-import { deriveHabitCheckIn } from "@/lib/domain/checkin"
+import { deriveHabitCheckIn, getHabitRecordingUnit } from "@/lib/domain/checkin"
 
 const habit = {
   title: "阅读",
@@ -33,5 +33,79 @@ describe("habit check-in derivation", () => {
     expect(() => deriveHabitCheckIn(habit, { actualAmount: -1 })).toThrow(
       "Actual amount"
     )
+  })
+
+  it("resolves legacy metadata from the normal energy preset", () => {
+    const legacyHabit = {
+      title: "阅读",
+      unitType: null,
+      targetAmount: null,
+      unitLabel: null,
+      actionPresets: [
+        {
+          energyLevel: "NORMAL",
+          actionText: "阅读 12 页",
+          description: JSON.stringify({
+            unitType: "COUNT",
+            targetAmount: 12,
+            unitLabel: "页",
+          }),
+        },
+      ],
+    }
+
+    expect(getHabitRecordingUnit(legacyHabit, "zh")).toEqual({
+      unitType: "COUNT",
+      targetAmount: 12,
+      unitLabel: "页",
+    })
+  })
+
+  it("infers a legacy recording unit from normal preset text", () => {
+    const legacyHabit = {
+      title: "伸展",
+      unitType: null,
+      targetAmount: null,
+      unitLabel: null,
+      actionPresets: [
+        {
+          energyLevel: "NORMAL",
+          actionText: "伸展 8 分钟",
+          description: "A plain-text preset",
+        },
+      ],
+    }
+
+    expect(getHabitRecordingUnit(legacyHabit, "en")).toEqual({
+      unitType: "TIME",
+      targetAmount: 8,
+      unitLabel: "分钟",
+    })
+  })
+
+  it("fills missing target metadata from a matching legacy preset", () => {
+    const partiallyMigratedHabit = {
+      title: "写作",
+      unitType: "COUNT",
+      targetAmount: null,
+      unitLabel: null,
+      actionPresets: [
+        {
+          energyLevel: "NORMAL",
+          actionText: "写 500 字",
+          description: JSON.stringify({
+            unitType: "COUNT",
+            targetAmount: 500,
+            unitLabel: "字",
+          }),
+        },
+      ],
+    }
+
+    expect(getHabitRecordingUnit(partiallyMigratedHabit, "zh")).toEqual({
+      unitType: "COUNT",
+      targetAmount: 500,
+      unitLabel: "字",
+    })
   })
 })

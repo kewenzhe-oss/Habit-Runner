@@ -2,6 +2,7 @@ import { TodayItemDTO } from "@/types"
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
+import { DailyFuel } from "@/components/dashboard/daily-fuel"
 import { TodayCompassCard } from "@/components/dashboard/today-compass-card"
 
 describe("TodayCompassCard", () => {
@@ -71,7 +72,7 @@ describe("TodayCompassCard", () => {
     )
 
     expect(screen.getByRole("heading", { name: "今日" })).toBeInTheDocument()
-    expect(screen.getByText(/已完成 1\/2/)).toBeInTheDocument()
+    expect(screen.getByText(/已记录 1\/2/)).toBeInTheDocument()
     expect(screen.getByText("12 天")).toBeInTheDocument()
     expect(screen.getByRole("img", { name: /本周进度/ })).toBeInTheDocument()
     expect(screen.getByText(/另有 1 个待办任务待处理/)).toBeInTheDocument()
@@ -97,8 +98,10 @@ describe("TodayCompassCard", () => {
       />
     )
 
-    expect(screen.getByRole("heading", { name: "全部完成" })).toBeInTheDocument()
-    expect(screen.getByText(/已完成 2\/2/)).toBeInTheDocument()
+    expect(
+      screen.getByRole("heading", { name: "全部完成" })
+    ).toBeInTheDocument()
+    expect(screen.getByText(/已记录 2\/2/)).toBeInTheDocument()
     expect(screen.getByText("13 天")).toBeInTheDocument()
   })
 
@@ -119,9 +122,12 @@ describe("TodayCompassCard", () => {
         dateStr="2026-08-28"
       />
     )
-    expect(screen.getByText(/已完成 1\/2/)).toBeInTheDocument()
+    expect(screen.getByText(/已记录 1\/2/)).toBeInTheDocument()
     expect(screen.getByRole("heading", { name: "今日" })).toBeInTheDocument()
-    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1")
+    expect(screen.getByRole("progressbar")).toHaveAttribute(
+      "aria-valuenow",
+      "1"
+    )
 
     rerender(
       <TodayCompassCard
@@ -130,8 +136,14 @@ describe("TodayCompassCard", () => {
         dateStr="2026-08-28"
       />
     )
-    expect(screen.getByRole("heading", { name: "全部完成" })).toBeInTheDocument()
-    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1")
+    expect(
+      screen.getByRole("heading", { name: "今天的日常已全部记录" })
+    ).toBeInTheDocument()
+    expect(screen.getByRole("progressbar")).toHaveAttribute(
+      "aria-valuenow",
+      "1"
+    )
+    expect(screen.getByText("0 天")).toBeInTheDocument()
   })
 
   test("renders REST state when daily energy is set to REST", () => {
@@ -144,8 +156,34 @@ describe("TodayCompassCard", () => {
       />
     )
 
-    expect(screen.getByRole("heading", { name: "主动休整" })).toBeInTheDocument()
-    expect(screen.getByText("13 天")).toBeInTheDocument()
+    expect(
+      screen.getByRole("heading", { name: "主动休整" })
+    ).toBeInTheDocument()
+    expect(screen.getByText("12 天")).toBeInTheDocument()
+  })
+
+  test("describes previous, current, and upcoming days to screen readers", () => {
+    render(
+      <TodayCompassCard
+        items={[
+          {
+            ...mockHabit2,
+            recent7Days: [{ date: "2026-08-27", status: "REST" }],
+            todayCheckIn: {
+              id: "c_2",
+              status: "COMPLETED",
+              actualEnergy: "LOW",
+            },
+          },
+        ]}
+        dailyEnergy="NORMAL"
+        dateStr="2026-08-28"
+      />
+    )
+
+    expect(screen.getByRole("img", { name: /本周进度/ })).toHaveAccessibleName(
+      /8月27日.*休整 1 项.*8月28日.*微行动 1 项.*8月29日.*尚未到来/
+    )
   })
 
   test("shows Daily Fuel quote immediately and supports copy and shuffle", async () => {
@@ -155,13 +193,7 @@ describe("TodayCompassCard", () => {
       configurable: true,
       value: { writeText },
     })
-    const { container } = render(
-      <TodayCompassCard
-        items={[mockHabit1, mockHabit2]}
-        dailyEnergy="NORMAL"
-        dateStr="2026-08-28"
-      />
-    )
+    const { container } = render(<DailyFuel />)
 
     expect(screen.getByText("前行动力")).toBeInTheDocument()
     const blockquote = container.querySelector("blockquote")

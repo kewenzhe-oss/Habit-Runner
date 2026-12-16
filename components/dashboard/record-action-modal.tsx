@@ -5,10 +5,10 @@ import { EnergyLevel, TodayItemDTO } from "@/types"
 
 import {
   deriveHabitCheckIn,
+  getHabitRecordingUnit,
   resolveActualEnergy,
   type HabitUnitType,
 } from "@/lib/domain/checkin"
-import { inferInitialUnitConfig } from "@/lib/domain/item-form"
 import {
   checkInPatch,
   clearCheckInPatch,
@@ -16,8 +16,8 @@ import {
 } from "@/lib/domain/dashboard"
 import { getBrowserToday } from "@/lib/domain/date"
 import { formatLocalizedUnit, useI18n } from "@/lib/i18n"
-import { getSafeExternalUrl } from "@/lib/validations/common"
 import { cn } from "@/lib/utils"
+import { getSafeExternalUrl } from "@/lib/validations/common"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -40,62 +40,13 @@ interface RecordActionModalProps {
   onSuccess: () => void
   onMutate?: MutateDashboardItem
   dateStr?: string
+  getReturnFocus?: () => HTMLElement | null | undefined
 }
 
 interface UnitConfig {
   unitType: HabitUnitType
   targetAmount: number
   unitLabel: string
-}
-
-function parseItemUnitConfig(item: TodayItemDTO | null): UnitConfig {
-  if (!item) {
-    return { unitType: "TIME", targetAmount: 20, unitLabel: "分钟" }
-  }
-
-  const normalPreset = item.actionPresets.find((p) => p.energyLevel === "NORMAL")
-  let hasPresetMeta = false
-  if (normalPreset?.description) {
-    try {
-      const parsed = JSON.parse(normalPreset.description)
-      hasPresetMeta = Boolean(parsed?.unitType)
-    } catch {
-      // ignore invalid JSON metadata
-    }
-  }
-
-  if (item.unitType || hasPresetMeta) {
-    return inferInitialUnitConfig(item as any, "zh")
-  }
-
-  const text = normalPreset?.actionText || item.title || ""
-  if (
-    text.includes("分钟") ||
-    text.includes("小时") ||
-    text.includes("min")
-  ) {
-    const match = text.match(/(\d+)\s*(分钟|小时|min)/)
-    return {
-      unitType: "TIME",
-      targetAmount: match ? parseInt(match[1], 10) : 20,
-      unitLabel: "分钟",
-    }
-  }
-  if (
-    text.includes("个") ||
-    text.includes("组") ||
-    text.includes("页") ||
-    text.includes("次")
-  ) {
-    const match = text.match(/(\d+)\s*(个|组|页|次)/)
-    return {
-      unitType: "COUNT",
-      targetAmount: match ? parseInt(match[1], 10) : 10,
-      unitLabel: match ? match[2] : "个",
-    }
-  }
-
-  return { unitType: "BINARY", targetAmount: 1, unitLabel: "次" }
 }
 
 function computeActionEnergy(
@@ -105,7 +56,11 @@ function computeActionEnergy(
   targetAmount: number
 ): { computedEnergy: EnergyLevel; completionRatio: number } {
   const effectiveAmount =
-    unitType === "BINARY" ? (binaryDone ? 1 : 0) : Math.max(0, actualAmount || 0)
+    unitType === "BINARY"
+      ? binaryDone
+        ? 1
+        : 0
+      : Math.max(0, actualAmount || 0)
   const target = unitType === "BINARY" ? 1 : targetAmount > 0 ? targetAmount : 1
   const completionRatio =
     effectiveAmount === 0 ? 0 : Math.round((effectiveAmount / target) * 100)
@@ -123,9 +78,12 @@ function computeActionEnergy(
 function buildShortcutAmounts(targetAmount: number): number[] {
   return Array.from(
     new Set([
-      Math.max(1, Math.round(targetAmount * 0.5)),
+      targetAmount >= 2 ? Math.round(targetAmount / 2) : targetAmount / 2,
       targetAmount,
-      Math.max(targetAmount + 1, Math.round(targetAmount * 1.2)),
+      Math.min(
+        1_000_000,
+        Math.max(targetAmount + 1, Math.round(targetAmount * 1.2))
+      ),
     ])
   )
 }
@@ -135,19 +93,19 @@ function NumericalAmountPanel({
   actualAmount,
   amountInput,
   onAmountInputChange,
-  onActualAmountChange,
   computedEnergy,
   completionRatio,
   isRestMode,
+  isAmountInvalid,
 }: {
   unitConfig: UnitConfig
-  actualAmount: number
+  actualAmount: number | null
   amountInput: string
   onAmountInputChange: (raw: string) => void
-  onActualAmountChange: (amount: number) => void
   computedEnergy: EnergyLevel
   completionRatio: number
   isRestMode: boolean
+  isAmountInvalid: boolean
 }) {
   const { dict, locale } = useI18n()
   const shortcutAmounts = React.useMemo(
@@ -183,35 +141,40 @@ function NumericalAmountPanel({
           inputMode="decimal"
           step="any"
           min="0"
+          max="1000000"
+          aria-invalid={isAmountInvalid || undefined}
+          aria-describedby={isAmountInvalid ? "actual-amount-error" : undefined}
+          placeholder={dict.action.modal.amountPlaceholder}
           value={amountInput}
-          onChange={(event) => {
-            const raw = event.target.value
-            onAmountInputChange(raw)
-            if (raw.trim() === "") return
-            const parsed = Number(raw)
-            if (Number.isFinite(parsed) && parsed >= 0) {
-              onActualAmountChange(parsed)
-            }
-          }}
-          className="h-16 appearance-none rounded-xl pr-16 text-3xl font-semibold tabular-nums focus-visible:ring-1 sm:text-3xl [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+          onChange={(event) => onAmountInputChange(event.target.value)}
+          className="h-16 appearance-none rounded-xl pr-16 text-3xl font-semibold tabular-nums [appearance:textfield] placeholder:text-base placeholder:font-normal focus-visible:ring-1 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         />
         <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
-          {formatLocalizedUnit(actualAmount, unitConfig.unitLabel, locale)}
+          {formatLocalizedUnit(
+            actualAmount ?? unitConfig.targetAmount,
+            unitConfig.unitLabel,
+            locale
+          )}
         </span>
       </div>
+      {isAmountInvalid && (
+        <p
+          id="actual-amount-error"
+          className="text-sm text-red-700 dark:text-red-400"
+        >
+          {dict.action.modal.amountInvalid}
+        </p>
+      )}
       <div className="grid grid-cols-3 gap-2">
         {shortcutAmounts.map((amount) => (
           <button
             key={amount}
             type="button"
-            aria-pressed={actualAmount === amount && amountInput.trim() !== ""}
-            onClick={() => {
-              onActualAmountChange(amount)
-              onAmountInputChange(String(amount))
-            }}
+            aria-pressed={actualAmount === amount}
+            onClick={() => onAmountInputChange(String(amount))}
             className={cn(
               "min-h-11 rounded-xl border px-2 py-2 text-sm tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              actualAmount === amount && amountInput.trim() !== ""
+              actualAmount === amount
                 ? "border-foreground bg-foreground font-medium text-background"
                 : "border-input text-muted-foreground hover:bg-muted"
             )}
@@ -224,11 +187,7 @@ function NumericalAmountPanel({
         <button
           type="button"
           aria-pressed={isRestMode}
-          onClick={() => {
-            const next = isRestMode ? unitConfig.targetAmount : 0
-            onActualAmountChange(next)
-            onAmountInputChange(String(next))
-          }}
+          onClick={() => onAmountInputChange(isRestMode ? "" : "0")}
           className={cn(
             "inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             isRestMode
@@ -240,7 +199,7 @@ function NumericalAmountPanel({
           {dict.action.modal.restToggle}
           {isRestMode && <Icons.check aria-hidden="true" className="h-4 w-4" />}
         </button>
-        {!isRestMode && (
+        {actualAmount !== null && !isRestMode && (
           <span className="text-xs tabular-nums text-muted-foreground">
             {dict.common.energy[energyKey]} · {completionRatio}%
           </span>
@@ -403,16 +362,15 @@ export function RecordActionModal({
   onSuccess,
   onMutate,
   dateStr,
+  getReturnFocus,
 }: RecordActionModalProps) {
   const { dict, locale } = useI18n()
-  const unitConfig = React.useMemo(() => parseItemUnitConfig(item), [item])
+  const unitConfig = React.useMemo(
+    () => getHabitRecordingUnit(item, locale),
+    [item, locale]
+  )
 
-  const [actualAmount, setActualAmount] = React.useState<number>(
-    unitConfig.targetAmount || 20
-  )
-  const [amountInput, setAmountInput] = React.useState<string>(
-    String(unitConfig.targetAmount || 20)
-  )
+  const [amountInput, setAmountInput] = React.useState("")
   const [binaryDone, setBinaryDone] = React.useState<boolean>(true)
   const [restReason, setRestReason] = React.useState<string>("")
   const [notes, setNotes] = React.useState<string>("")
@@ -422,12 +380,12 @@ export function RecordActionModal({
   const titleRef = React.useRef<HTMLHeadingElement>(null)
 
   React.useEffect(() => {
-    if (!item) return
-    const defaultAmount = unitConfig.targetAmount || 20
-    setActualAmount(defaultAmount)
-    setAmountInput(String(defaultAmount))
-    setBinaryDone(true)
-    setRestReason("")
+    if (!item || !open) return
+    const checkIn = item.todayCheckIn
+    const isRest = checkIn?.status === "REST"
+    setAmountInput(isRest ? "0" : String(checkIn?.actualAmount ?? ""))
+    setBinaryDone(!isRest)
+    setRestReason(checkIn?.restReasonTag || "")
     setExtrasOpen(
       Boolean(
         item.todayCheckIn?.notes ||
@@ -437,43 +395,38 @@ export function RecordActionModal({
     )
     setNotes(item.todayCheckIn?.notes || "")
     setNextIntent(item.todayCheckIn?.nextIntent || "")
-
-    if (item.todayCheckIn?.status === "REST") {
-      setActualAmount(0)
-      setAmountInput("0")
-      setBinaryDone(false)
-      if (item.todayCheckIn.restReasonTag) {
-        setRestReason(item.todayCheckIn.restReasonTag)
-      }
-    } else if (
-      item.todayCheckIn?.actualAmount !== null &&
-      item.todayCheckIn?.actualAmount !== undefined
-    ) {
-      setActualAmount(item.todayCheckIn.actualAmount)
-      setAmountInput(String(item.todayCheckIn.actualAmount))
-    }
-  }, [item, unitConfig, open])
+  }, [item, open])
 
   if (!item) return null
 
+  const hasAmount = amountInput.trim() !== ""
+  const numericAmount = Number(amountInput)
+  const isAmountInvalid =
+    hasAmount &&
+    (!Number.isFinite(numericAmount) ||
+      numericAmount < 0 ||
+      numericAmount > 1_000_000)
+  const actualAmount =
+    unitConfig.unitType === "BINARY"
+      ? Number(binaryDone)
+      : hasAmount && !isAmountInvalid
+        ? numericAmount
+        : null
   const { computedEnergy, completionRatio } = computeActionEnergy(
     unitConfig.unitType,
     binaryDone,
-    actualAmount,
+    actualAmount ?? 0,
     unitConfig.targetAmount
   )
-  const isRestMode = computedEnergy === "REST"
+  const isRestMode = actualAmount === 0
 
   const handleSave = async () => {
+    if (isLoading || actualAmount === null) return
     setIsLoading(true)
     try {
+      const targetDate = dateStr || getBrowserToday()
       const input = {
-        actualAmount:
-          unitConfig.unitType === "BINARY"
-            ? isRestMode
-              ? 0
-              : 1
-            : actualAmount,
+        actualAmount,
         restReasonTag: isRestMode
           ? restReason || dict.action.modal.mapping.restTitle
           : null,
@@ -485,17 +438,17 @@ export function RecordActionModal({
         const res = await fetch(`/api/items/${item.id}/checkin`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...input, date: dateStr }),
+          body: JSON.stringify({ ...input, date: targetDate }),
         })
         if (!res.ok) throw new Error(dict.common.notifications.saveFailed)
         const { streaks, ...checkIn } = await res.json()
-        return checkInPatch(item, dateStr, checkIn, streaks)
+        return checkInPatch(item, targetDate, checkIn, streaks)
       }
 
       if (onMutate) {
         await onMutate(
           item,
-          checkInPatch(item, dateStr, {
+          checkInPatch(item, targetDate, {
             id: `pending-${item.id}`,
             ...optimistic,
           }),
@@ -565,6 +518,7 @@ export function RecordActionModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        getReturnFocus={getReturnFocus}
         onOpenAutoFocus={(event) => {
           event.preventDefault()
           titleRef.current?.focus()
@@ -590,10 +544,10 @@ export function RecordActionModal({
               actualAmount={actualAmount}
               amountInput={amountInput}
               onAmountInputChange={setAmountInput}
-              onActualAmountChange={setActualAmount}
               computedEnergy={computedEnergy}
               completionRatio={completionRatio}
               isRestMode={isRestMode}
+              isAmountInvalid={isAmountInvalid}
             />
           ) : (
             <BinaryStatusPanel
@@ -627,7 +581,10 @@ export function RecordActionModal({
                     rel="noopener noreferrer"
                     className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm text-muted-foreground hover:bg-muted"
                   >
-                    <Icons.externalLink aria-hidden="true" className="h-4 w-4" />
+                    <Icons.externalLink
+                      aria-hidden="true"
+                      className="h-4 w-4"
+                    />
                     {tool.title}
                   </a>
                 )
@@ -639,7 +596,7 @@ export function RecordActionModal({
           <Button
             type="button"
             onClick={handleSave}
-            disabled={isLoading}
+            disabled={isLoading || actualAmount === null}
             className="h-12 w-full rounded-xl"
           >
             {isLoading && (

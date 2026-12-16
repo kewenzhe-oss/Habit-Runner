@@ -5,7 +5,10 @@ import Link from "next/link"
 import { EnergyLevel, TodayItemDTO } from "@/types"
 
 import { categoryLabel } from "@/lib/category-label"
-import { isTodoCompleted, type MutateDashboardItem } from "@/lib/domain/dashboard"
+import {
+  isTodoCompleted,
+  type MutateDashboardItem,
+} from "@/lib/domain/dashboard"
 import { sortWithinStatusGroup } from "@/lib/domain/item-order"
 import { useI18n } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
@@ -154,7 +157,7 @@ export function CategoryFilterToolbar({
   categories: DashboardCategoryOption[]
   selectedCategory: string
   onSelectCategory: (name: string) => void
-  onOpenManager: () => void
+  onOpenManager: (trigger: HTMLButtonElement) => void
 }) {
   const { dict, locale } = useI18n()
   if (categories.length === 0) return null
@@ -204,7 +207,8 @@ export function CategoryFilterToolbar({
       </div>
       <button
         type="button"
-        onClick={onOpenManager}
+        onClick={(event) => onOpenManager(event.currentTarget)}
+        aria-haspopup="dialog"
         aria-label={dict.dashboard.actions.manageCategories}
         className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
       >

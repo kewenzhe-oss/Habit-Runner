@@ -5,15 +5,17 @@ import dynamic from "next/dynamic"
 import Link from "next/link"
 import { EnergyLevel, TodayItemDTO } from "@/types"
 
+import { isRhythmCheckInStatus } from "@/lib/domain/checkin"
 import { recommendForEnergy } from "@/lib/domain/dashboard"
-import type { QuoteItem } from "@/lib/quotes"
 import { useI18n } from "@/lib/i18n"
+import type { QuoteItem } from "@/lib/quotes"
 import { useDashboardItems } from "@/hooks/use-dashboard-items"
 import { useFlipList } from "@/hooks/use-flip-list"
 import { useLocalMigration } from "@/hooks/use-local-migration"
 import { IconKeys, Icons } from "@/components/icons"
 import { LocalMigrationBanner } from "@/components/migration/local-migration-banner"
 
+import { DailyFuel } from "./daily-fuel"
 import { HabitItem } from "./habit-item"
 import {
   CategoryFilterToolbar,
@@ -67,7 +69,7 @@ export function HabitList({
 }: HabitListProps) {
   const { dict, format } = useI18n()
   const secDict = dict.dashboard.sections
-  const compassDict = (dict.dashboard as any).compass || {}
+  const compassDict = dict.dashboard.compass
   const {
     items: savedItems,
     setItems,
@@ -101,6 +103,9 @@ export function HabitList({
     React.useState(false)
 
   const todayCircleRef = React.useRef<HTMLDivElement>(null)
+  const habitSectionRef = React.useRef<HTMLElement>(null)
+  const recordTriggerRef = React.useRef<HTMLElement | null>(null)
+  const categoryTriggerRef = React.useRef<HTMLButtonElement | null>(null)
   const { launchOrb, OrbLayer } = useOrbFlight(todayCircleRef)
   const [pendingLandIds, setPendingLandIds] = React.useState<Set<string>>(
     () => new Set()
@@ -139,6 +144,13 @@ export function HabitList({
   }, [dateStr, setItems])
 
   const handleOpenRecord = React.useCallback((targetItem: TodayItemDTO) => {
+    const focused = document.activeElement
+    recordTriggerRef.current =
+      focused instanceof HTMLElement &&
+      focused.closest<HTMLElement>("[data-flip-id]")?.dataset.flipId ===
+        targetItem.id
+        ? focused
+        : null
     setRecordModalMounted(true)
     setRecordingItem(targetItem)
     setRecordModalOpen(true)
@@ -176,12 +188,12 @@ export function HabitList({
     [items, selectedCategory, isLowEnergyMode, showAllEnergy]
   )
 
-  const compassItems = React.useMemo(
-    () => [
-      ...activeHabits,
-      ...items.filter((item) => item.type === "TODO"),
-    ],
-    [activeHabits, items]
+  const routines = React.useMemo(
+    () =>
+      items.filter(
+        (item) => item.type === "HABIT" || item.type === "QUIT_HABIT"
+      ),
+    [items]
   )
 
   const flipOrderKey = React.useMemo(
@@ -194,12 +206,32 @@ export function HabitList({
   const { containerRef: listContainerRef, capturePositions } =
     useFlipList(flipOrderKey)
 
-  const todayAllSatisfied =
-    activeHabits.length > 0 &&
-    pendingHabits.length === 0 &&
-    pendingLandIds.size === 0
+  const getRecordReturnFocus = () => {
+    const originalTrigger = recordTriggerRef.current
+    if (originalTrigger?.isConnected && !originalTrigger.matches(":disabled")) {
+      return originalTrigger
+    }
+
+    const rows =
+      listContainerRef.current?.querySelectorAll<HTMLElement>("[data-flip-id]")
+    const row =
+      rows &&
+      Array.from(rows).find(
+        (element) => element.dataset.flipId === recordingItem?.id
+      )
+    return (
+      row?.querySelector<HTMLElement>("[data-record-trigger]:not(:disabled)") ??
+      row?.querySelector("a") ??
+      habitSectionRef.current
+    )
+  }
+
   const shouldCelebrate =
-    todayAllSatisfied || (energy === "REST" && activeHabits.length > 0)
+    routines.length > 0 &&
+    routines.every((item) =>
+      isRhythmCheckInStatus(item.todayCheckIn?.status)
+    ) &&
+    pendingLandIds.size === 0
 
   const [isCelebrationFused, setIsCelebrationFused] = React.useState<boolean>(
     () => shouldCelebrate
@@ -303,18 +335,15 @@ export function HabitList({
       <div className="space-y-3 rounded-2xl border border-border/50 bg-card p-4 shadow-[0_2px_20px_-4px_rgba(15,23,42,0.07),0_1px_3px_rgba(15,23,42,0.04)] dark:border-border/80 dark:shadow-none sm:space-y-4 sm:rounded-3xl sm:p-6">
         <TodayCompassCard
           embedded
-          items={compassItems}
-          weeklyHabitItems={activeHabits}
+          items={items}
           dailyEnergy={energy}
           dateStr={dateStr}
-          initialEnergy={energy}
           onEnergyChange={(next) => {
             hasInteractedRef.current = true
             setEnergy(next)
           }}
           initialNote={dailyEnergyNote}
           streakBeforeToday={currentStreakBeforeToday}
-          initialQuote={initialQuote}
           pendingLandIds={pendingLandIds}
           isCelebrationFused={isCelebrationFused}
           todayCircleRef={todayCircleRef}
@@ -331,13 +360,19 @@ export function HabitList({
           categories={categories}
           selectedCategory={selectedCategory}
           onSelectCategory={setSelectedCategory}
-          onOpenManager={() => {
+          onOpenManager={(trigger) => {
+            categoryTriggerRef.current = trigger
             setCategoryModalMounted(true)
             setCategoryModalOpen(true)
           }}
         />
 
-        <section className="border-t border-border/50 pt-3">
+        <section
+          ref={habitSectionRef}
+          tabIndex={-1}
+          aria-label={secDict.habitsTitle}
+          className="border-t border-border/50 pt-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
           {activeHabits.length === 0 ? (
             <div className="rounded-2xl border border-dashed py-8 text-center text-xs text-muted-foreground">
               <p className="text-sm">
@@ -398,7 +433,6 @@ export function HabitList({
                         flipId={item.id}
                         item={item}
                         isLowEnergyMode={isLowEnergyMode}
-                        isDimmed
                         onOpenRecord={handleOpenRecord}
                         onRefresh={refreshItems}
                         onMutate={mutateItem}
@@ -454,11 +488,14 @@ export function HabitList({
         dateStr={dateStr}
       />
 
+      <DailyFuel initialQuote={initialQuote} />
+
       {recordModalMounted && (
         <RecordActionModal
           item={recordingItem}
           open={recordModalOpen}
           onOpenChange={setRecordModalOpen}
+          getReturnFocus={getRecordReturnFocus}
           onSuccess={refreshItems}
           onMutate={mutateItem}
           dateStr={dateStr}
@@ -469,6 +506,9 @@ export function HabitList({
         <CategoryManagerModal
           open={categoryModalOpen}
           onOpenChange={setCategoryModalOpen}
+          getReturnFocus={() =>
+            categoryTriggerRef.current ?? habitSectionRef.current
+          }
           categories={categories}
           onRefresh={handleCategoryRefresh}
         />

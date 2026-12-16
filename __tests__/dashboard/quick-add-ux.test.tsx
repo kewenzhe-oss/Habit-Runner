@@ -1,4 +1,6 @@
-import { fireEvent, render, screen } from "@testing-library/react"
+import * as React from "react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 
 import { QuickAddHabitModal } from "@/components/dashboard/quick-add-habit-modal"
 
@@ -20,6 +22,26 @@ function openQuickAdd() {
     />
   )
   fireEvent.click(screen.getByRole("button", { name: "新增" }))
+}
+
+function QuickAddFocusHarness() {
+  const [open, setOpen] = React.useState(false)
+  const triggerRef = React.useRef<HTMLButtonElement>(null)
+
+  return (
+    <>
+      <button ref={triggerRef} type="button" onClick={() => setOpen(true)}>
+        開啟快速新增
+      </button>
+      <QuickAddHabitModal
+        open={open}
+        onOpenChange={setOpen}
+        getReturnFocus={() => triggerRef.current}
+        isAuthenticated={false}
+        onSuccess={jest.fn()}
+      />
+    </>
+  )
 }
 
 describe("quick add usability", () => {
@@ -90,5 +112,19 @@ describe("quick add usability", () => {
     )
     expect(draft.payload).toMatchObject({ title: "阅读", type: "HABIT" })
     expect(global.fetch).toHaveBeenCalledTimes(1) // categories only
+  })
+
+  it("returns focus to an external trigger when dismissed with Escape", async () => {
+    const user = userEvent.setup()
+    render(<QuickAddFocusHarness />)
+
+    const trigger = screen.getByRole("button", { name: "開啟快速新增" })
+    await user.click(trigger)
+    expect(screen.getByRole("dialog")).toBeInTheDocument()
+
+    await user.keyboard("{Escape}")
+
+    await waitFor(() => expect(trigger).toHaveFocus())
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   })
 })

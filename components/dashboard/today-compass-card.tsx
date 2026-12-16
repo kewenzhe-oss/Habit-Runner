@@ -3,48 +3,12 @@
 import * as React from "react"
 import { EnergyLevel, TodayItemDTO } from "@/types"
 
+import { isRhythmCheckInStatus } from "@/lib/domain/checkin"
 import { isTodoCompleted } from "@/lib/domain/dashboard"
 import { calendarDayOfWeek, getBrowserToday } from "@/lib/domain/date"
 import { sortWithinStatusGroup } from "@/lib/domain/item-order"
 import { triggerHaptic } from "@/lib/haptics"
-import {
-  formatLocalizedDate,
-  formatLocalizedDays,
-  useI18n,
-} from "@/lib/i18n"
-import type { QuoteItem } from "@/lib/quotes"
-
-const FALLBACK_QUOTES: Record<"zh" | "en", QuoteItem[]> = {
-  zh: [
-    {
-      quote: "每天一点，时间会放大。",
-      author: "Habit Runner",
-    },
-    {
-      quote: "千里之行，始于足下。",
-      author: "老子",
-    },
-  ],
-  en: [
-    {
-      quote: "A little every day, magnified over time.",
-      author: "Habit Runner",
-    },
-    {
-      quote: "What you do today can improve all your tomorrows.",
-      author: "Ralph Marston",
-    },
-  ],
-}
-
-function pickFallbackQuote(
-  locale: "zh" | "en",
-  excludeQuote?: string
-): QuoteItem {
-  const pool = FALLBACK_QUOTES[locale]
-  const candidate = pool.find((q) => q.quote !== excludeQuote)
-  return candidate || pool[0]
-}
+import { formatLocalizedDate, formatLocalizedDays, useI18n } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 import { Card } from "@/components/ui/card"
 import { toast } from "@/components/ui/use-toast"
@@ -56,128 +20,39 @@ interface TodayCompassCardProps {
   items: TodayItemDTO[]
   dailyEnergy?: EnergyLevel | null
   dateStr?: string
-  initialEnergy?: EnergyLevel | null
   initialNote?: string | null
   onEnergyChange?: (energy: EnergyLevel | null) => void
   embedded?: boolean
-  weeklyHabitItems?: TodayItemDTO[]
   streakBeforeToday?: number
   pendingLandIds?: Set<string>
   isCelebrationFused?: boolean
   todayCircleRef?: React.Ref<HTMLDivElement>
-  initialQuote?: QuoteItem
 }
 
 export function TodayCompassCard({
   items,
   dailyEnergy,
   dateStr,
-  initialEnergy,
   initialNote,
   onEnergyChange,
   embedded = false,
-  weeklyHabitItems,
   streakBeforeToday = 0,
   pendingLandIds,
   isCelebrationFused,
   todayCircleRef,
-  initialQuote,
 }: TodayCompassCardProps) {
   const { dict, format, locale } = useI18n()
-  const compassDict = (dict.dashboard as any).compass || {}
+  const compassDict = dict.dashboard.compass
 
   // Inline energy state
   const [energy, setEnergy] = React.useState<EnergyLevel | null>(
-    initialEnergy ?? dailyEnergy ?? null
+    dailyEnergy ?? null
   )
   const [isSavingEnergy, setIsSavingEnergy] = React.useState(false)
 
   React.useEffect(() => {
-    setEnergy(initialEnergy ?? dailyEnergy ?? null)
-  }, [initialEnergy, dailyEnergy])
-
-  // Daily Fuel quote state (always visible)
-  const quoteLocale = locale === "zh" ? "zh" : "en"
-  const [quote, setQuote] = React.useState<QuoteItem>(
-    () => initialQuote ?? pickFallbackQuote(quoteLocale)
-  )
-  const [isFading, setIsFading] = React.useState(false)
-  const [isRotating, setIsRotating] = React.useState(false)
-  const [isCopied, setIsCopied] = React.useState(false)
-  const shuffleTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(
-    null
-  )
-  const rotateTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(
-    null
-  )
-  const copyTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  React.useEffect(() => {
-    return () => {
-      if (shuffleTimerRef.current) clearTimeout(shuffleTimerRef.current)
-      if (rotateTimerRef.current) clearTimeout(rotateTimerRef.current)
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
-    }
-  }, [])
-
-  React.useEffect(() => {
-    if (initialQuote) {
-      setQuote(initialQuote)
-      return
-    }
-    setQuote(pickFallbackQuote(quoteLocale))
-  }, [initialQuote, dateStr, quoteLocale])
-
-  const handleShuffleQuote = () => {
-    setIsRotating(true)
-    setIsFading(true)
-    if (shuffleTimerRef.current) clearTimeout(shuffleTimerRef.current)
-    if (rotateTimerRef.current) clearTimeout(rotateTimerRef.current)
-    const currentQuoteText = quote?.quote
-    shuffleTimerRef.current = setTimeout(async () => {
-      try {
-        if (typeof fetch === "function") {
-          const params = new URLSearchParams({
-            locale: quoteLocale,
-            ...(currentQuoteText ? { exclude: currentQuoteText } : {}),
-          })
-          const res = await fetch(`/api/quotes/random?${params.toString()}`)
-          if (res.ok) {
-            const nextQuote = (await res.json()) as QuoteItem
-            if (nextQuote?.quote) {
-              setQuote(nextQuote)
-              setIsFading(false)
-              rotateTimerRef.current = setTimeout(
-                () => setIsRotating(false),
-                350
-              )
-              return
-            }
-          }
-        }
-      } catch {
-        // Fallback below if network or fetch is unavailable
-      }
-      setQuote((prev) => pickFallbackQuote(quoteLocale, prev?.quote))
-      setIsFading(false)
-      rotateTimerRef.current = setTimeout(() => setIsRotating(false), 350)
-    }, 150)
-  }
-
-  const handleCopyQuote = async () => {
-    if (!quote) return
-    try {
-      await navigator.clipboard.writeText(`"${quote.quote}" — ${quote.author}`)
-      setIsCopied(true)
-      toast({
-        title: compassDict.quoteCopied || "金句已复制到剪贴板",
-      })
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
-      copyTimerRef.current = setTimeout(() => setIsCopied(false), 2000)
-    } catch {
-      // ignore
-    }
-  }
+    setEnergy(dailyEnergy ?? null)
+  }, [dailyEnergy])
 
   const saveEnergy = async (nextEnergy: EnergyLevel) => {
     if (isSavingEnergy || nextEnergy === energy) return
@@ -211,13 +86,12 @@ export function TodayCompassCard({
 
   // Separate Habits from TODOs
   const habitItems = React.useMemo(
-    () =>
-      items.filter((i) => i.type === "HABIT" || i.type === "QUIT_HABIT"),
+    () => items.filter((i) => i.type === "HABIT" || i.type === "QUIT_HABIT"),
     [items]
   )
   const stripHabits = React.useMemo(
-    () => weeklyHabitItems ?? sortWithinStatusGroup(habitItems),
-    [weeklyHabitItems, habitItems]
+    () => sortWithinStatusGroup(habitItems),
+    [habitItems]
   )
   const totalHabitsCount = habitItems.length
 
@@ -256,21 +130,24 @@ export function TodayCompassCard({
     state = "IN_PROGRESS"
   }
 
+  const rhythmCompleted =
+    totalHabitsCount > 0 &&
+    habitItems.every((item) => isRhythmCheckInStatus(item.todayCheckIn?.status))
   const effectiveFused =
-    isCelebrationFused !== undefined
-      ? isCelebrationFused
-      : state === "COMPLETED" || state === "REST"
+    rhythmCompleted && (isCelebrationFused ?? !pendingLandIds?.size)
 
   const displayedStreak = streakBeforeToday + (effectiveFused ? 1 : 0)
 
   const headerTitle =
     state === "EMPTY"
       ? compassDict.titleEmpty
-      : effectiveFused && state === "REST"
-        ? compassDict.restTitle || compassDict.titleRest
-        : effectiveFused && state === "COMPLETED"
-          ? compassDict.allDoneTitle || compassDict.titleCompleted
-          : compassDict.todayTitle || "Today"
+      : state === "REST"
+        ? compassDict.restTitle
+        : state === "COMPLETED" && visibleCheckedCount === totalHabitsCount
+          ? rhythmCompleted
+            ? compassDict.allDoneTitle
+            : compassDict.titleCompleted
+          : compassDict.todayTitle
 
   const formattedTodayLabel = React.useMemo(
     () =>
@@ -285,7 +162,7 @@ export function TodayCompassCard({
 
   const progressRatioLabel =
     totalHabitsCount > 0
-      ? format(compassDict.doneRatio || "{checked} of {total} done", {
+      ? format(compassDict.doneRatio, {
           checked: visibleCheckedCount,
           total: totalHabitsCount,
         })
@@ -322,11 +199,7 @@ export function TodayCompassCard({
           <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm tabular-nums text-muted-foreground">
             <span>{formattedTodayLabel}</span>
             <span aria-hidden="true">·</span>
-            <span>{progressRatioLabel}</span>
-            <span aria-hidden="true">·</span>
-            <span className="text-xs text-muted-foreground">
-              {weekCountdownLabel}
-            </span>
+            <span aria-live="polite">{progressRatioLabel}</span>
           </p>
         </div>
 
@@ -336,7 +209,7 @@ export function TodayCompassCard({
               {effectiveFused ? (
                 <Icons.fireFill
                   aria-hidden="true"
-                  className="h-4 w-4 animate-flame-ignite text-orange-500"
+                  className="animate-flame-ignite h-4 w-4 text-orange-500"
                 />
               ) : (
                 <Icons.fire
@@ -346,7 +219,7 @@ export function TodayCompassCard({
               )}
               <span
                 key={displayedStreak}
-                className="animate-streak-tick-up text-lg font-semibold leading-none tabular-nums text-foreground"
+                className="animate-streak-tick-up text-lg font-semibold tabular-nums leading-none text-foreground"
               >
                 {formatLocalizedDays(displayedStreak, locale)}
               </span>
@@ -362,7 +235,6 @@ export function TodayCompassCard({
       <WeeklyProgressStrip
         habitItems={stripHabits}
         dateStr={effectiveDate}
-        locale={locale}
         pendingLandIds={pendingLandIds}
         isCelebrationFused={effectiveFused}
         isRestDay={state === "REST"}
@@ -376,7 +248,8 @@ export function TodayCompassCard({
           aria-label={compassDict.progressLabel}
           aria-valuemin={0}
           aria-valuemax={totalHabitsCount}
-          aria-valuenow={checkedInHabitsCount}
+          aria-valuenow={visibleCheckedCount}
+          aria-valuetext={progressRatioLabel}
           className="h-0.5 overflow-hidden rounded-full bg-border/40"
         >
           <div
@@ -393,14 +266,17 @@ export function TodayCompassCard({
         </div>
       )}
 
-      {pendingTodosCount > 0 && (
-        <p className="text-xs text-muted-foreground">
-          {format(compassDict.secondaryTodo, {
-            count: pendingTodosCount,
-            s: pendingTodosCount > 1 ? "s" : "",
-          })}
-        </p>
-      )}
+      <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        <span>{weekCountdownLabel}</span>
+        {pendingTodosCount > 0 && (
+          <span>
+            {format(compassDict.secondaryTodo, {
+              count: pendingTodosCount,
+              s: pendingTodosCount > 1 ? "s" : "",
+            })}
+          </span>
+        )}
+      </div>
 
       {/* Compact 4-pill Energy Segmented Control */}
       <div className="space-y-1.5">
@@ -427,7 +303,7 @@ export function TodayCompassCard({
         <div
           role="group"
           aria-labelledby="today-energy-label"
-          className="grid grid-cols-4 gap-1 rounded-xl bg-muted/60 p-1"
+          className="grid grid-cols-2 gap-1 rounded-xl bg-muted/60 p-1 min-[320px]:grid-cols-4"
         >
           {(["HIGH", "NORMAL", "LOW", "REST"] as EnergyLevel[]).map((level) => (
             <button
@@ -437,7 +313,7 @@ export function TodayCompassCard({
               disabled={isSavingEnergy}
               onClick={() => saveEnergy(level)}
               className={cn(
-                "min-h-10 rounded-lg px-1.5 py-1.5 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 sm:text-sm",
+                "min-h-11 rounded-lg px-1.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
                 energy === level
                   ? "bg-card text-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground"
@@ -450,64 +326,6 @@ export function TodayCompassCard({
               }
             </button>
           ))}
-        </div>
-      </div>
-
-      {/* Always-visible Daily Fuel quote block */}
-      <div className="rounded-2xl bg-muted/40 px-3 py-2.5 text-sm dark:bg-muted/30 sm:px-3.5 sm:py-3">
-        <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            <Icons.quotes
-              aria-hidden="true"
-              className="h-3.5 w-3.5 text-muted-foreground/80"
-            />
-            {compassDict.dailyWisdom}
-          </span>
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={handleCopyQuote}
-              title={compassDict.copyQuote}
-              aria-label={compassDict.copyQuote}
-              className="flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-background/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {isCopied ? (
-                <Icons.check
-                  aria-hidden="true"
-                  className="h-3.5 w-3.5 text-emerald-600"
-                />
-              ) : (
-                <Icons.copy aria-hidden="true" className="h-3.5 w-3.5" />
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={handleShuffleQuote}
-              title={compassDict.shuffleQuote}
-              aria-label={compassDict.shuffleQuote}
-              className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2.5 text-xs text-muted-foreground transition-colors hover:bg-background/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Icons.refresh
-                aria-hidden="true"
-                className={cn(
-                  "h-3.5 w-3.5 transition-transform motion-reduce:transition-none",
-                  isRotating && "rotate-180"
-                )}
-              />
-              {compassDict.shuffleQuote}
-            </button>
-          </div>
-        </div>
-        <div
-          className={cn(
-            "mt-1 transition-[opacity,transform] duration-300 ease-out motion-reduce:transform-none sm:mt-1.5",
-            isFading ? "-translate-y-0.5 opacity-0" : "translate-y-0 opacity-100"
-          )}
-        >
-          <blockquote className="text-[13.5px] leading-relaxed text-foreground/90">
-            “{quote.quote}”
-          </blockquote>
-          <p className="mt-1 text-xs text-muted-foreground">— {quote.author}</p>
         </div>
       </div>
     </div>

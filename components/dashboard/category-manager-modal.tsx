@@ -29,6 +29,7 @@ interface CategoryManagerModalProps {
   onOpenChange: (open: boolean) => void
   categories: Category[]
   onRefresh: () => void
+  getReturnFocus?: () => HTMLElement | null | undefined
 }
 
 const COLOR_PALETTE = [
@@ -46,6 +47,7 @@ export function CategoryManagerModal({
   onOpenChange,
   categories,
   onRefresh,
+  getReturnFocus,
 }: CategoryManagerModalProps) {
   const { dict, format, locale } = useI18n()
   const [newCatName, setNewCatName] = React.useState("")
@@ -147,7 +149,10 @@ export function CategoryManagerModal({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="bottom-0 top-auto flex max-h-[calc(100dvh-1rem)] w-full translate-y-0 flex-col overflow-hidden rounded-b-none rounded-t-2xl pb-[calc(1rem+env(safe-area-inset-bottom))] sm:bottom-auto sm:top-1/2 sm:w-[calc(100%-1rem)] sm:max-w-[420px] sm:-translate-y-1/2 sm:rounded-2xl sm:pb-6">
+        <DialogContent
+          getReturnFocus={getReturnFocus}
+          className="bottom-0 top-auto flex max-h-[calc(100dvh-1rem)] w-full translate-y-0 flex-col overflow-hidden rounded-b-none rounded-t-2xl pb-[calc(1rem+env(safe-area-inset-bottom))] sm:bottom-auto sm:top-1/2 sm:w-[calc(100%-1rem)] sm:max-w-[420px] sm:-translate-y-1/2 sm:rounded-2xl sm:pb-6"
+        >
           <DialogHeader>
             <DialogTitle>{dict.dashboard.categories.modalTitle}</DialogTitle>
             <DialogDescription>

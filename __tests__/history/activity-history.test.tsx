@@ -393,6 +393,9 @@ describe("Activity History Components", () => {
     expect(screen.getByText("每天晨跑 20 分钟")).toBeInTheDocument()
     expect(screen.getByText(/12\s*天/)).toBeInTheDocument()
     expect(screen.getByText(/48\s*次/)).toBeInTheDocument()
+    expect(screen.getByRole("img", { name: /本周节奏/ })).toHaveAccessibleName(
+      /8月22日.*充沛完成.*8月24日.*主动休整.*8月26日.*未记录.*8月27日.*已完成.*8月28日.*尚未到来/
+    )
   })
 
   test("renders CompletedTodosCard with completed tasks", () => {
