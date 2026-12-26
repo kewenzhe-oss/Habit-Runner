@@ -3,6 +3,7 @@
 import * as React from "react"
 import { TodayItemDTO } from "@/types"
 
+import { isHabitCompleteForToday } from "@/lib/domain/dashboard"
 import { getBrowserToday, getCalendarWeekDates } from "@/lib/domain/date"
 import { formatLocalizedDate, useI18n } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
@@ -271,7 +272,7 @@ function TodaySegmentedCircle({
 
   if (total > 8) {
     const completedCount = habitItems.filter(
-      (item) => Boolean(item.todayCheckIn) && !pendingLandIds?.has(item.id)
+      (item) => isHabitCompleteForToday(item) && !pendingLandIds?.has(item.id)
     ).length
     const radius = 15
     const circumference = 2 * Math.PI * radius
@@ -318,9 +319,12 @@ function TodaySegmentedCircle({
       <circle cx="20" cy="20" r="19" className="fill-muted/75" />
       {habitItems.map((item, idx) => {
         const isLanded =
-          Boolean(item.todayCheckIn) && !pendingLandIds?.has(item.id)
+          isHabitCompleteForToday(item) && !pendingLandIds?.has(item.id)
         if (!isLanded) return null
-        const fill = getWedgeFill(item.todayCheckIn?.status)
+        const fill = getWedgeFill(
+          item.todayCheckIn?.status ||
+            (item.isWeeklyTargetMet ? "COMPLETED" : undefined)
+        )
         if (total === 1) {
           return (
             <circle

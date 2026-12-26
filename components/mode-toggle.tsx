@@ -3,13 +3,15 @@
 import * as React from "react"
 import { useTheme } from "next-themes"
 
-import { useI18n } from "@/lib/i18n"
+import { getDictionary, useI18n, type Locale } from "@/lib/i18n"
 import { Button } from "@/components/ui/button"
 import { Icons } from "@/components/icons"
 
-export function ModeToggle() {
+export function ModeToggle({ locale: explicitLocale }: { locale?: Locale }) {
   const { theme, setTheme, resolvedTheme } = useTheme()
-  const { locale } = useI18n()
+  const i18n = useI18n()
+  const locale = explicitLocale ?? i18n.locale
+  const dict = explicitLocale ? getDictionary(explicitLocale) : i18n.dict
   const [mounted, setMounted] = React.useState(false)
 
   React.useEffect(() => {
@@ -21,14 +23,14 @@ export function ModeToggle() {
     setTheme(currentTheme === "dark" ? "light" : "dark")
   }
 
-  const fallbackLabel = locale === "zh" ? "切换外观主题" : "Toggle theme"
+  const fallbackLabel = dict.nav.actions.toggleTheme
 
   if (!mounted) {
     return (
       <Button
         variant="ghost"
         size="icon"
-        className="h-10 w-10 rounded-lg text-muted-foreground"
+        className="h-11 w-11 rounded-lg text-muted-foreground"
         aria-label={fallbackLabel}
       >
         <Icons.sun className="h-4 w-4" />
@@ -38,19 +40,15 @@ export function ModeToggle() {
 
   const isDark = (resolvedTheme || theme) === "dark"
   const label = isDark
-    ? locale === "zh"
-      ? "切换为明亮模式"
-      : "Switch to light mode"
-    : locale === "zh"
-      ? "切换为暗黑模式"
-      : "Switch to dark mode"
+    ? dict.nav.actions.switchToLight
+    : dict.nav.actions.switchToDark
 
   return (
     <Button
       variant="ghost"
       size="icon"
       onClick={toggleTheme}
-      className="h-10 w-10 rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+      className="h-11 w-11 rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
       title={label}
       aria-label={label}
     >

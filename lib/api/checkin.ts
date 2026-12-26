@@ -11,6 +11,7 @@ import {
   deriveHabitCheckIn,
   getHabitRecordingUnit,
   isRhythmCheckInStatus,
+  normalizeUnitType,
   type HabitCheckInInput,
 } from "@/lib/domain/checkin"
 import {
@@ -22,6 +23,7 @@ import { isFlexibleSchedule, isScheduledDate } from "@/lib/domain/schedule"
 
 type ItemStreakTarget = {
   createdAt: Date
+  type?: string | null
   frequencyDays?: string | null
   targetPerWeek?: number | null
 }
@@ -45,50 +47,67 @@ const EMPTY_STREAKS: StreakSummary = {
   maintainedDays: 0,
 }
 
-function computeMaintainedDays(
-  sortedDescCheckIns: CheckInRecordSlice[]
+export function computeMaintainedDays(
+  checkIns: CheckInRecordSlice[],
+  todayStr: string
 ): number {
+  const byDate = new Map(checkIns.map((checkIn) => [checkIn.date, checkIn]))
+  let cursor = todayStr
+
+  // The current day is still open. Start from yesterday when it has no record.
+  if (!byDate.has(cursor)) {
+    cursor = addCalendarDays(cursor, -1)
+  }
+
   let maintainedDays = 0
-  for (const c of sortedDescCheckIns) {
-    if (c.status === "KEPT") {
-      maintainedDays++
-    } else if (c.status === "LAPSED") {
-      break // current unbroken streak stops at first lapse
-    }
+  for (let index = 0; index < 120; index++) {
+    const checkIn = byDate.get(cursor)
+    if (!checkIn || checkIn.status !== "KEPT") break
+    maintainedDays++
+    cursor = addCalendarDays(cursor, -1)
   }
   return maintainedDays
 }
 
 function computeFlexibleStreaks(
-  sortedDescCheckIns: CheckInRecordSlice[],
+  checkIns: CheckInRecordSlice[],
+  todayStr: string,
+  targetPerWeek: number | null | undefined,
   maintainedDays: number
 ): StreakSummary {
   let actionStreak = 0
   let rhythmStreak = 0
   let longestActionStreak = 0
-  let currentRun = 0
-  let streakActive = true
-  let rhythmActive = true
+  const target = Math.min(7, Math.max(1, targetPerWeek || 4))
+  const byDate = new Map(checkIns.map((checkIn) => [checkIn.date, checkIn]))
+  const currentWeekStart = getCalendarWeekDates(todayStr)[0]
+  const earliestDate = addCalendarDays(todayStr, -119)
 
-  for (const checkIn of sortedDescCheckIns) {
-    if (checkIn.status === "COMPLETED" || checkIn.status === "KEPT") {
-      if (streakActive) actionStreak++
-      if (rhythmActive) rhythmStreak++
-      currentRun++
-      if (currentRun > longestActionStreak) longestActionStreak = currentRun
-    } else if (checkIn.status === "REST") {
-      if (rhythmActive) rhythmStreak++
-      currentRun = 0
-    } else {
-      streakActive = false
-      rhythmActive = false
-      currentRun = 0
+  for (let weekOffset = 0; weekOffset < 17; weekOffset++) {
+    const weekStart = addCalendarDays(currentWeekStart, weekOffset * -7)
+    if (weekStart < earliestDate) break
+
+    const weekDates = getCalendarWeekDates(weekStart)
+    let actionCount = 0
+    let restCount = 0
+
+    for (const date of weekDates) {
+      const status = byDate.get(date)?.status
+      if (status === "COMPLETED" || status === "KEPT") actionCount++
+      if (status === "REST") restCount++
     }
+
+    if (weekOffset > 0 && actionCount < target) break
+
+    actionStreak += actionCount
+    rhythmStreak += actionCount + restCount
+    longestActionStreak = Math.max(longestActionStreak, actionStreak)
   }
+
   return {
     actionStreak,
     rhythmStreak,
-    longestActionStreak: Math.max(longestActionStreak, actionStreak),
+    longestActionStreak,
     maintainedDays,
   }
 }
@@ -160,11 +179,16 @@ function computeItemStreaks(
   }
 
   const sortedDesc = [...checkIns].sort((a, b) => b.date.localeCompare(a.date))
-  const maintainedDays = computeMaintainedDays(sortedDesc)
+  const maintainedDays =
+    item.type === "QUIT_HABIT" ? computeMaintainedDays(sortedDesc, todayStr) : 0
 
-  // Flexible schedules are occurrence based: unplanned days do not create a false break.
   if (isFlexibleSchedule(item.frequencyDays)) {
-    return computeFlexibleStreaks(sortedDesc, maintainedDays)
+    return computeFlexibleStreaks(
+      sortedDesc,
+      todayStr,
+      item.targetPerWeek,
+      maintainedDays
+    )
   }
 
   return computeScheduledStreaks(item, checkInMap, todayStr, maintainedDays)
@@ -185,7 +209,12 @@ export async function calculateItemStreaks(
     ? preloaded.item
     : await db.item.findUnique({
         where: { id: itemId },
-        select: { createdAt: true, frequencyDays: true, targetPerWeek: true },
+        select: {
+          createdAt: true,
+          type: true,
+          frequencyDays: true,
+          targetPerWeek: true,
+        },
       })
   if (!item) {
     return { ...EMPTY_STREAKS }
@@ -250,8 +279,8 @@ async function recordCheckIn(
     actualAmount?: number | null
     completionRate?: number | null
     restReasonTag?: string | null
-    notes?: string
-    nextIntent?: string
+    notes?: string | null
+    nextIntent?: string | null
   }
 ) {
   return await db.checkIn.upsert({
@@ -263,14 +292,14 @@ async function recordCheckIn(
     },
     update: {
       status: data.status,
-      plannedEnergy: data.plannedEnergy,
-      actualEnergy: data.actualEnergy,
-      actionText: data.actionText,
-      actualAmount: data.actualAmount,
-      completionRate: data.completionRate,
-      restReasonTag: data.restReasonTag,
-      notes: data.notes,
-      nextIntent: data.nextIntent,
+      plannedEnergy: data.plannedEnergy ?? null,
+      actualEnergy: data.actualEnergy ?? null,
+      actionText: data.actionText ?? null,
+      actualAmount: data.actualAmount ?? null,
+      completionRate: data.completionRate ?? null,
+      restReasonTag: data.restReasonTag ?? null,
+      notes: data.notes ?? null,
+      nextIntent: data.nextIntent ?? null,
       updatedAt: new Date(),
     },
     create: {
@@ -323,6 +352,12 @@ export async function recordHabitCheckIn(
         ),
       }
     : item
+  if (
+    normalizeUnitType(metric.unitType) !== "BINARY" &&
+    input.actualAmount == null
+  ) {
+    throw new Error("Actual amount is required for measured habits")
+  }
   const checkIn = await recordCheckIn(
     userId,
     itemId,
@@ -543,6 +578,24 @@ function buildTodayItemDTO(
     item.toolLinks[0] ||
     null
 
+  const flexibleSchedule =
+    item.type === "HABIT" && isFlexibleSchedule(item.frequencyDays)
+  const weeklyTarget = flexibleSchedule
+    ? Math.min(7, Math.max(1, item.targetPerWeek || 4))
+    : null
+  const weeklyCompletedCount = flexibleSchedule
+    ? weekDates.reduce((count, date) => {
+        const status = recentCheckInMap.get(`${item.id}_${date}`)?.status
+        return status === "COMPLETED" || status === "KEPT" ? count + 1 : count
+      }, 0)
+    : null
+  const isWeeklyTargetMet =
+    weeklyTarget != null &&
+    weeklyCompletedCount != null &&
+    weeklyCompletedCount >= weeklyTarget
+  const isScheduledToday =
+    item.type !== "HABIT" || flexibleSchedule || isScheduledDate(dateStr, item)
+
   const streaks = computeItemStreaks(
     item,
     item120CheckInsMap.get(item.id) || [],
@@ -580,6 +633,12 @@ function buildTodayItemDTO(
     unitType: item.unitType || null,
     targetAmount: item.targetAmount || null,
     unitLabel: item.unitLabel || null,
+    frequencyDays: item.frequencyDays,
+    targetPerWeek: item.targetPerWeek,
+    isScheduledToday,
+    weeklyCompletedCount,
+    weeklyTarget,
+    isWeeklyTargetMet,
     recommendedAction,
     actionPresets: item.actionPresets,
     recommendedTool: matchingTool,
@@ -592,9 +651,9 @@ function buildTodayItemDTO(
           status: checkIn.status as CheckInStatus,
           actualEnergy: checkIn.actualEnergy as EnergyLevel,
           actionText: checkIn.actionText,
-          actualAmount: checkIn.actualAmount || null,
-          completionRate: checkIn.completionRate || null,
-          restReasonTag: checkIn.restReasonTag || null,
+          actualAmount: checkIn.actualAmount ?? null,
+          completionRate: checkIn.completionRate ?? null,
+          restReasonTag: checkIn.restReasonTag ?? null,
           notes: checkIn.notes,
           nextIntent: checkIn.nextIntent || null,
         }
@@ -725,6 +784,7 @@ export async function getTodayDashboardData(
       getUserItems(userId, {
         status: ["ACTIVE", "COMPLETED"],
         includeCheckInCount: false,
+        completedTodoRange: { from: mondayStr, to: sundayStr },
       }),
       db.checkIn.findMany({
         where: {

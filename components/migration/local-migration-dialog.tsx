@@ -8,8 +8,8 @@ import {
   ConflictItemAnalysis,
   MigrationPlan,
 } from "@/lib/migration/conflict-resolver"
-import { MigrationAction } from "@/lib/validations/migration"
 import { cn } from "@/lib/utils"
+import { MigrationAction } from "@/lib/validations/migration"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -19,8 +19,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { Icons } from "@/components/icons"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { Icons } from "@/components/icons"
 
 interface LocalMigrationDialogProps {
   open: boolean
@@ -43,24 +43,24 @@ interface LocalMigrationDialogProps {
   onKeepLocalBackup: () => void
 }
 
-function getItemTypeBadge(type: ItemType) {
+function getItemTypeBadge(type: ItemType, migDict: any) {
   switch (type) {
     case "HABIT":
       return (
         <span className="inline-flex items-center rounded-md bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-          日常习惯
+          {migDict.typeHabit}
         </span>
       )
     case "QUIT_HABIT":
       return (
         <span className="inline-flex items-center rounded-md bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
-          行为戒除
+          {migDict.typeQuitHabit}
         </span>
       )
     case "TODO":
       return (
         <span className="inline-flex items-center rounded-md bg-blue-500/10 px-2 py-0.5 text-[11px] font-medium text-blue-600 dark:text-blue-400">
-          单次待办
+          {migDict.typeTodo}
         </span>
       )
   }
@@ -82,12 +82,12 @@ export function LocalMigrationDialog({
   onCleanLocalData,
   onKeepLocalBackup,
 }: LocalMigrationDialogProps) {
-  const { dict, format, locale } = useI18n()
+  const { dict, format } = useI18n()
   const migDict = dict.dashboard.migration
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[88vh] max-w-2xl flex flex-col p-0 sm:max-h-[85vh]">
+      <DialogContent className="flex max-h-[88vh] max-w-2xl flex-col p-0 sm:max-h-[85vh]">
         <DialogHeader className="border-b px-6 py-4">
           <DialogTitle className="text-base font-semibold text-foreground">
             {migDict.modalTitle}
@@ -115,7 +115,7 @@ export function LocalMigrationDialog({
               {migDict.merging}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              请稍候，正在将数据同步写入云端数据库...
+              {migDict.mergingDescription}
             </p>
           </div>
         )}
@@ -184,7 +184,9 @@ export function LocalMigrationDialog({
 
                   <div className="space-y-2">
                     <span className="text-xs font-semibold text-muted-foreground">
-                      待同步事项清单（共 {migrationPlan.analyses.length} 项）
+                      {format(migDict.pendingItemsTitle, {
+                        count: migrationPlan.analyses.length,
+                      })}
                     </span>
                     <div className="divide-y rounded-lg border">
                       {migrationPlan.analyses.map((analysis) => (
@@ -193,7 +195,10 @@ export function LocalMigrationDialog({
                           className="flex items-center justify-between p-3"
                         >
                           <div className="flex items-center gap-2">
-                            {getItemTypeBadge(analysis.localItem.payload.type)}
+                            {getItemTypeBadge(
+                              analysis.localItem.payload.type,
+                              migDict
+                            )}
                             <span className="text-xs font-medium text-foreground">
                               {analysis.localItem.payload.title}
                             </span>
@@ -201,9 +206,11 @@ export function LocalMigrationDialog({
                           <span className="text-[11px] text-muted-foreground">
                             {analysis.localItem.payload.targetAmount
                               ? `${analysis.localItem.payload.targetAmount} ${
-                                  analysis.localItem.payload.unitLabel || "次"
+                                  analysis.localItem.payload.unitLabel ||
+                                  migDict.timesUnit ||
+                                  ""
                                 }`
-                              : "标准记录"}
+                              : migDict.standardRecord}
                           </span>
                         </div>
                       ))}
@@ -231,7 +238,7 @@ export function LocalMigrationDialog({
                         size="sm"
                         variant="outline"
                         onClick={() => onBatchResolve("keep_both")}
-                        className="h-7 text-[11px]"
+                        className="min-h-11 text-[11px]"
                       >
                         {migDict.batchKeepBoth}
                       </Button>
@@ -240,7 +247,7 @@ export function LocalMigrationDialog({
                         size="sm"
                         variant="ghost"
                         onClick={() => onBatchResolve("overwrite")}
-                        className="h-7 text-[11px]"
+                        className="min-h-11 text-[11px]"
                       >
                         {migDict.batchOverwrite}
                       </Button>
@@ -249,7 +256,7 @@ export function LocalMigrationDialog({
                         size="sm"
                         variant="ghost"
                         onClick={() => onBatchResolve("keep_cloud")}
-                        className="h-7 text-[11px]"
+                        className="min-h-11 text-[11px]"
                       >
                         {migDict.batchKeepCloud}
                       </Button>
@@ -264,8 +271,8 @@ export function LocalMigrationDialog({
                         <ConflictItemCard
                           key={analysis.localId}
                           analysis={analysis}
-                          locale={locale}
                           migDict={migDict}
+                          format={format}
                           onSelectAction={(action) =>
                             onUpdateItemAction(analysis.localId, action)
                           }
@@ -277,8 +284,9 @@ export function LocalMigrationDialog({
                   {/* Non-conflicting list note */}
                   {migrationPlan.localOnlyCount > 0 && (
                     <div className="rounded-md bg-muted/40 px-3 py-2 text-[11px] text-muted-foreground">
-                      💡 另有 {migrationPlan.localOnlyCount}{" "}
-                      条本地独有事项将直接作为新记录合并。
+                      {format(migDict.localOnlyNote, {
+                        count: migrationPlan.localOnlyCount,
+                      })}
                     </div>
                   )}
                 </div>
@@ -313,76 +321,101 @@ export function LocalMigrationDialog({
 
 interface ConflictItemCardProps {
   analysis: ConflictItemAnalysis
-  locale: string
   migDict: any
+  format: (template: string, params?: Record<string, string | number>) => string
   onSelectAction: (action: MigrationAction) => void
 }
 
 function ConflictItemCard({
   analysis,
-  locale,
   migDict,
+  format,
   onSelectAction,
 }: ConflictItemCardProps) {
   const local = analysis.localItem.payload
   const cloud = analysis.cloudItem
 
   return (
-    <div className="rounded-lg border border-border bg-card p-4 space-y-3">
+    <div className="space-y-3 rounded-lg border border-border bg-card p-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          {getItemTypeBadge(local.type)}
+          {getItemTypeBadge(local.type, migDict)}
           <span className="text-xs font-semibold text-foreground">
             {local.title}
           </span>
         </div>
-        <span className="text-[10px] text-muted-foreground">内容存在差异</span>
+        <span className="text-[10px] text-muted-foreground">
+          {migDict.contentDiffers}
+        </span>
       </div>
 
       {/* Difference comparison grid */}
       <div className="grid grid-cols-2 gap-3 text-xs">
-        <div className="rounded-md border border-border/80 bg-muted/20 p-2.5 space-y-1.5">
+        <div className="space-y-1.5 rounded-md border border-border/80 bg-muted/20 p-2.5">
           <div className="flex items-center justify-between text-[11px] font-semibold text-muted-foreground">
             <span>☁️ {migDict.cloudVersion}</span>
           </div>
           <div className="space-y-1 text-[11px] text-foreground">
             <p>
-              目标量:{" "}
+              {migDict.targetAmountLabel}:{" "}
               {cloud?.targetAmount
                 ? `${cloud.targetAmount} ${cloud.unitLabel || ""}`
-                : "未指定"}
+                : migDict.notSpecified}
             </p>
-            {cloud?.frequencyDays && <p>频次: {cloud.frequencyDays}</p>}
-            {cloud?.whyPrompt && <p className="truncate">初衷: {cloud.whyPrompt}</p>}
+            {cloud?.frequencyDays && (
+              <p>
+                {migDict.frequencyLabel}: {cloud.frequencyDays}
+              </p>
+            )}
+            {cloud?.whyPrompt && (
+              <p className="truncate">
+                {migDict.whyLabel}: {cloud.whyPrompt}
+              </p>
+            )}
           </div>
         </div>
 
-        <div className="rounded-md border border-primary/20 bg-primary/5 p-2.5 space-y-1.5">
+        <div className="space-y-1.5 rounded-md border border-primary/20 bg-primary/5 p-2.5">
           <div className="flex items-center justify-between text-[11px] font-semibold text-primary">
             <span>💻 {migDict.localVersion}</span>
           </div>
           <div className="space-y-1 text-[11px] text-foreground">
             <p>
-              目标量:{" "}
+              {migDict.targetAmountLabel}:{" "}
               {local.targetAmount
                 ? `${local.targetAmount} ${local.unitLabel || ""}`
-                : "未指定"}
+                : migDict.notSpecified}
             </p>
-            {local.frequencyDays && <p>频次: {local.frequencyDays}</p>}
-            {local.whyPrompt && <p className="truncate">初衷: {local.whyPrompt}</p>}
+            {local.frequencyDays && (
+              <p>
+                {migDict.frequencyLabel}: {local.frequencyDays}
+              </p>
+            )}
+            {local.whyPrompt && (
+              <p className="truncate">
+                {migDict.whyLabel}: {local.whyPrompt}
+              </p>
+            )}
           </div>
         </div>
       </div>
 
       {/* Action Selection Buttons */}
-      <div className="flex flex-wrap items-center gap-1.5 pt-1">
+      <div
+        role="group"
+        aria-label={format(migDict.conflictChoiceLabel, {
+          title: local.title,
+        })}
+        className="flex flex-wrap items-center gap-1.5 pt-1"
+      >
         <button
           type="button"
+          aria-pressed={analysis.selectedAction === "skip"}
           onClick={() => onSelectAction("skip")}
           className={cn(
-            "rounded-md border px-2.5 py-1 text-xs font-medium transition-all",
+            "min-h-11 rounded-md border px-3 py-2 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             analysis.selectedAction === "skip"
-              ? "border-primary bg-primary text-primary-foreground font-semibold"
+              ? "border-primary bg-primary font-semibold text-primary-foreground"
               : "border-border text-muted-foreground hover:bg-muted"
           )}
         >
@@ -391,11 +424,12 @@ function ConflictItemCard({
 
         <button
           type="button"
+          aria-pressed={analysis.selectedAction === "overwrite"}
           onClick={() => onSelectAction("overwrite")}
           className={cn(
-            "rounded-md border px-2.5 py-1 text-xs font-medium transition-all",
+            "min-h-11 rounded-md border px-3 py-2 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             analysis.selectedAction === "overwrite"
-              ? "border-primary bg-primary text-primary-foreground font-semibold"
+              ? "border-primary bg-primary font-semibold text-primary-foreground"
               : "border-border text-muted-foreground hover:bg-muted"
           )}
         >
@@ -404,11 +438,12 @@ function ConflictItemCard({
 
         <button
           type="button"
+          aria-pressed={analysis.selectedAction === "keep_both"}
           onClick={() => onSelectAction("keep_both")}
           className={cn(
-            "rounded-md border px-2.5 py-1 text-xs font-medium transition-all",
+            "min-h-11 rounded-md border px-3 py-2 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             analysis.selectedAction === "keep_both"
-              ? "border-primary bg-primary text-primary-foreground font-semibold"
+              ? "border-primary bg-primary font-semibold text-primary-foreground"
               : "border-border text-muted-foreground hover:bg-muted"
           )}
         >

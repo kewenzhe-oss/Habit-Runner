@@ -1,5 +1,7 @@
 import type { EnergyLevel, TodayItemDTO } from "@/types"
 
+import { isRhythmCheckInStatus } from "@/lib/domain/checkin"
+
 export type DashboardItemPatch = Partial<TodayItemDTO> | null
 export type MutateDashboardItem = (
   item: TodayItemDTO,
@@ -12,6 +14,29 @@ export function isTodoCompleted(item: TodayItemDTO) {
     item.status === "COMPLETED" ||
     ((item.todoRecurrence === "WEEKLY" || item.todoRecurrence === "MONTHLY") &&
       item.todayCheckIn?.status === "COMPLETED")
+  )
+}
+
+export function isHabitCompleteForToday(item: TodayItemDTO) {
+  return (
+    isRhythmCheckInStatus(item.todayCheckIn?.status) ||
+    Boolean(item.isWeeklyTargetMet && item.weeklyTarget != null)
+  )
+}
+
+export function isHabitRecordedForToday(item: TodayItemDTO) {
+  return (
+    Boolean(item.todayCheckIn) ||
+    Boolean(item.isWeeklyTargetMet && item.weeklyTarget != null)
+  )
+}
+
+export function isHabitInTodayFocus(item: TodayItemDTO) {
+  return (
+    item.type === "QUIT_HABIT" ||
+    Boolean(item.todayCheckIn) ||
+    Boolean(item.isWeeklyTargetMet) ||
+    item.isScheduledToday !== false
   )
 }
 
@@ -63,9 +88,7 @@ export function clearCheckInPatch(
     todayCheckIn: null,
     updatedAt: new Date().toISOString(),
     recent7Days: item.recent7Days?.map((day) =>
-      day.date === date
-        ? { ...day, status: null, actualEnergy: null }
-        : day
+      day.date === date ? { ...day, status: null, actualEnergy: null } : day
     ),
     ...streaks,
   }

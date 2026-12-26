@@ -9,12 +9,13 @@ import {
 } from "@prisma/client"
 
 import { db } from "@/lib/db"
+import { BACKUP_LIMITS } from "@/lib/validations/data-sync"
 
 const ITEM_CREATE_CHUNK_SIZE = 10
 const BULK_INSERT_CHUNK_SIZE = 1000
 
 export interface UserBackupData {
-  version: "1.0"
+  version: "1.0" | "1.1"
   exportedAt: string
   userEmail: string
   categories: Array<{
@@ -24,6 +25,8 @@ export interface UserBackupData {
     sortOrder?: number
   }>
   items: Array<{
+    itemRef?: string
+    sourceId?: string | null
     title: string
     whyPrompt?: string | null
     type: ItemType
@@ -43,6 +46,9 @@ export interface UserBackupData {
     todoRecurrence?: string | null
     sortOrder?: number
     colorCode?: string | null
+    createdAt?: string
+    updatedAt?: string
+    archivedAt?: string | null
     actionPresets?: Array<{
       energyLevel: EnergyLevel
       actionText: string
@@ -57,7 +63,8 @@ export interface UserBackupData {
     }>
   }>
   checkIns: Array<{
-    itemTitle: string
+    itemRef?: string
+    itemTitle?: string
     itemType?: ItemType
     date: string
     status: CheckInStatus
@@ -69,6 +76,8 @@ export interface UserBackupData {
     restReasonTag?: string | null
     notes?: string | null
     nextIntent?: string | null
+    createdAt?: string
+    updatedAt?: string
   }>
   dailyEnergyStates: Array<{
     date: string
@@ -78,6 +87,20 @@ export interface UserBackupData {
 }
 
 type DbClient = Prisma.TransactionClient | typeof db
+
+export class BackupTooLargeError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = "BackupTooLargeError"
+  }
+}
+
+export class BackupImportError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = "BackupImportError"
+  }
+}
 
 export async function exportUserData(userId: string): Promise<UserBackupData> {
   const user = await db.user.findUnique({
@@ -105,8 +128,23 @@ export async function exportUserData(userId: string): Promise<UserBackupData> {
     throw new Error("User not found")
   }
 
-  return {
-    version: "1.0",
+  if (
+    user.items.length > BACKUP_LIMITS.items ||
+    user.checkIns.length > BACKUP_LIMITS.checkIns ||
+    user.categories.length > BACKUP_LIMITS.categories ||
+    user.dailyEnergyStates.length > BACKUP_LIMITS.dailyEnergyStates
+  ) {
+    throw new BackupTooLargeError(
+      "Backup exceeds the supported item or history limit"
+    )
+  }
+
+  const itemRefById = new Map(
+    user.items.map((item) => [item.id, item.sourceId || item.id])
+  )
+
+  const backup: UserBackupData = {
+    version: "1.1",
     exportedAt: new Date().toISOString(),
     userEmail: user.email || "",
     categories: user.categories.map((c) => ({
@@ -116,6 +154,8 @@ export async function exportUserData(userId: string): Promise<UserBackupData> {
       sortOrder: c.sortOrder,
     })),
     items: user.items.map((i) => ({
+      itemRef: itemRefById.get(i.id),
+      sourceId: i.sourceId,
       title: i.title,
       whyPrompt: i.whyPrompt,
       type: i.type,
@@ -135,6 +175,9 @@ export async function exportUserData(userId: string): Promise<UserBackupData> {
       todoRecurrence: i.todoRecurrence,
       sortOrder: i.sortOrder,
       colorCode: i.colorCode,
+      createdAt: i.createdAt.toISOString(),
+      updatedAt: i.updatedAt.toISOString(),
+      archivedAt: i.archivedAt?.toISOString() ?? null,
       actionPresets: i.actionPresets.map((ap) => ({
         energyLevel: ap.energyLevel,
         actionText: ap.actionText,
@@ -149,6 +192,7 @@ export async function exportUserData(userId: string): Promise<UserBackupData> {
       })),
     })),
     checkIns: user.checkIns.map((ci) => ({
+      itemRef: itemRefById.get(ci.itemId),
       itemTitle: ci.item.title,
       itemType: ci.item.type,
       date: ci.date,
@@ -161,6 +205,8 @@ export async function exportUserData(userId: string): Promise<UserBackupData> {
       restReasonTag: ci.restReasonTag,
       notes: ci.notes,
       nextIntent: ci.nextIntent,
+      createdAt: ci.createdAt.toISOString(),
+      updatedAt: ci.updatedAt.toISOString(),
     })),
     dailyEnergyStates: user.dailyEnergyStates.map((de) => ({
       date: de.date,
@@ -168,6 +214,14 @@ export async function exportUserData(userId: string): Promise<UserBackupData> {
       note: de.note,
     })),
   }
+
+  if (Buffer.byteLength(JSON.stringify(backup), "utf8") > BACKUP_LIMITS.bytes) {
+    throw new BackupTooLargeError(
+      "Backup exceeds the supported download size. Export a smaller date range before retrying."
+    )
+  }
+
+  return backup
 }
 
 async function importCategories(
@@ -221,53 +275,95 @@ async function importCategories(
   return categoryMap
 }
 
+class UniqueLookup {
+  private readonly values = new Map<string, string>()
+  private readonly ambiguous = new Set<string>()
+
+  add(key: string, value: string) {
+    if (this.ambiguous.has(key)) return
+    const existing = this.values.get(key)
+    if (existing && existing !== value) {
+      this.values.delete(key)
+      this.ambiguous.add(key)
+      return
+    }
+    this.values.set(key, value)
+  }
+
+  get(key: string): string | undefined {
+    return this.ambiguous.has(key) ? undefined : this.values.get(key)
+  }
+}
+
 async function importItems(
   tx: DbClient,
   userId: string,
   items: UserBackupData["items"],
   categoryMap: Map<string, string>
 ): Promise<{
-  typedItemIdMap: Map<string, string>
-  titleFallbackMap: Map<string, string>
+  itemRefMap: Map<string, string>
+  typedItemLookup: UniqueLookup
+  titleLookup: UniqueLookup
   itemsImported: number
 }> {
   const existingItems = await tx.item.findMany({
     where: { userId },
-    select: { id: true, title: true, type: true },
+    select: { id: true, title: true, type: true, sourceId: true },
   })
-  const existingMap = new Map(
-    existingItems.map((i) => [`${i.type}::${i.title}`, i.id])
+  const existingById = new Map(existingItems.map((item) => [item.id, item.id]))
+  const existingBySourceId = new Map(
+    existingItems.flatMap((item) =>
+      item.sourceId ? [[item.sourceId, item.id] as const] : []
+    )
   )
-  const typedItemIdMap = new Map<string, string>()
-  const titleFallbackMap = new Map<string, string>()
-  const itemsToCreate: UserBackupData["items"] = []
-
-  for (const item of items) {
-    const key = `${item.type}::${item.title}`
-    const existingId = existingMap.get(key)
-    if (existingId) {
-      typedItemIdMap.set(key, existingId)
-      if (!titleFallbackMap.has(item.title)) {
-        titleFallbackMap.set(item.title, existingId)
-      }
-    } else {
-      existingMap.set(key, "__pending__")
-      itemsToCreate.push(item)
-    }
+  const typedItemLookup = new UniqueLookup()
+  const titleLookup = new UniqueLookup()
+  for (const item of existingItems) {
+    typedItemLookup.add(`${item.type}::${item.title}`, item.id)
+    titleLookup.add(item.title, item.id)
   }
 
-  const createdItems: Array<{ id: string; title: string; type?: ItemType }> = []
+  const itemRefMap = new Map<string, string>()
+  const itemsToCreate: Array<{
+    input: UserBackupData["items"][number]
+    sourceId: string | null
+  }> = []
+
+  for (const item of items) {
+    const stableMatch =
+      (item.sourceId ? existingBySourceId.get(item.sourceId) : undefined) ||
+      (item.itemRef ? existingById.get(item.itemRef) : undefined)
+    const legacyMatch =
+      !item.itemRef && !item.sourceId
+        ? typedItemLookup.get(`${item.type}::${item.title}`)
+        : undefined
+    const matchedId = stableMatch || legacyMatch
+
+    if (matchedId) {
+      if (item.itemRef) itemRefMap.set(item.itemRef, matchedId)
+      continue
+    }
+
+    itemsToCreate.push({
+      input: item,
+      sourceId:
+        item.sourceId || (item.itemRef ? `backup:${item.itemRef}` : null),
+    })
+  }
+
+  const createdItems: Array<{ id: string; title: string; type: ItemType }> = []
   for (let i = 0; i < itemsToCreate.length; i += ITEM_CREATE_CHUNK_SIZE) {
     const chunk = itemsToCreate.slice(i, i + ITEM_CREATE_CHUNK_SIZE)
     const batchCreated = await Promise.all(
-      chunk.map((item) => {
+      chunk.map(({ input: item, sourceId }) => {
         const resolvedCategoryId = item.customCategory
-          ? (categoryMap.get(item.customCategory) ?? null)
+          ? categoryMap.get(item.customCategory) ?? null
           : null
 
         return tx.item.create({
           data: {
             userId,
+            sourceId,
             categoryId: resolvedCategoryId,
             title: item.title,
             whyPrompt: item.whyPrompt,
@@ -288,6 +384,9 @@ async function importItems(
             todoRecurrence: item.todoRecurrence,
             sortOrder: item.sortOrder ?? 0,
             colorCode: item.colorCode,
+            createdAt: item.createdAt ? new Date(item.createdAt) : undefined,
+            updatedAt: item.updatedAt ? new Date(item.updatedAt) : undefined,
+            archivedAt: item.archivedAt ? new Date(item.archivedAt) : undefined,
             actionPresets: {
               create: (item.actionPresets || []).map((ap) => ({
                 energyLevel: ap.energyLevel,
@@ -317,18 +416,17 @@ async function importItems(
 
   for (let i = 0; i < createdItems.length; i++) {
     const created = createdItems[i]
-    const resolvedType = created.type || itemsToCreate[i]?.type
-    if (resolvedType) {
-      typedItemIdMap.set(`${resolvedType}::${created.title}`, created.id)
-    }
-    if (!titleFallbackMap.has(created.title)) {
-      titleFallbackMap.set(created.title, created.id)
-    }
+    const itemInput = itemsToCreate[i]?.input
+    if (!itemInput) continue
+    if (itemInput.itemRef) itemRefMap.set(itemInput.itemRef, created.id)
+    typedItemLookup.add(`${created.type}::${created.title}`, created.id)
+    titleLookup.add(created.title, created.id)
   }
 
   return {
-    typedItemIdMap,
-    titleFallbackMap,
+    itemRefMap,
+    typedItemLookup,
+    titleLookup,
     itemsImported: createdItems.length,
   }
 }
@@ -337,31 +435,49 @@ async function importCheckIns(
   tx: DbClient,
   userId: string,
   checkIns: UserBackupData["checkIns"],
-  typedItemIdMap: Map<string, string>,
-  titleFallbackMap: Map<string, string>
+  itemRefMap: Map<string, string>,
+  typedItemLookup: UniqueLookup,
+  titleLookup: UniqueLookup
 ): Promise<number> {
-  const rows = checkIns.flatMap((checkIn) => {
-    const targetItemId = checkIn.itemType
-      ? typedItemIdMap.get(`${checkIn.itemType}::${checkIn.itemTitle}`)
-      : titleFallbackMap.get(checkIn.itemTitle)
-    if (!targetItemId) return []
-    return [
-      {
-        userId,
-        itemId: targetItemId,
-        date: checkIn.date,
-        status: checkIn.status,
-        plannedEnergy: checkIn.plannedEnergy,
-        actualEnergy: checkIn.actualEnergy,
-        actionText: checkIn.actionText,
-        actualAmount: checkIn.actualAmount,
-        completionRate: checkIn.completionRate,
-        restReasonTag: checkIn.restReasonTag,
-        notes: checkIn.notes,
-        nextIntent: checkIn.nextIntent,
-      },
-    ]
-  })
+  const rows: Prisma.CheckInCreateManyInput[] = []
+  const unresolved: string[] = []
+  for (const checkIn of checkIns) {
+    const targetItemId = checkIn.itemRef
+      ? itemRefMap.get(checkIn.itemRef)
+      : checkIn.itemType && checkIn.itemTitle
+        ? typedItemLookup.get(`${checkIn.itemType}::${checkIn.itemTitle}`)
+        : checkIn.itemTitle
+          ? titleLookup.get(checkIn.itemTitle)
+          : undefined
+    if (!targetItemId) {
+      unresolved.push(checkIn.itemRef || checkIn.itemTitle || "(unknown item)")
+      continue
+    }
+    rows.push({
+      userId,
+      itemId: targetItemId,
+      date: checkIn.date,
+      status: checkIn.status,
+      plannedEnergy: checkIn.plannedEnergy,
+      actualEnergy: checkIn.actualEnergy,
+      actionText: checkIn.actionText,
+      actualAmount: checkIn.actualAmount,
+      completionRate: checkIn.completionRate,
+      restReasonTag: checkIn.restReasonTag,
+      notes: checkIn.notes,
+      nextIntent: checkIn.nextIntent,
+      createdAt: checkIn.createdAt ? new Date(checkIn.createdAt) : undefined,
+      updatedAt: checkIn.updatedAt ? new Date(checkIn.updatedAt) : undefined,
+    })
+  }
+
+  if (unresolved.length > 0) {
+    throw new BackupImportError(
+      `Check-ins could not be matched to a unique item: ${unresolved
+        .slice(0, 5)
+        .join(", ")}`
+    )
+  }
 
   if (rows.length === 0) return 0
 
@@ -410,21 +526,18 @@ export async function importUserData(
         backup.categories || []
       )
 
-      const { typedItemIdMap, titleFallbackMap, itemsImported } =
+      const { itemRefMap, typedItemLookup, titleLookup, itemsImported } =
         await importItems(tx, userId, backup.items || [], categoryMap)
 
       const checkInsImported = await importCheckIns(
         tx,
         userId,
         backup.checkIns || [],
-        typedItemIdMap,
-        titleFallbackMap
+        itemRefMap,
+        typedItemLookup,
+        titleLookup
       )
-      await importDailyEnergyStates(
-        tx,
-        userId,
-        backup.dailyEnergyStates || []
-      )
+      await importDailyEnergyStates(tx, userId, backup.dailyEnergyStates || [])
 
       return { itemsImported, checkInsImported }
     },

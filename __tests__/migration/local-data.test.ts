@@ -9,9 +9,11 @@ import {
   LOCAL_CHECKINS_KEY,
   LOCAL_ITEMS_KEY,
   markMigrationCompleted,
+  MIGRATION_DISMISSAL_TTL_MS,
   PENDING_NEW_ITEM_KEY,
   saveLocalItem,
 } from "@/lib/migration/local-data"
+import { PENDING_NEW_ITEM_TTL_MS } from "@/lib/pending-new-item"
 
 describe("local-data manager", () => {
   beforeEach(() => {
@@ -19,13 +21,14 @@ describe("local-data manager", () => {
   })
 
   it("reads pending draft and local item list correctly", () => {
+    const now = Date.now()
     // 1. Save draft item
     localStorage.setItem(
       PENDING_NEW_ITEM_KEY,
       JSON.stringify({
         version: 1,
-        createdAt: 1000,
-        expiresAt: 50000,
+        createdAt: now,
+        expiresAt: now + PENDING_NEW_ITEM_TTL_MS,
         payload: {
           title: "早起喝水",
           type: "HABIT",
@@ -114,15 +117,59 @@ describe("local-data manager", () => {
     expect(isMigrationEligible("other@example.com", localStorage)).toBe(true)
   })
 
+  it("reminds again after the migration dismissal expires", () => {
+    const userEmail = "test@example.com"
+    const now = Date.now()
+    const nowSpy = jest.spyOn(Date, "now").mockReturnValue(now)
+
+    saveLocalItem({ title: "每日冥想", type: "HABIT" }, localStorage)
+    dismissMigration(userEmail, localStorage)
+    expect(isMigrationEligible(userEmail, localStorage)).toBe(false)
+
+    nowSpy.mockReturnValue(now + MIGRATION_DISMISSAL_TTL_MS + 1)
+    expect(isMigrationEligible(userEmail, localStorage)).toBe(true)
+
+    nowSpy.mockRestore()
+  })
+
+  it("creates stable legacy IDs that do not collide for different local items", () => {
+    localStorage.setItem(
+      LOCAL_ITEMS_KEY,
+      JSON.stringify([
+        {
+          payload: { title: "阅读", type: "HABIT" },
+          createdAt: 1000,
+        },
+      ])
+    )
+    const firstId = getPendingLocalData(localStorage)[0]?.localId
+    expect(getPendingLocalData(localStorage)[0]?.localId).toBe(firstId)
+
+    localStorage.setItem(
+      LOCAL_ITEMS_KEY,
+      JSON.stringify([
+        {
+          payload: { title: "散步", type: "HABIT" },
+          createdAt: 1000,
+        },
+      ])
+    )
+    const secondId = getPendingLocalData(localStorage)[0]?.localId
+
+    expect(secondId).toBeTruthy()
+    expect(secondId).not.toBe(firstId)
+  })
+
   it("marks migration as completed and cleans up draft keys", () => {
     const userEmail = "test@example.com"
+    const now = Date.now()
 
     localStorage.setItem(
       PENDING_NEW_ITEM_KEY,
       JSON.stringify({
         version: 1,
-        createdAt: 1000,
-        expiresAt: 50000,
+        createdAt: now,
+        expiresAt: now + PENDING_NEW_ITEM_TTL_MS,
         payload: { title: "临时草稿", type: "HABIT" },
       })
     )

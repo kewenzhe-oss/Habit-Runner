@@ -126,7 +126,7 @@ export default function Navbar({
             <Link
               href={variant === "public" ? "/" : "/dashboard"}
               aria-label={dict.nav.brand || siteConfig.name}
-              className="flex items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex min-h-11 min-w-11 items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Image
                 src="/habit-runner-mark-20261104.svg"
@@ -175,7 +175,7 @@ export default function Navbar({
           {/* Right user nav & Quick Add / CTA */}
           <div className="flex items-center gap-2 sm:gap-3">
             <div className="md:hidden">
-              <ModeToggle />
+              <ModeToggle locale={activeLocale} />
             </div>
             {variant === "public" ? (
               <Link

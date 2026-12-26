@@ -143,6 +143,7 @@ model Category {
 model Item {
   id             String     @id @default(cuid())
   userId         String     @map(name: "user_id")
+  sourceId       String?    @map(name: "source_id")
   categoryId     String?    @map(name: "category_id")
   title          String
   whyPrompt      String?    @map(name: "why_prompt") @db.Text
@@ -184,6 +185,7 @@ model Item {
   @@index([userId, status])
   @@index([userId, type])
   @@index([userId, categoryId])
+  @@unique([userId, sourceId])
   @@map(name: "items")
 }
 

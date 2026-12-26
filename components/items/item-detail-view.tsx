@@ -4,18 +4,19 @@ import * as React from "react"
 import dynamic from "next/dynamic"
 import Link from "next/link"
 import { ItemDetailDTO, Layer } from "@/types"
-import { ItemTrendData } from "@/lib/api/trends"
+
 import { LAYERS } from "@/config/layers"
+import { ItemTrendData } from "@/lib/api/trends"
 import { categoryLabel as localizeCategory } from "@/lib/category-label"
-import { getSafeExternalUrl } from "@/lib/validations/common"
+import { formatLocalizedDate, useI18n } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
-import { useI18n, formatLocalizedDate } from "@/lib/i18n"
+import { getSafeExternalUrl } from "@/lib/validations/common"
 import { buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { DashboardHeader } from "@/components/pages/dashboard/dashboard-header"
+import { Icons } from "@/components/icons"
 import { DualStreakCard } from "@/components/items/dual-streak-card"
 import { TodoDetailView } from "@/components/items/todo-detail-view"
-import { Icons } from "@/components/icons"
+import { DashboardHeader } from "@/components/pages/dashboard/dashboard-header"
 
 const HabitTrendChart = dynamic(
   () =>
@@ -29,6 +30,43 @@ const HabitTrendChart = dynamic(
     ),
   }
 )
+
+function LazyHabitTrendChart({ initialData }: { initialData: ItemTrendData }) {
+  const [shouldLoad, setShouldLoad] = React.useState(false)
+  const containerRef = React.useRef<HTMLDivElement | null>(null)
+
+  React.useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") {
+      setShouldLoad(true)
+      return
+    }
+    const node = containerRef.current
+    if (!node) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return
+        setShouldLoad(true)
+        observer.disconnect()
+      },
+      { rootMargin: "320px 0px" }
+    )
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+
+  return (
+    <div ref={containerRef}>
+      {shouldLoad ? (
+        <HabitTrendChart initialData={initialData} />
+      ) : (
+        <div
+          className="h-64 rounded-lg border bg-muted/20"
+          aria-hidden="true"
+        />
+      )}
+    </div>
+  )
+}
 
 interface ItemDetailViewProps {
   item: ItemDetailDTO
@@ -61,12 +99,12 @@ export function ItemDetailView({
       : item.customCategory) ||
     (locale === "zh" ? layerInfo.zhLabel : layerInfo.label)
   const totalCheckInsCount =
+    item._count?.checkIns ??
     item.checkIns?.filter(
       (c) =>
-        c.status === "COMPLETED" ||
-        c.status === "KEPT" ||
-        c.status === "REST"
-    ).length || 0
+        c.status === "COMPLETED" || c.status === "KEPT" || c.status === "REST"
+    ).length ??
+    0
   const daysSinceCreation = Math.max(
     1,
     Math.ceil(
@@ -76,7 +114,9 @@ export function ItemDetailView({
   )
 
   const highPreset = item.actionPresets?.find((p) => p.energyLevel === "HIGH")
-  const normalPreset = item.actionPresets?.find((p) => p.energyLevel === "NORMAL")
+  const normalPreset = item.actionPresets?.find(
+    (p) => p.energyLevel === "NORMAL"
+  )
   const lowPreset = item.actionPresets?.find((p) => p.energyLevel === "LOW")
 
   return (
@@ -130,7 +170,9 @@ export function ItemDetailView({
         </div>
 
         <div className="flex items-center gap-3 font-semibold text-foreground">
-          <span>{format(detailDict.trackingDays, { count: daysSinceCreation })}</span>
+          <span>
+            {format(detailDict.trackingDays, { count: daysSinceCreation })}
+          </span>
           <span className="text-muted-foreground">·</span>
           <span>
             {format(detailDict.totalCheckIns, { count: totalCheckInsCount })}
@@ -159,7 +201,7 @@ export function ItemDetailView({
               </div>
               <Link
                 href={`/items/${item.id}/edit`}
-                className="text-[11px] font-medium text-primary hover:underline"
+                className="inline-flex min-h-11 items-center text-[11px] font-medium text-primary hover:underline"
               >
                 {detailDict.blueprint.adjust}
               </Link>
@@ -238,7 +280,9 @@ export function ItemDetailView({
       />
 
       {/* Trend chart and heatmap */}
-      {initialTrendData && <HabitTrendChart initialData={initialTrendData} />}
+      {initialTrendData && (
+        <LazyHabitTrendChart initialData={initialTrendData} />
+      )}
 
       {/* Tool links */}
       {item.toolLinks.length > 0 && (
@@ -287,7 +331,7 @@ export function ItemDetailView({
               </CardTitle>
               <span className="shrink-0 whitespace-nowrap rounded-full border bg-muted/40 px-2.5 py-0.5 text-xs font-bold text-muted-foreground">
                 {format(detailDict.recordCount, {
-                  count: item.checkIns?.length || 0,
+                  count: item._count?.checkIns ?? item.checkIns?.length ?? 0,
                 })}
               </span>
             </div>
@@ -298,25 +342,25 @@ export function ItemDetailView({
         </CardHeader>
         <CardContent className="pt-2">
           {!item.checkIns || item.checkIns.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-8 text-center space-y-2">
+            <div className="flex flex-col items-center justify-center space-y-2 py-8 text-center">
               <div className="flex h-10 w-10 items-center justify-center rounded-full bg-muted/50 text-muted-foreground">
                 <Icons.sparkles className="h-5 w-5" />
               </div>
               <p className="text-xs font-medium text-foreground">
                 {detailDict.journal.emptyTitle}
               </p>
-              <p className="text-[11px] text-muted-foreground max-w-xs leading-relaxed">
+              <p className="max-w-xs text-[11px] leading-relaxed text-muted-foreground">
                 {detailDict.journal.emptyDescription}
               </p>
             </div>
           ) : (
             <div className="relative ml-2 space-y-4 border-l-2 border-border/80 pl-4 pt-1 sm:ml-4 sm:pl-6">
               {item.checkIns.slice(0, 30).map((c) => (
-                <div key={c.id} className="relative group">
+                <div key={c.id} className="group relative">
                   {/* Timeline node */}
                   <span
                     className={cn(
-                      "absolute -left-[23px] sm:-left-[31px] top-1 flex h-4 w-4 sm:h-5 sm:w-5 items-center justify-center rounded-full border-2 bg-background shadow-sm",
+                      "absolute -left-[23px] top-1 flex h-4 w-4 items-center justify-center rounded-full border-2 bg-background shadow-sm sm:-left-[31px] sm:h-5 sm:w-5",
                       c.status === "REST"
                         ? "border-purple-500 text-purple-600"
                         : c.actualEnergy === "HIGH"
@@ -350,14 +394,14 @@ export function ItemDetailView({
                         </span>
                         <span
                           className={cn(
-                            "rounded-full px-2 py-0.5 text-[10px] font-semibold border",
+                            "rounded-full border px-2 py-0.5 text-[10px] font-semibold",
                             c.status === "REST"
-                              ? "bg-purple-100 text-purple-800 border-purple-200 dark:bg-purple-950/70 dark:text-purple-300 dark:border-purple-800"
+                              ? "border-purple-200 bg-purple-100 text-purple-800 dark:border-purple-800 dark:bg-purple-950/70 dark:text-purple-300"
                               : c.actualEnergy === "HIGH"
-                                ? "bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-800"
+                                ? "border-emerald-200 bg-emerald-100 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300"
                                 : c.actualEnergy === "LOW"
-                                  ? "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-800"
-                                  : "bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-800"
+                                  ? "border-amber-200 bg-amber-100 text-amber-800 dark:border-amber-800 dark:bg-amber-950/70 dark:text-amber-300"
+                                  : "border-emerald-200 bg-emerald-100 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300"
                           )}
                         >
                           {c.status === "REST"

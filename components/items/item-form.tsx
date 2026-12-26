@@ -70,6 +70,8 @@ export function ItemForm({
     initialItem?.type || initialDraft?.type || "HABIT"
   )
   const [isLoading, setIsLoading] = React.useState(false)
+  const [validationError, setValidationError] =
+    React.useState<ReturnType<typeof validateItemFormFields>>(null)
 
   // Shared Fields
   const [priority, setPriority] = React.useState<ItemPriority>(
@@ -165,8 +167,22 @@ export function ItemForm({
       titleRequiredMessage: dict.common.notifications.titleRequired,
     })
     if (validationError) {
-      return toast({ title: validationError, variant: "destructive" })
+      setValidationError(validationError)
+      const fieldId =
+        validationError.field === "title"
+          ? "item-title"
+          : validationError.field === "targetAmount"
+            ? "form-target-amount"
+            : "item-tool"
+      requestAnimationFrame(() => {
+        document.getElementById(fieldId)?.focus()
+      })
+      return toast({
+        title: validationError.message,
+        variant: "destructive",
+      })
     }
+    setValidationError(null)
 
     setIsLoading(true)
     try {
@@ -294,10 +310,30 @@ export function ItemForm({
               required
               maxLength={64}
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => {
+                setTitle(e.target.value)
+                if (validationError?.field === "title") {
+                  setValidationError(null)
+                }
+              }}
               placeholder={titlePlaceholder}
+              aria-invalid={validationError?.field === "title" || undefined}
+              aria-describedby={
+                validationError?.field === "title"
+                  ? "item-title-error"
+                  : undefined
+              }
               className="text-base sm:text-sm"
             />
+            {validationError?.field === "title" && (
+              <p
+                id="item-title-error"
+                role="alert"
+                className="text-xs text-red-700 dark:text-red-400"
+              >
+                {validationError.message}
+              </p>
+            )}
           </div>
 
           <ItemPrioritySelector
@@ -392,10 +428,32 @@ export function ItemForm({
                         step="any"
                         required
                         value={targetAmount}
-                        onChange={(e) => setTargetAmount(e.target.value)}
+                        onChange={(e) => {
+                          setTargetAmount(e.target.value)
+                          if (validationError?.field === "targetAmount") {
+                            setValidationError(null)
+                          }
+                        }}
                         placeholder="例如：20"
+                        aria-invalid={
+                          validationError?.field === "targetAmount" || undefined
+                        }
+                        aria-describedby={
+                          validationError?.field === "targetAmount"
+                            ? "form-target-amount-error"
+                            : undefined
+                        }
                         className="bg-background text-base sm:text-sm"
                       />
+                      {validationError?.field === "targetAmount" && (
+                        <p
+                          id="form-target-amount-error"
+                          role="alert"
+                          className="text-xs text-red-700 dark:text-red-400"
+                        >
+                          {validationError.message}
+                        </p>
+                      )}
                     </div>
                     <div className="space-y-1">
                       <Label
@@ -480,11 +538,21 @@ export function ItemForm({
               id="item-tool"
               label={dict.form.fields.toolUrlTitle}
               value={toolUrl}
-              onValueChange={setToolUrl}
+              onValueChange={(value) => {
+                setToolUrl(value)
+                if (validationError?.field === "toolUrl") {
+                  setValidationError(null)
+                }
+              }}
               recommendation={getDefaultDomainExample(layer)}
               recommendationLabel={dict.form.fields.toolUrlRecommendationLabel}
               enterHint={dict.form.fields.toolUrlEnterHint}
               appliedMessage={dict.form.fields.toolUrlApplied}
+              errorMessage={
+                validationError?.field === "toolUrl"
+                  ? validationError.message
+                  : null
+              }
               labelClassName="text-xs font-semibold"
               inputClassName="text-xs"
             />

@@ -64,7 +64,10 @@ export function validateItemFormFields(params: {
   toolUrl: string
   locale: "zh" | "en"
   titleRequiredMessage: string
-}): string | null {
+}): {
+  field: "title" | "targetAmount" | "toolUrl"
+  message: string
+} | null {
   const {
     title,
     type,
@@ -76,7 +79,7 @@ export function validateItemFormFields(params: {
   } = params
 
   if (!title.trim()) {
-    return titleRequiredMessage
+    return { field: "title", message: titleRequiredMessage }
   }
 
   if (
@@ -87,15 +90,23 @@ export function validateItemFormFields(params: {
       Number(targetAmount) <= 0 ||
       Number(targetAmount) > 1_000_000)
   ) {
-    return locale === "zh"
-      ? "请填写有效的目标量数值"
-      : "Please enter a valid target amount"
+    return {
+      field: "targetAmount",
+      message:
+        locale === "zh"
+          ? "请填写有效的目标量数值"
+          : "Please enter a valid target amount",
+    }
   }
 
   if (toolUrl.trim() && !toolUrl.trim().startsWith("https://")) {
-    return locale === "zh"
-      ? "关联工具网址必须以 https:// 开头"
-      : "Tool URL must start with https://"
+    return {
+      field: "toolUrl",
+      message:
+        locale === "zh"
+          ? "关联工具网址必须以 https:// 开头"
+          : "Tool URL must start with https://",
+    }
   }
 
   return null

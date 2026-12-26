@@ -11,9 +11,13 @@
     "signUp": "创建账号",
     "signOut": "退出登录",
     "openAccountMenu": "打开账号菜单",
-    "skipToContent": "跳到主要内容"
+    "skipToContent": "跳到主要内容",
+    "toggleTheme": "切换外观主题",
+    "switchToLight": "切换为明亮模式",
+    "switchToDark": "切换为暗黑模式"
   },
   "mobileAria": {
     "mobileNavLabel": "移动端主导航"
-  }
+  },
+  "footerNavLabel": "页脚导航"
 }

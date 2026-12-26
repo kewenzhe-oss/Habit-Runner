@@ -2,12 +2,17 @@ import { getServerSession } from "next-auth/next"
 import { z } from "zod"
 
 import { deleteHabitCheckIn, recordHabitCheckIn } from "@/lib/api/checkin"
+import {
+  assertDateNotInFuture,
+  assertTrustedMutation,
+  readJsonRequest,
+  responseForHttpRequestError,
+} from "@/lib/api/request"
 import { getUserToday } from "@/lib/api/user-date"
 import { authOptions } from "@/lib/auth"
 import { createServerTiming } from "@/lib/server-timing"
 import { checkInCreateSchema } from "@/lib/validations/checkin"
-
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+import { calendarDateSchema } from "@/lib/validations/common"
 
 interface RouteProps {
   params: Promise<{ itemId: string }>
@@ -24,12 +29,14 @@ export async function POST(req: Request, { params }: RouteProps) {
       return new Response("Unauthorized", { status: 401 })
     }
 
-    const json = await req.json()
+    const json = await readJsonRequest(req)
     const body = checkInCreateSchema.parse(json)
 
-    const date =
-      body.date ||
-      (await timing.measure("user_date", () => getUserToday(session.user.id)))
+    const today = await timing.measure("user_date", () =>
+      getUserToday(session.user.id)
+    )
+    const date = body.date || today
+    assertDateNotInFuture(date, today)
     const checkIn = await timing.measure("save_and_streaks", () =>
       recordHabitCheckIn(session.user.id, itemId, date, {
         actualAmount: body.actualAmount,
@@ -48,6 +55,8 @@ export async function POST(req: Request, { params }: RouteProps) {
       },
     })
   } catch (error: any) {
+    const requestError = responseForHttpRequestError(error)
+    if (requestError) return requestError
     if (error instanceof z.ZodError) {
       return new Response(JSON.stringify(error.issues), { status: 422 })
     }
@@ -63,6 +72,7 @@ export async function POST(req: Request, { params }: RouteProps) {
 
 export async function DELETE(req: Request, { params }: RouteProps) {
   try {
+    assertTrustedMutation(req)
     const { itemId } = await params
     const timing = createServerTiming()
     const session = await timing.measure("auth", () =>
@@ -74,16 +84,19 @@ export async function DELETE(req: Request, { params }: RouteProps) {
 
     const { searchParams } = new URL(req.url)
     const rawDate = searchParams.get("date")
-    if (rawDate !== null && !DATE_PATTERN.test(rawDate)) {
+    const parsedDate = calendarDateSchema.safeParse(rawDate)
+    if (rawDate !== null && !parsedDate.success) {
       return new Response(
-        JSON.stringify([{ path: ["date"], message: "Date must be YYYY-MM-DD" }]),
+        JSON.stringify([{ path: ["date"], message: "Invalid calendar date" }]),
         { status: 422, headers: { "Content-Type": "application/json" } }
       )
     }
 
-    const date =
-      rawDate ||
-      (await timing.measure("user_date", () => getUserToday(session.user.id)))
+    const today = await timing.measure("user_date", () =>
+      getUserToday(session.user.id)
+    )
+    const date = parsedDate.data || today
+    assertDateNotInFuture(date, today)
 
     const result = await timing.measure("save_and_streaks", () =>
       deleteHabitCheckIn(session.user.id, itemId, date)
@@ -98,6 +111,8 @@ export async function DELETE(req: Request, { params }: RouteProps) {
       },
     })
   } catch (error: any) {
+    const requestError = responseForHttpRequestError(error)
+    if (requestError) return requestError
     if (error.message === "Item not found or unauthorized") {
       return new Response("Forbidden", { status: 403 })
     }

@@ -21,6 +21,7 @@ describe("TodoDetailView", () => {
     priority: "NORMAL",
     id: "todo_1",
     userId: "user_1",
+    sourceId: null,
     categoryId: null,
     title: "缴纳本季度物业费",
     whyPrompt: "避免产生滞纳金",

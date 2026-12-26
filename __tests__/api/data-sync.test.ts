@@ -1,6 +1,10 @@
 /** @jest-environment node */
 
-import { importUserData, type UserBackupData } from "@/lib/api/data-sync"
+import {
+  BackupImportError,
+  importUserData,
+  type UserBackupData,
+} from "@/lib/api/data-sync"
 import { db } from "@/lib/db"
 import { backupImportSchema } from "@/lib/validations/data-sync"
 
@@ -86,7 +90,6 @@ describe("importUserData", () => {
           date: "2026-10-20",
           status: "COMPLETED",
         },
-        { itemTitle: "不存在的习惯", date: "2026-10-20", status: "COMPLETED" },
       ],
       dailyEnergyStates: [
         { date: "2026-10-20", energyLevel: "HIGH", note: "精力充沛" },
@@ -170,6 +173,118 @@ describe("importUserData", () => {
     expect(db.dailyEnergyState.createMany).not.toHaveBeenCalled()
   })
 
+  it("rejects orphan check-ins instead of silently dropping backup history", async () => {
+    const backup: UserBackupData = {
+      version: "1.0",
+      exportedAt: "2026-10-20T00:00:00.000Z",
+      userEmail: "user@example.com",
+      categories: [],
+      items: [],
+      checkIns: [
+        {
+          itemTitle: "不存在的习惯",
+          itemType: "HABIT",
+          date: "2026-10-20",
+          status: "COMPLETED",
+        },
+      ],
+      dailyEnergyStates: [],
+    }
+
+    await expect(importUserData("user_1", backup)).rejects.toBeInstanceOf(
+      BackupImportError
+    )
+    expect(db.checkIn.createMany).not.toHaveBeenCalled()
+  })
+
+  it("uses stable itemRefs so duplicate titles remain distinct", async () => {
+    ;(db.item.create as jest.Mock)
+      .mockResolvedValueOnce({
+        id: "new_habit_a",
+        title: "阅读",
+        type: "HABIT",
+      })
+      .mockResolvedValueOnce({
+        id: "new_habit_b",
+        title: "阅读",
+        type: "HABIT",
+      })
+
+    const backup: UserBackupData = {
+      version: "1.1",
+      exportedAt: "2026-10-20T00:00:00.000Z",
+      userEmail: "user@example.com",
+      categories: [],
+      items: [
+        {
+          itemRef: "stable_a",
+          title: "阅读",
+          type: "HABIT",
+          layer: "LIFE",
+        },
+        {
+          itemRef: "stable_b",
+          title: "阅读",
+          type: "HABIT",
+          layer: "LIFE",
+        },
+      ],
+      checkIns: [
+        {
+          itemRef: "stable_a",
+          date: "2026-10-19",
+          status: "COMPLETED",
+        },
+        {
+          itemRef: "stable_b",
+          date: "2026-10-20",
+          status: "REST",
+        },
+      ],
+      dailyEnergyStates: [],
+    }
+
+    await importUserData("user_1", backup)
+
+    expect(db.item.create).toHaveBeenCalledTimes(2)
+    expect(db.checkIn.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({
+          itemId: "new_habit_a",
+          date: "2026-10-19",
+        }),
+        expect.objectContaining({
+          itemId: "new_habit_b",
+          date: "2026-10-20",
+        }),
+      ],
+      skipDuplicates: true,
+    })
+  })
+
+  it("rejects legacy title-only history when more than one item matches", async () => {
+    ;(db.item.findMany as jest.Mock).mockResolvedValue([
+      { id: "habit_a", title: "阅读", type: "HABIT" },
+      { id: "habit_b", title: "阅读", type: "HABIT" },
+    ])
+    const backup: UserBackupData = {
+      version: "1.0",
+      exportedAt: "2026-10-20T00:00:00.000Z",
+      userEmail: "user@example.com",
+      categories: [],
+      items: [],
+      checkIns: [
+        { itemTitle: "阅读", date: "2026-10-20", status: "COMPLETED" },
+      ],
+      dailyEnergyStates: [],
+    }
+
+    await expect(importUserData("user_1", backup)).rejects.toThrow(
+      "could not be matched to a unique item"
+    )
+    expect(db.checkIn.createMany).not.toHaveBeenCalled()
+  })
+
   it("rejects javascript: URLs and impossible calendar dates in backupImportSchema", () => {
     const xssPayload = {
       items: [
@@ -186,5 +301,26 @@ describe("importUserData", () => {
       items: [{ title: "Bad date", type: "TODO", dueDate: "2026-02-31" }],
     }
     expect(backupImportSchema.safeParse(badDatePayload).success).toBe(false)
+  })
+
+  it("rejects duplicate sourceIds before they reach the database", () => {
+    const result = backupImportSchema.safeParse({
+      items: [
+        {
+          itemRef: "first",
+          sourceId: "shared-source",
+          title: "First",
+          type: "HABIT",
+        },
+        {
+          itemRef: "second",
+          sourceId: "shared-source",
+          title: "Second",
+          type: "HABIT",
+        },
+      ],
+    })
+
+    expect(result.success).toBe(false)
   })
 })

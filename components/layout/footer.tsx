@@ -5,6 +5,7 @@ import Link from "next/link"
 
 import { siteConfig } from "@/config/site"
 import { getDictionary, Locale, useI18n } from "@/lib/i18n"
+
 import { ModeToggle } from "../mode-toggle"
 
 interface FooterProps {
@@ -26,7 +27,11 @@ export default function Footer({
       ? [
           { title: isZh ? "首页" : "Home", href: "/", external: false },
           { title: isZh ? "关于" : "About", href: "/about", external: false },
-          { title: isZh ? "站内搜索" : "Search", href: "/search", external: false },
+          {
+            title: isZh ? "站内搜索" : "Search",
+            href: "/search",
+            external: false,
+          },
           {
             title: isZh ? "开源源码" : "Source",
             href: siteConfig.links.github,
@@ -67,28 +72,31 @@ export default function Footer({
             <span className="font-bold text-foreground">
               {dict.nav.brand || siteConfig.name}
             </span>
-            <span className="text-muted-foreground/30 hidden sm:inline">·</span>
+            <span className="hidden text-muted-foreground/30 sm:inline">·</span>
             <span className="text-muted-foreground">
               {dict.landing.footer.slogan}
             </span>
           </div>
 
           <div className="flex items-center gap-3 text-xs text-muted-foreground">
-            <nav aria-label="Footer navigation" className="flex flex-wrap items-center gap-3">
+            <nav
+              aria-label={dict.nav.footerNavLabel}
+              className="flex flex-wrap items-center gap-3"
+            >
               {navLinks.map((item, index) => (
                 <Link
                   key={index}
                   href={item.href}
                   target={item.external ? "_blank" : undefined}
                   rel={item.external ? "noreferrer" : undefined}
-                  className="transition-colors hover:text-foreground"
+                  className="inline-flex min-h-11 items-center transition-colors hover:text-foreground"
                 >
                   {item.title}
                 </Link>
               ))}
             </nav>
-            <div className="h-3 w-px bg-border/80 shrink-0" />
-            <ModeToggle />
+            <div className="h-3 w-px shrink-0 bg-border/80" />
+            <ModeToggle locale={activeLocale} />
           </div>
         </div>
 
@@ -99,19 +107,25 @@ export default function Footer({
               © {new Date().getFullYear()} {siteConfig.name}.{" "}
               {dict.landing.footer.allRightsReserved}
             </span>
-            <span className="text-muted-foreground" aria-hidden="true">·</span>
+            <span className="text-muted-foreground" aria-hidden="true">
+              ·
+            </span>
             <span>by postsoma-2050</span>
-            <span className="text-muted-foreground" aria-hidden="true">·</span>
+            <span className="text-muted-foreground" aria-hidden="true">
+              ·
+            </span>
             {machineLinks.map((item, idx) => (
               <React.Fragment key={item.href}>
                 <Link
                   href={item.href}
-                  className="text-muted-foreground transition-colors hover:text-foreground hover:underline"
+                  className="inline-flex min-h-11 items-center text-muted-foreground transition-colors hover:text-foreground hover:underline"
                 >
                   {item.title}
                 </Link>
                 {idx < machineLinks.length - 1 && (
-                  <span className="text-muted-foreground" aria-hidden="true">·</span>
+                  <span className="text-muted-foreground" aria-hidden="true">
+                    ·
+                  </span>
                 )}
               </React.Fragment>
             ))}

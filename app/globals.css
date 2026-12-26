@@ -227,7 +227,8 @@
     .animate-row-settle,
     .animate-compass-glow,
     .animate-compass-sheen,
-    .animate-compass-badge {
+    .animate-compass-badge,
+    .animate-pulse {
       animation: none !important;
       transform: none !important;
     }

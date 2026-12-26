@@ -16,7 +16,7 @@ pnpm dev
 ```bash
 pnpm lint
 pnpm exec tsc --noEmit
-pnpm test:ci -- --runInBand
+pnpm test:ci --runInBand
 pnpm format:check
 pnpm audit --prod
 pnpm build

@@ -16,12 +16,21 @@ export const localCheckInSchema = z.object({
   plannedEnergy: energyLevelEnum.optional().nullable(),
   actualEnergy: energyLevelEnum.optional().nullable(),
   actionText: z.string().max(256).optional().nullable(),
-  actualAmount: z.number().optional().nullable(),
+  actualAmount: z.number().finite().min(0).max(1_000_000).optional().nullable(),
+  completionRate: z
+    .number()
+    .int()
+    .min(0)
+    .max(2_000_000_000)
+    .optional()
+    .nullable(),
+  restReasonTag: z.string().max(128).optional().nullable(),
   notes: z.string().max(1024).optional().nullable(),
+  nextIntent: z.string().max(200).optional().nullable(),
 })
 
 export const migrationOperationSchema = z.object({
-  localId: z.string().optional(),
+  localId: z.string().trim().min(1).max(128).optional(),
   action: migrationActionEnum,
   targetCloudItemId: z.string().optional().nullable(),
   itemData: itemCreateSchema,
@@ -29,9 +38,32 @@ export const migrationOperationSchema = z.object({
   customTitleSuffix: z.string().max(32).optional(),
 })
 
-export const migrationMergeSchema = z.object({
-  operations: z.array(migrationOperationSchema).max(100),
-})
+export const migrationMergeSchema = z
+  .object({
+    operations: z.array(migrationOperationSchema).max(100),
+  })
+  .superRefine((value, context) => {
+    const seenLocalIds = new Set<string>()
+    value.operations.forEach((operation, index) => {
+      if (operation.action === "skip") return
+      if (!operation.localId) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["operations", index, "localId"],
+          message: "A stable localId is required for merge operations",
+        })
+        return
+      }
+      if (seenLocalIds.has(operation.localId)) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["operations", index, "localId"],
+          message: "localId values must be unique",
+        })
+      }
+      seenLocalIds.add(operation.localId)
+    })
+  })
 
 export type MigrationAction = z.infer<typeof migrationActionEnum>
 export type LocalCheckInInput = z.infer<typeof localCheckInSchema>

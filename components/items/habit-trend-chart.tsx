@@ -386,9 +386,9 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
             disabled={isLoading}
             aria-pressed={rangeDays === 30}
             className={cn(
-              "min-h-[36px] rounded-md px-3 py-1.5 text-xs font-semibold transition-all",
+              "min-h-11 rounded-md px-3 py-1.5 text-xs font-semibold transition-all",
               rangeDays === 30
-                ? "shadow-sm bg-background text-foreground"
+                ? "bg-background text-foreground shadow-sm"
                 : "text-muted-foreground hover:text-foreground"
             )}
           >
@@ -400,9 +400,9 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
             disabled={isLoading}
             aria-pressed={rangeDays === 90}
             className={cn(
-              "min-h-[36px] rounded-md px-3 py-1.5 text-xs font-semibold transition-all",
+              "min-h-11 rounded-md px-3 py-1.5 text-xs font-semibold transition-all",
               rangeDays === 90
-                ? "shadow-sm bg-background text-foreground"
+                ? "bg-background text-foreground shadow-sm"
                 : "text-muted-foreground hover:text-foreground"
             )}
           >
@@ -490,7 +490,7 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
                             return (
                               <div
                                 key={cell.key}
-                                className="rounded-sm h-7 w-7 sm:h-6 sm:w-6 border border-dashed border-muted-foreground/15 bg-muted/10"
+                                className="h-11 w-11 rounded-sm border border-dashed border-muted-foreground/15 bg-muted/10"
                                 aria-hidden="true"
                               />
                             )
@@ -503,7 +503,7 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
                                 <button
                                   type="button"
                                   className={cn(
-                                    "rounded-sm h-7 w-7 sm:h-6 sm:w-6 cursor-pointer transition-all duration-150 hover:z-10 hover:scale-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                    "h-11 w-11 cursor-pointer rounded-sm transition-all duration-150 hover:z-10 hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                                     getHeatmapColorClass(point)
                                   )}
                                   aria-label={getPointAriaLabel(point)}
@@ -592,27 +592,27 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
                 {/* Heatmap Legend */}
                 <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-muted-foreground">
                   <div className="flex items-center gap-1.5">
-                    <span className="rounded-sm h-2.5 w-2.5 bg-emerald-700 ring-1 ring-border" />
+                    <span className="h-2.5 w-2.5 rounded-sm bg-emerald-700 ring-1 ring-border" />
                     <span>{dict.legendHigh}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className="rounded-sm h-2.5 w-2.5 bg-emerald-500 ring-1 ring-border" />
+                    <span className="h-2.5 w-2.5 rounded-sm bg-emerald-500 ring-1 ring-border" />
                     <span>{dict.legendNormal}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className="rounded-sm h-2.5 w-2.5 bg-amber-500 ring-1 ring-border" />
+                    <span className="h-2.5 w-2.5 rounded-sm bg-amber-500 ring-1 ring-border" />
                     <span>{dict.legendLow}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className="rounded-sm h-2.5 w-2.5 bg-purple-500 ring-1 ring-border" />
+                    <span className="h-2.5 w-2.5 rounded-sm bg-purple-500 ring-1 ring-border" />
                     <span>{dict.legendRest}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className="rounded-sm h-2.5 w-2.5 border bg-muted/60" />
+                    <span className="h-2.5 w-2.5 rounded-sm border bg-muted/60" />
                     <span>{dict.legendNoRecord}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className="rounded-sm h-2.5 w-2.5 border border-dashed border-muted-foreground/40" />
+                    <span className="h-2.5 w-2.5 rounded-sm border border-dashed border-muted-foreground/40" />
                     <span>{dict.legendNotScheduled}</span>
                   </div>
                 </div>
@@ -749,7 +749,7 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
             <div className="grid grid-cols-2 gap-3 border-t pt-4 sm:grid-cols-4">
               <div className="space-y-1 rounded-xl border bg-muted/20 p-3">
                 <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-                  <span className="flex h-7 w-7 sm:h-6 sm:w-6 items-center justify-center rounded-md bg-emerald-500/10 text-emerald-600">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-md bg-emerald-500/10 text-emerald-600 sm:h-6 sm:w-6">
                     <Icons.fire className="h-3.5 w-3.5" />
                   </span>
                   <span>{dict.statValidActionDays}</span>
@@ -767,7 +767,7 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
 
               <div className="space-y-1 rounded-xl border bg-muted/20 p-3">
                 <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-                  <span className="flex h-7 w-7 sm:h-6 sm:w-6 items-center justify-center rounded-md bg-purple-500/10 text-purple-600">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-md bg-purple-500/10 text-purple-600 sm:h-6 sm:w-6">
                     <Icons.rest className="h-3.5 w-3.5" />
                   </span>
                   <span>{dict.statRestDays}</span>
@@ -785,7 +785,7 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
 
               <div className="space-y-1 rounded-xl border bg-muted/20 p-3">
                 <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-                  <span className="flex h-7 w-7 sm:h-6 sm:w-6 items-center justify-center rounded-md bg-amber-500/10 text-amber-600">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-md bg-amber-500/10 text-amber-600 sm:h-6 sm:w-6">
                     <Icons.lowEnergy className="h-3.5 w-3.5" />
                   </span>
                   <span>{dict.statLowEnergyCount}</span>
@@ -806,7 +806,7 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
 
               <div className="space-y-1 rounded-xl border bg-muted/20 p-3">
                 <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-                  <span className="flex h-7 w-7 sm:h-6 sm:w-6 items-center justify-center rounded-md bg-primary/10 text-primary">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-md bg-primary/10 text-primary sm:h-6 sm:w-6">
                     <Icons.sparkles className="h-3.5 w-3.5" />
                   </span>
                   <span>{dict.statTotalRate}</span>

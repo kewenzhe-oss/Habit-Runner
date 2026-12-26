@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation"
 import { signOut } from "next-auth/react"
 
 import { getBrowserTimeZone } from "@/lib/domain/date"
-import { formatLocalizedDate, useI18n } from "@/lib/i18n"
 import { triggerHaptic } from "@/lib/haptics"
+import { formatLocalizedDate, useI18n } from "@/lib/i18n"
 import {
   Card,
   CardContent,
@@ -81,8 +81,7 @@ export function AccountProfileCard({
       if (!res.ok) throw new Error("Failed to update timezone")
       setSelectedTz(nextTz)
       toast({
-        description:
-          locale === "zh" ? "时区已更新" : "Time zone updated",
+        description: locale === "zh" ? "时区已更新" : "Time zone updated",
       })
       router.refresh()
     } catch {
@@ -144,7 +143,7 @@ export function AccountProfileCard({
                       setSelectedTz(next)
                       void handleTimezoneSave(next)
                     }}
-                    className="h-9 rounded-lg border bg-background px-2.5 text-xs font-normal text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="h-11 rounded-lg border bg-background px-2.5 text-xs font-normal text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {timezoneOptions.map((tz) => (
                       <option key={tz} value={tz}>

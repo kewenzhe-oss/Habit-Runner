@@ -45,7 +45,7 @@ export default async function ItemDetailPage({ params }: ItemDetailPageProps) {
     return (
       <Shell>
         <ItemDetailView
-          item={item}
+          item={{ ...item, checkIns: item.checkIns?.slice(0, 30) }}
           streaks={{
             actionStreak: 0,
             rhythmStreak: 0,
@@ -70,7 +70,7 @@ export default async function ItemDetailPage({ params }: ItemDetailPageProps) {
   return (
     <Shell>
       <ItemDetailView
-        item={item}
+        item={{ ...item, checkIns: item.checkIns?.slice(0, 30) }}
         streaks={streaks}
         initialTrendData={initialTrendData}
       />

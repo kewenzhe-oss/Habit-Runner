@@ -69,53 +69,55 @@ describe("getActivityHistoryData query scheduling", () => {
     })
   })
 
-  it("starts independent reads immediately and the item-dependent streak read before slower stats finish", async () => {
+  it("starts stage-independent reads immediately and bounds follow-up history reads", async () => {
     const items = deferred<Array<typeof habitItem>>()
     const windowCheckIns = deferred<unknown[]>()
     const latestActions = deferred<unknown[]>()
     const activeDaysRows = deferred<Array<{ count: bigint | number }>>()
+    const itemAllTimeCountRows =
+      deferred<Array<{ itemId: string; count: bigint | number }>>()
+    const totalActionCountRows = deferred<Array<{ count: bigint | number }>>()
     const completedTodos = deferred<unknown[]>()
     const earliestCheckIn = deferred<{ date: string } | null>()
     const batchCheckIns120 =
       deferred<Array<{ itemId: string; date: string; status: string }>>()
 
     ;(getUserItems as jest.Mock).mockReturnValue(items.promise)
-    ;(db.$queryRaw as jest.Mock).mockReturnValue(activeDaysRows.promise)
+    ;(db.$queryRaw as jest.Mock)
+      .mockReturnValueOnce(activeDaysRows.promise)
+      .mockReturnValueOnce(itemAllTimeCountRows.promise)
+      .mockReturnValueOnce(totalActionCountRows.promise)
     ;(db.item.findMany as jest.Mock).mockReturnValue(completedTodos.promise)
     ;(db.checkIn.findFirst as jest.Mock).mockReturnValue(
       earliestCheckIn.promise
     )
     ;(db.checkIn.findMany as jest.Mock).mockImplementation((args: any) => {
-      if (args.where.itemId) return batchCheckIns120.promise
       if (args.include?.item?.select?.layer) return windowCheckIns.promise
-      return latestActions.promise
+      if (args.include?.item) return latestActions.promise
+      return batchCheckIns120.promise
     })
 
     const historyPromise = getActivityHistoryData("user-1", todayStr)
 
     expect(getUserItems).toHaveBeenCalledTimes(1)
-    expect(db.checkIn.findMany).toHaveBeenCalledTimes(2)
-    expect(db.$queryRaw).toHaveBeenCalledTimes(1)
+    expect(db.checkIn.findMany).toHaveBeenCalledTimes(1)
+    expect(db.$queryRaw).toHaveBeenCalledTimes(3)
     expect(db.item.findMany).toHaveBeenCalledTimes(1)
     expect(db.checkIn.findFirst).toHaveBeenCalledTimes(1)
-    expect(
-      (db.checkIn.findMany as jest.Mock).mock.calls.some(
-        ([args]) => args.where.itemId
-      )
-    ).toBe(false)
 
     items.resolve([habitItem])
+    activeDaysRows.resolve([{ count: BigInt(15) }])
+    earliestCheckIn.resolve({ date: "2026-09-01" })
     await flushPromises()
 
-    expect(
-      (db.checkIn.findMany as jest.Mock).mock.calls.some(
-        ([args]) => args.where.itemId
-      )
-    ).toBe(true)
+    expect(db.checkIn.findMany).toHaveBeenCalledTimes(3)
     expect(db.checkIn.findMany).toHaveBeenCalledWith({
       where: {
         userId: "user-1",
-        itemId: { in: ["habit-1"] },
+        item: {
+          type: { in: ["HABIT", "QUIT_HABIT"] },
+          status: "ACTIVE",
+        },
         date: { gte: "2026-06-23", lte: todayStr },
       },
       select: { itemId: true, date: true, status: true },
@@ -181,14 +183,13 @@ describe("getActivityHistoryData query scheduling", () => {
         dueDate: null,
       },
     ])
-    earliestCheckIn.resolve({ date: "2026-09-01" })
+    itemAllTimeCountRows.resolve([{ itemId: "habit-1", count: BigInt(2) }])
+    totalActionCountRows.resolve([{ count: BigInt(5) }])
 
-    // The streak query has started even though the slower aggregate read is
-    // still pending.
-    expect(activeDaysRows).toBeDefined()
-    expect(calculateItemStreaks).not.toHaveBeenCalled()
-
-    activeDaysRows.resolve([{ count: BigInt(15) }])
+    // Stage-independent data is ready, and only the bounded 120-day history
+    // read is passed to streak calculation.
+    await flushPromises()
+    expect(calculateItemStreaks).toHaveBeenCalledTimes(1)
 
     const history = await historyPromise
 
@@ -196,7 +197,7 @@ describe("getActivityHistoryData query scheduling", () => {
       todayStr,
       stage: "MATURE",
       overview: {
-        totalCheckIns: 2,
+        totalCheckIns: 5,
         activeDaysCount: 15,
         maxCurrentStreak: 4,
         activeHabitsCount: 1,

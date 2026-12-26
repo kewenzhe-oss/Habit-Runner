@@ -1,8 +1,14 @@
-import { getServerSession } from "next-auth/next"
 import { NextResponse } from "next/server"
+import { getServerSession } from "next-auth/next"
 import { z } from "zod"
 
 import { setDailyEnergy } from "@/lib/api/checkin"
+import {
+  assertDateNotInFuture,
+  readJsonRequest,
+  responseForHttpRequestError,
+} from "@/lib/api/request"
+import { getUserToday } from "@/lib/api/user-date"
 import { authOptions } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { dailyEnergySchema } from "@/lib/validations/checkin"
@@ -61,8 +67,9 @@ export async function PUT(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    const json = await req.json()
+    const json = await readJsonRequest(req)
     const body = dailyEnergySchema.parse(json)
+    assertDateNotInFuture(body.date, await getUserToday(session.user.id))
 
     const updated = await setDailyEnergy(
       session.user.id,
@@ -73,6 +80,8 @@ export async function PUT(req: Request) {
 
     return NextResponse.json(updated)
   } catch (error) {
+    const requestError = responseForHttpRequestError(error)
+    if (requestError) return requestError
     if (error instanceof z.ZodError) {
       return NextResponse.json(error.issues, { status: 422 })
     }

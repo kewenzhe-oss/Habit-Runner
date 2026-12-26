@@ -78,7 +78,13 @@ it("starts independent dashboard reads together and maps the week and yesterday 
   const result = getTodayDashboardData("user", "2026-10-20")
   expect(getUserItems).toHaveBeenCalledWith(
     "user",
-    expect.objectContaining({ includeCheckInCount: false })
+    expect.objectContaining({
+      includeCheckInCount: false,
+      completedTodoRange: {
+        from: "2026-10-19",
+        to: "2026-10-25",
+      },
+    })
   )
   expect(db.checkIn.findMany).toHaveBeenCalledTimes(2)
   resolveEnergy(null)

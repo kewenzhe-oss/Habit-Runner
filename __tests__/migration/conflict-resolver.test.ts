@@ -14,6 +14,7 @@ describe("conflict-resolver", () => {
     priority: "NORMAL",
     id: "cloud_1",
     userId: "user_1",
+    sourceId: null,
     title: "每日阅读",
     type: "HABIT",
     layer: "CRAFT",

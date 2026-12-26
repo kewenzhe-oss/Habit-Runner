@@ -48,6 +48,9 @@ interface QuickAddAdvancedOptionsProps {
   onCustomCatChange: (value: string) => void
   toolUrl: string
   onToolUrlChange: (value: string) => void
+  toolUrlError?: string | null
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
   disabled?: boolean
 }
 
@@ -77,12 +80,19 @@ export function QuickAddAdvancedOptions({
   onCustomCatChange,
   toolUrl,
   onToolUrlChange,
+  toolUrlError,
+  open,
+  onOpenChange,
   disabled = false,
 }: QuickAddAdvancedOptionsProps) {
   const { dict } = useI18n()
 
   return (
-    <details className="group rounded-lg border border-border/70 bg-muted/15 text-sm transition-all">
+    <details
+      open={open}
+      onToggle={(event) => onOpenChange?.(event.currentTarget.open)}
+      className="group rounded-lg border border-border/70 bg-muted/15 text-sm transition-all"
+    >
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 py-2 font-medium text-muted-foreground transition-colors hover:text-foreground">
         <div className="flex items-center gap-1.5">
           <Icons.settings className="h-3.5 w-3.5 text-muted-foreground" />
@@ -205,6 +215,7 @@ export function QuickAddAdvancedOptions({
           recommendationLabel={dict.form.fields.toolUrlRecommendationLabel}
           enterHint={dict.form.fields.toolUrlEnterHint}
           appliedMessage={dict.form.fields.toolUrlApplied}
+          errorMessage={toolUrlError}
           labelClassName="text-xs font-medium text-foreground"
           inputClassName="h-11 text-base sm:text-sm"
         />

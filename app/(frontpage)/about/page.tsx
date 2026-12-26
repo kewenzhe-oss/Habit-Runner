@@ -55,7 +55,8 @@ export default function AboutPage() {
   return (
     <main
       id="main-content"
-      className="mx-auto w-full max-w-5xl flex-1 px-4 pb-20 pt-10 sm:px-6 md:pt-14"
+      tabIndex={-1}
+      className="mx-auto w-full max-w-5xl flex-1 scroll-mt-16 px-4 pb-20 pt-10 focus-visible:outline-none sm:px-6 md:pt-14"
     >
       <StructuredData
         id="habit-runner-about-page"

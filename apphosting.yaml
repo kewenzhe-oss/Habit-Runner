@@ -14,13 +14,23 @@ env:
     value: "https://habits.dpdns.org"
   - variable: DATABASE_URL
     secret: DATABASE_URL
+    availability:
+      - BUILD
+      - RUNTIME
   - variable: NEXTAUTH_SECRET
     secret: NEXTAUTH_SECRET
-  # Provision at least one OAuth provider in Secret Manager for production sign-in:
-  # - variable: GOOGLE_CLIENT_ID
-  #   secret: GOOGLE_CLIENT_ID
-  # - variable: GOOGLE_CLIENT_SECRET
-  #   secret: GOOGLE_CLIENT_SECRET
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: RUN_DB_MIGRATIONS_ON_BUILD
+    value: "true"
+    availability:
+      - BUILD
+  # At least one complete OAuth provider is required in production.
+  - variable: GOOGLE_CLIENT_ID
+    secret: GOOGLE_CLIENT_ID
+  - variable: GOOGLE_CLIENT_SECRET
+    secret: GOOGLE_CLIENT_SECRET
   # - variable: GITHUB_CLIENT_ID
   #   secret: GITHUB_CLIENT_ID
   # - variable: GITHUB_CLIENT_SECRET

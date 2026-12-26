@@ -27,8 +27,8 @@ export type DerivedHabitCheckIn = {
   actualAmount: number
   completionRate: number
   restReasonTag: string | null
-  notes?: string
-  nextIntent?: string
+  notes?: string | null
+  nextIntent?: string | null
 }
 
 export function normalizeUnitType(unitType?: string | null): HabitUnitType {
@@ -177,8 +177,11 @@ export function deriveHabitCheckIn(
 
   const actualAmount =
     unitType === "BINARY" ? (rawAmount > 0 ? 1 : 0) : rawAmount
-  const completionRate =
-    actualAmount === 0 ? 0 : Math.round((actualAmount / targetAmount) * 100)
+  const rawCompletionRate =
+    actualAmount === 0 ? 0 : (actualAmount / targetAmount) * 100
+  const completionRate = Number.isFinite(rawCompletionRate)
+    ? Math.min(2_000_000_000, Math.max(0, Math.round(rawCompletionRate)))
+    : 2_000_000_000
   const actualEnergy = resolveActualEnergy(
     unitType,
     actualAmount,
@@ -207,7 +210,7 @@ export function deriveHabitCheckIn(
     actualAmount,
     completionRate,
     restReasonTag,
-    notes: input.notes?.trim() || undefined,
-    nextIntent: input.nextIntent?.trim() || undefined,
+    notes: input.notes?.trim() || null,
+    nextIntent: input.nextIntent?.trim() || null,
   }
 }

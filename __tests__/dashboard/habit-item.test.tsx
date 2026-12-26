@@ -1,5 +1,5 @@
 import { TodayItemDTO } from "@/types"
-import { act, fireEvent, render, screen } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 
 import { HabitItem } from "@/components/dashboard/habit-item"
 import { RecordActionModal } from "@/components/dashboard/record-action-modal"
@@ -138,6 +138,50 @@ describe("HabitItem", () => {
         body: JSON.stringify({ actualAmount: 1, date: "2026-08-28" }),
       })
     )
+  })
+
+  test("restores keyboard focus after a one-tap check-in finishes", async () => {
+    let resolveFetch: ((value: unknown) => void) | undefined
+    global.fetch = jest.fn(
+      () =>
+        new Promise((resolve) => {
+          resolveFetch = resolve
+        })
+    ) as jest.Mock
+
+    render(
+      <HabitItem
+        item={binaryHabit}
+        onOpenRecord={jest.fn()}
+        onRefresh={jest.fn()}
+        dateStr="2026-08-28"
+      />
+    )
+
+    const toggle = screen.getByRole("button", {
+      name: "一键完成“每日深度阅读”",
+    })
+    toggle.focus()
+    fireEvent.click(toggle)
+    expect(toggle).toBeDisabled()
+
+    toggle.removeAttribute("disabled")
+    toggle.blur()
+    expect(toggle).not.toHaveFocus()
+
+    await act(async () => {
+      resolveFetch?.({
+        ok: true,
+        json: async () => ({
+          id: "c_focus",
+          status: "COMPLETED",
+          actualEnergy: "NORMAL",
+          streaks: { actionStreak: 4, rhythmStreak: 6 },
+        }),
+      })
+    })
+
+    await waitFor(() => expect(toggle).toHaveFocus())
   })
 
   test("one-tap undo sends DELETE when habit is already checked in", async () => {
@@ -315,6 +359,47 @@ describe("HabitItem", () => {
         body: JSON.stringify({
           actualAmount: 3,
           restReasonTag: null,
+          date: "2026-08-28",
+        }),
+      })
+    )
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  test("records an intentional rest with zero actual amount", async () => {
+    const onOpenChange = jest.fn()
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        id: "rest",
+        status: "REST",
+        actualAmount: 0,
+        actualEnergy: "REST",
+      }),
+    })
+
+    render(
+      <RecordActionModal
+        item={mockHabit}
+        open
+        onOpenChange={onOpenChange}
+        onSuccess={jest.fn()}
+        dateStr="2026-08-28"
+      />
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "今天休整" }))
+    const saveRest = screen.getByRole("button", { name: "保存休整" })
+    expect(saveRest).toBeEnabled()
+
+    await act(async () => fireEvent.click(saveRest))
+
+    expect(global.fetch).toHaveBeenCalledWith(
+      "/api/items/habit_1/checkin",
+      expect.objectContaining({
+        body: JSON.stringify({
+          actualAmount: 0,
+          restReasonTag: "主动休整",
           date: "2026-08-28",
         }),
       })

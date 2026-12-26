@@ -74,6 +74,25 @@ function getDomainFromUrl(url: string): string {
   }
 }
 
+function restoreTriggerFocusAfterMutation(trigger: HTMLElement | null) {
+  if (!trigger?.isConnected) return
+
+  const restore = () => {
+    if (!trigger.isConnected) return
+    const activeElement = document.activeElement
+    if (
+      activeElement &&
+      activeElement !== document.body &&
+      activeElement !== document.documentElement
+    ) {
+      return
+    }
+    trigger.focus({ preventScroll: true })
+  }
+
+  window.requestAnimationFrame(restore)
+}
+
 export const HabitItem = React.memo(function HabitItem({
   item,
   onOpenRecord,
@@ -148,6 +167,7 @@ export const HabitItem = React.memo(function HabitItem({
       return
     }
 
+    const trigger = e.currentTarget as HTMLElement
     habitMutationInFlight.current = true
     setIsLoading(true)
     const targetDate = dateStr || getBrowserToday()
@@ -283,6 +303,7 @@ export const HabitItem = React.memo(function HabitItem({
     } finally {
       habitMutationInFlight.current = false
       setIsLoading(false)
+      restoreTriggerFocusAfterMutation(trigger)
     }
   }
 
@@ -293,6 +314,7 @@ export const HabitItem = React.memo(function HabitItem({
   ) => {
     e.stopPropagation()
     if (quitMutationInFlight.current || checkInStatus === status) return
+    const trigger = e.currentTarget as HTMLElement
     quitMutationInFlight.current = true
     setIsLoading(true)
     try {
@@ -339,6 +361,7 @@ export const HabitItem = React.memo(function HabitItem({
     } finally {
       quitMutationInFlight.current = false
       setIsLoading(false)
+      restoreTriggerFocusAfterMutation(trigger)
     }
   }
 
@@ -346,6 +369,7 @@ export const HabitItem = React.memo(function HabitItem({
   const handleTodoToggle = async (e: React.MouseEvent) => {
     e.stopPropagation()
     if (todoMutationInFlight.current) return
+    const trigger = e.currentTarget as HTMLElement
     todoMutationInFlight.current = true
     const nextStatus = todoCompleted ? "ACTIVE" : "COMPLETED"
     setIsLoading(true)
@@ -398,6 +422,7 @@ export const HabitItem = React.memo(function HabitItem({
     } finally {
       todoMutationInFlight.current = false
       setIsLoading(false)
+      restoreTriggerFocusAfterMutation(trigger)
     }
   }
 
@@ -585,7 +610,7 @@ export const HabitItem = React.memo(function HabitItem({
               href={`/items/${item.id}`}
               onClick={(e) => e.stopPropagation()}
               className={cn(
-                "line-clamp-2 break-words text-[15px] font-medium leading-snug transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex min-h-11 items-center break-words text-[15px] font-medium leading-snug transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 completedItem || isRestChecked
                   ? "text-muted-foreground"
                   : "text-foreground"

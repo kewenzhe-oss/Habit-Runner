@@ -5,8 +5,12 @@ import dynamic from "next/dynamic"
 import Link from "next/link"
 import { EnergyLevel, TodayItemDTO } from "@/types"
 
-import { isRhythmCheckInStatus } from "@/lib/domain/checkin"
-import { recommendForEnergy } from "@/lib/domain/dashboard"
+import {
+  isHabitCompleteForToday,
+  isHabitInTodayFocus,
+  recommendForEnergy,
+} from "@/lib/domain/dashboard"
+import { getBrowserToday } from "@/lib/domain/date"
 import { useI18n } from "@/lib/i18n"
 import type { QuoteItem } from "@/lib/quotes"
 import { useDashboardItems } from "@/hooks/use-dashboard-items"
@@ -77,6 +81,9 @@ export function HabitList({
     mutateItem,
   } = useDashboardItems(initialItems)
   const [energy, setEnergy] = React.useState(dailyEnergy)
+  const [effectiveDate, setEffectiveDate] = React.useState(
+    () => dateStr || getBrowserToday()
+  )
   const [currentStreakBeforeToday, setCurrentStreakBeforeToday] =
     React.useState(streakBeforeToday)
   const [showAllEnergy, setShowAllEnergy] = React.useState(false)
@@ -106,6 +113,9 @@ export function HabitList({
   const habitSectionRef = React.useRef<HTMLElement>(null)
   const recordTriggerRef = React.useRef<HTMLElement | null>(null)
   const categoryTriggerRef = React.useRef<HTMLButtonElement | null>(null)
+  const refreshRequestRef = React.useRef<AbortController | null>(null)
+  const refreshSequenceRef = React.useRef(0)
+  const effectiveDateRef = React.useRef(effectiveDate)
   const { launchOrb, OrbLayer } = useOrbFlight(todayCircleRef)
   const [pendingLandIds, setPendingLandIds] = React.useState<Set<string>>(
     () => new Set()
@@ -125,12 +135,26 @@ export function HabitList({
   }, [])
 
   const refreshItems = React.useCallback(async () => {
+    const requestSequence = ++refreshSequenceRef.current
+    refreshRequestRef.current?.abort()
+    const controller = new AbortController()
+    refreshRequestRef.current = controller
+
     try {
-      const query = dateStr ? `?date=${encodeURIComponent(dateStr)}` : ""
-      const res = await fetch(`/api/dashboard/today${query}`)
+      // Resolve today on the server so a tab left open across midnight cannot
+      // keep writing to yesterday's date.
+      const res = await fetch("/api/dashboard/today", {
+        signal: controller.signal,
+        cache: "no-store",
+      })
       if (res.ok) {
         const data = await res.json()
+        if (requestSequence !== refreshSequenceRef.current) return
         setItems(data.items || [])
+        if (typeof data.date === "string" && data.date) {
+          effectiveDateRef.current = data.date
+          setEffectiveDate(data.date)
+        }
         if (data.dailyEnergy !== undefined) {
           setEnergy(data.dailyEnergy)
         }
@@ -138,10 +162,38 @@ export function HabitList({
           setCurrentStreakBeforeToday(data.stats.streakBeforeToday)
         }
       }
-    } catch (e) {
-      console.error("Failed to refresh items", e)
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return
+      console.error("Failed to refresh items", error)
     }
-  }, [dateStr, setItems])
+  }, [setItems])
+
+  React.useEffect(() => {
+    if (!dateStr) return
+    effectiveDateRef.current = dateStr
+    setEffectiveDate(dateStr)
+  }, [dateStr])
+
+  React.useEffect(() => {
+    const refreshIfCalendarChanged = () => {
+      if (getBrowserToday() !== effectiveDateRef.current) {
+        void refreshItems()
+      }
+    }
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") refreshIfCalendarChanged()
+    }
+
+    window.addEventListener("focus", refreshIfCalendarChanged)
+    document.addEventListener("visibilitychange", handleVisibilityChange)
+    const interval = window.setInterval(refreshIfCalendarChanged, 60_000)
+    return () => {
+      window.removeEventListener("focus", refreshIfCalendarChanged)
+      document.removeEventListener("visibilitychange", handleVisibilityChange)
+      window.clearInterval(interval)
+      refreshRequestRef.current?.abort()
+    }
+  }, [refreshItems])
 
   const handleOpenRecord = React.useCallback((targetItem: TodayItemDTO) => {
     const focused = document.activeElement
@@ -171,7 +223,6 @@ export function HabitList({
   const isLowEnergyMode = energy === "LOW" || energy === "REST"
   const {
     hasHabits,
-    pendingHabits,
     checkedHabits,
     activeHabits,
     pendingTodos,
@@ -191,17 +242,16 @@ export function HabitList({
   const routines = React.useMemo(
     () =>
       items.filter(
-        (item) => item.type === "HABIT" || item.type === "QUIT_HABIT"
+        (item) =>
+          (item.type === "HABIT" || item.type === "QUIT_HABIT") &&
+          isHabitInTodayFocus(item)
       ),
     [items]
   )
 
   const flipOrderKey = React.useMemo(
-    () =>
-      `${pendingHabits.map((i) => i.id).join(",")}|${checkedHabits
-        .map((i) => i.id)
-        .join(",")}`,
-    [pendingHabits, checkedHabits]
+    () => activeHabits.map((item) => item.id).join(","),
+    [activeHabits]
   )
   const { containerRef: listContainerRef, capturePositions } =
     useFlipList(flipOrderKey)
@@ -228,9 +278,7 @@ export function HabitList({
 
   const shouldCelebrate =
     routines.length > 0 &&
-    routines.every((item) =>
-      isRhythmCheckInStatus(item.todayCheckIn?.status)
-    ) &&
+    routines.every(isHabitCompleteForToday) &&
     pendingLandIds.size === 0
 
   const [isCelebrationFused, setIsCelebrationFused] = React.useState<boolean>(
@@ -337,7 +385,7 @@ export function HabitList({
           embedded
           items={items}
           dailyEnergy={energy}
-          dateStr={dateStr}
+          dateStr={effectiveDate}
           onEnergyChange={(next) => {
             hasInteractedRef.current = true
             setEnergy(next)
@@ -400,7 +448,23 @@ export function HabitList({
             </div>
           ) : (
             <div ref={listContainerRef} className="space-y-1">
-              {pendingHabits.map((item) => (
+              <div className="flex items-center justify-between gap-3 px-2 pb-1">
+                <h2 className="text-sm font-semibold text-foreground">
+                  {secDict.habitsTitle}
+                </h2>
+                {checkedHabits.length > 0 && (
+                  <span
+                    className="text-xs tabular-nums text-muted-foreground"
+                    aria-live="polite"
+                  >
+                    {format(compassDict.doneSectionTitle, {
+                      count: checkedHabits.length,
+                    })}
+                  </span>
+                )}
+              </div>
+
+              {activeHabits.map((item) => (
                 <HabitItem
                   key={item.id}
                   flipId={item.id}
@@ -412,39 +476,9 @@ export function HabitList({
                   onCheckInLaunch={handleCheckInLaunch}
                   onCheckInUndo={handleCheckInUndo}
                   isPending={pendingIds.has(item.id)}
-                  dateStr={dateStr}
+                  dateStr={effectiveDate}
                 />
               ))}
-
-              {checkedHabits.length > 0 && (
-                <div className="pt-2">
-                  <div className="mb-1 flex items-center gap-2 border-t border-border/40 px-2 pt-3">
-                    <span className="text-xs font-medium text-muted-foreground">
-                      {format(
-                        compassDict.doneSectionTitle || secDict.completedCount,
-                        { count: checkedHabits.length }
-                      )}
-                    </span>
-                  </div>
-                  <div className="space-y-0.5">
-                    {checkedHabits.map((item) => (
-                      <HabitItem
-                        key={item.id}
-                        flipId={item.id}
-                        item={item}
-                        isLowEnergyMode={isLowEnergyMode}
-                        onOpenRecord={handleOpenRecord}
-                        onRefresh={refreshItems}
-                        onMutate={mutateItem}
-                        onCheckInLaunch={handleCheckInLaunch}
-                        onCheckInUndo={handleCheckInUndo}
-                        isPending={pendingIds.has(item.id)}
-                        dateStr={dateStr}
-                      />
-                    ))}
-                  </div>
-                </div>
-              )}
             </div>
           )}
         </section>
@@ -471,7 +505,7 @@ export function HabitList({
                 onRefresh={refreshItems}
                 onMutate={mutateItem}
                 isPending={pendingIds.has(item.id)}
-                dateStr={dateStr}
+                dateStr={effectiveDate}
               />
             ))}
           </div>
@@ -485,7 +519,7 @@ export function HabitList({
         onRefresh={refreshItems}
         onMutate={mutateItem}
         pendingIds={pendingIds}
-        dateStr={dateStr}
+        dateStr={effectiveDate}
       />
 
       <DailyFuel initialQuote={initialQuote} />
@@ -498,7 +532,7 @@ export function HabitList({
           getReturnFocus={getRecordReturnFocus}
           onSuccess={refreshItems}
           onMutate={mutateItem}
-          dateStr={dateStr}
+          dateStr={effectiveDate}
         />
       )}
 

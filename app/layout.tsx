@@ -10,7 +10,6 @@ import {
   createWebsiteJsonLd,
 } from "@/lib/structured-data"
 import { cn } from "@/lib/utils"
-import { Toaster } from "@/components/ui/toaster"
 import { StructuredData } from "@/components/seo/structured-data"
 import { ThemeProvider } from "@/components/theme-provider"
 
@@ -107,9 +106,9 @@ interface RootLayoutProps {
   children: React.ReactNode
 }
 
-export default async function RootLayout({ children }: RootLayoutProps) {
+export default function RootLayout({ children }: RootLayoutProps) {
   return (
-    <html lang="zh-CN" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <head>
         <link
           rel="describedby"
@@ -139,18 +138,11 @@ export default async function RootLayout({ children }: RootLayoutProps) {
         />
       </head>
       <body className={cn("antialiased", inter.className)}>
-        <a
-          href="#main-content"
-          className="fixed left-3 top-3 z-[100] -translate-y-20 rounded-md bg-background px-4 py-3 text-sm font-semibold shadow-lg focus:translate-y-0 focus:outline-none focus:ring-2 focus:ring-ring"
-        >
-          跳到主要内容
-        </a>
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
           <NextTopLoader color="#16A34A" height={2.5} showSpinner={false} />
           <div className="flex min-h-screen flex-col bg-background">
             {children}
           </div>
-          <Toaster />
         </ThemeProvider>
       </body>
     </html>

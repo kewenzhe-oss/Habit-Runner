@@ -156,7 +156,12 @@ function indexWindowCheckIns(windowCheckIns: WindowCheckInRow[]) {
       dateCheckInsMap.set(c.date, [c])
     }
 
-    itemCheckInCountMap.set(c.itemId, (itemCheckInCountMap.get(c.itemId) || 0) + 1)
+    if (c.status === "COMPLETED" || c.status === "KEPT") {
+      itemCheckInCountMap.set(
+        c.itemId,
+        (itemCheckInCountMap.get(c.itemId) || 0) + 1
+      )
+    }
 
     let itemMap = itemRecentMap.get(c.itemId)
     if (!itemMap) {
@@ -167,7 +172,9 @@ function indexWindowCheckIns(windowCheckIns: WindowCheckInRow[]) {
   }
 
   return {
-    totalCheckInsCount: windowCheckIns.length,
+    totalCheckInsCount: windowCheckIns.filter(
+      (checkIn) => checkIn.status === "COMPLETED" || checkIn.status === "KEPT"
+    ).length,
     dateCheckInsMap,
     itemCheckInCountMap,
     itemRecentMap,
@@ -214,6 +221,8 @@ function buildHeatmapDays(
     let hasHigh = false
     let hasNormal = false
     let hasLow = false
+    let hasLapsed = false
+    let hasSkipped = false
 
     const actions = checkInsOnDate.map((c) => {
       if (c.status === "COMPLETED" || c.status === "KEPT") {
@@ -223,6 +232,10 @@ function buildHeatmapDays(
         else hasNormal = true
       } else if (c.status === "REST") {
         hasRest = true
+      } else if (c.status === "LAPSED") {
+        hasLapsed = true
+      } else if (c.status === "SKIPPED") {
+        hasSkipped = true
       }
       return {
         title: c.item.title,
@@ -233,7 +246,15 @@ function buildHeatmapDays(
     })
 
     const statusSummary: CheckInStatus | null =
-      totalCount > 0 ? "COMPLETED" : hasRest ? "REST" : null
+      totalCount > 0
+        ? "COMPLETED"
+        : hasRest
+          ? "REST"
+          : hasLapsed
+            ? "LAPSED"
+            : hasSkipped
+              ? "SKIPPED"
+              : null
 
     return {
       dateStr,
@@ -242,7 +263,12 @@ function buildHeatmapDays(
       isFuture: dateStr > todayStr,
       totalCount,
       hasRest,
-      primaryEnergy: resolveDayPrimaryEnergy(hasHigh, hasNormal, hasLow, hasRest),
+      primaryEnergy: resolveDayPrimaryEnergy(
+        hasHigh,
+        hasNormal,
+        hasLow,
+        hasRest
+      ),
       statusSummary,
       actions,
     }
@@ -273,7 +299,7 @@ async function buildActiveHabitSummaries(
   todayStr: string,
   thisWeekDates: string[],
   itemRecentMap: Map<string, Map<string, WindowCheckInRow>>,
-  itemCheckInCountMap: Map<string, number>,
+  itemAllTimeCountMap: Map<string, number>,
   item120CheckInsMap: Map<string, Array<{ date: string; status: string }>>
 ): Promise<{ activeItems: HistoryItemSummary[]; maxCurrentStreak: number }> {
   let maxCurrentStreak = 0
@@ -317,7 +343,7 @@ async function buildActiveHabitSummaries(
         rhythmStreak: streaks.rhythmStreak,
         longestActionStreak: streaks.longestActionStreak,
         maintainedDays: streaks.maintainedDays,
-        totalCompletedCount: itemCheckInCountMap.get(item.id) || 0,
+        totalCompletedCount: itemAllTimeCountMap.get(item.id) || 0,
         recent7Days,
       }
     })
@@ -366,157 +392,188 @@ export async function getActivityHistoryData(
   todayStr: string,
   timeZone: string = "UTC"
 ): Promise<ActivityHistoryData> {
-  // 1. Generate 112 days (16 full natural weeks Mon-Sun) ending on Sunday of current week
   const thisWeekDates = getCalendarWeekDates(todayStr)
   const currentWeekSunday = thisWeekDates[6]
-  const startDateStr = addCalendarDays(currentWeekSunday, -111) // 16 * 7 = 112 days
-  const heatmapDates = enumerateCalendarDates(startDateStr, currentWeekSunday)
+  const earliestLookbackDate = addCalendarDays(todayStr, -120)
 
-  // 2. Start independent reads immediately; only streak lookback waits on item IDs.
-  const itemsPromise = getUserItems(userId, {
-    status: ["ACTIVE", "COMPLETED"],
+  const habitItemsPromise = getUserItems(userId, {
+    type: ["HABIT", "QUIT_HABIT"],
+    status: "ACTIVE",
     includeCheckInCount: false,
     includeActionPresets: false,
     includeToolLinks: false,
   })
-  const independentQueriesPromise = Promise.all([
-    db.checkIn.findMany({
-      where: {
-        userId,
-        date: { gte: startDateStr, lte: todayStr },
-        item: { type: { in: ["HABIT", "QUIT_HABIT"] } },
-      },
-      include: {
-        item: {
-          select: { id: true, title: true, type: true, layer: true },
+  const activeDaysPromise = db.$queryRaw<Array<{ count: bigint | number }>>`
+    SELECT COUNT(DISTINCT c.date) AS count
+    FROM check_ins c
+    INNER JOIN items i ON i.id = c.item_id
+    WHERE c.user_id = ${userId}
+      AND c.date <= ${todayStr}
+      AND i.type IN ('HABIT', 'QUIT_HABIT')
+  `
+  const itemAllTimeCountPromise = db.$queryRaw<
+    Array<{ itemId: string; count: bigint | number }>
+  >`
+    SELECT c.item_id AS "itemId", COUNT(*)::bigint AS count
+    FROM check_ins c
+    INNER JOIN items i ON i.id = c.item_id
+    WHERE c.user_id = ${userId}
+      AND c.date <= ${todayStr}
+      AND i.type IN ('HABIT', 'QUIT_HABIT')
+      AND c.status IN ('COMPLETED', 'KEPT')
+    GROUP BY c.item_id
+  `
+  const totalActionCountPromise = db.$queryRaw<
+    Array<{ count: bigint | number }>
+  >`
+    SELECT COUNT(*)::bigint AS count
+    FROM check_ins c
+    INNER JOIN items i ON i.id = c.item_id
+    WHERE c.user_id = ${userId}
+      AND c.date <= ${todayStr}
+      AND i.type IN ('HABIT', 'QUIT_HABIT')
+  `
+  const recentCompletedTodosPromise = db.item.findMany({
+    where: {
+      userId,
+      type: "TODO",
+      OR: [
+        { status: "COMPLETED" },
+        {
+          status: "ACTIVE",
+          todoRecurrence: { in: ["WEEKLY", "MONTHLY"] },
+          checkIns: { some: { status: "COMPLETED" } },
         },
+      ],
+    },
+    include: {
+      category: { select: { name: true, icon: true } },
+      checkIns: {
+        where: { status: "COMPLETED" },
+        orderBy: { date: "desc" },
+        take: 1,
       },
-      orderBy: { date: "asc" },
-    }),
-    db.$queryRaw<Array<{ count: bigint | number }>>`
-      SELECT COUNT(DISTINCT c.date) AS count
-      FROM check_ins c
-      INNER JOIN items i ON i.id = c.item_id
-      WHERE c.user_id = ${userId}
-        AND c.date <= ${todayStr}
-        AND i.type IN ('HABIT', 'QUIT_HABIT')
-    `,
-    db.item.findMany({
-      where: {
-        userId,
-        type: "TODO",
-        status: "COMPLETED",
-      },
-      include: {
-        category: { select: { name: true, icon: true } },
-        checkIns: {
-          where: { status: "COMPLETED" },
-          orderBy: { date: "desc" },
-          take: 1,
-        },
-      },
-      orderBy: { updatedAt: "desc" },
-      take: 10,
-    }),
-    db.checkIn.findFirst({
-      where: {
-        userId,
-        item: { type: { in: ["HABIT", "QUIT_HABIT"] } },
-      },
-      orderBy: { date: "asc" },
-      select: { date: true },
-    }),
-    db.checkIn.findMany({
-      where: {
-        userId,
-        item: { type: { in: ["HABIT", "QUIT_HABIT"] } },
-      },
-      include: {
-        item: { select: { id: true, title: true, type: true } },
-      },
-      orderBy: [{ date: "desc" }, { createdAt: "desc" }],
-      take: 6,
-    }),
-  ])
-
-  const earliestLookbackDate = addCalendarDays(todayStr, -120)
-  const batchCheckIns120Promise = itemsPromise.then((allItems) => {
-    const habitItems = allItems.filter(
-      (i) => i.type === "HABIT" || i.type === "QUIT_HABIT"
-    )
-
-    return db.checkIn.findMany({
-      where: {
-        userId,
-        itemId: { in: habitItems.map((i) => i.id) },
-        date: { gte: earliestLookbackDate, lte: todayStr },
-      },
-      select: { itemId: true, date: true, status: true },
-      orderBy: { date: "desc" },
-    })
+    },
+    orderBy: { updatedAt: "desc" },
+    take: 10,
+  })
+  const earliestCheckInPromise = db.checkIn.findFirst({
+    where: {
+      userId,
+      item: { type: { in: ["HABIT", "QUIT_HABIT"] } },
+    },
+    orderBy: { date: "asc" },
+    select: { date: true },
+  })
+  const latestActionsPromise = db.checkIn.findMany({
+    where: {
+      userId,
+      item: { type: { in: ["HABIT", "QUIT_HABIT"] } },
+    },
+    include: {
+      item: { select: { id: true, title: true, type: true } },
+    },
+    orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+    take: 6,
   })
 
-  // 3. Join all reads
-  const [
-    allItems,
-    [
-      windowCheckIns,
-      activeDaysRows,
-      recentCompletedTodos,
-      earliestCheckIn,
-      latestActions,
-    ],
-    batchCheckIns120,
-  ] = await Promise.all([
-    itemsPromise,
-    independentQueriesPromise,
-    batchCheckIns120Promise,
+  const [habitItems, activeDaysRows, earliestCheckIn] = await Promise.all([
+    habitItemsPromise,
+    activeDaysPromise,
+    earliestCheckInPromise,
   ])
+  const effectiveSpanDays = earliestCheckIn
+    ? calendarDaysInclusive(earliestCheckIn.date, todayStr)
+    : 0
+  const activeDaysCount = Number(activeDaysRows[0]?.count ?? 0)
+  const stageResult = determineHistoryStage(effectiveSpanDays, activeDaysCount)
+  const windowDays = stageResult.defaultWindowWeeks * 7
+  const startDateStr = addCalendarDays(currentWeekSunday, -(windowDays - 1))
+  const heatmapDates = enumerateCalendarDates(startDateStr, currentWeekSunday)
 
-  const habitItems = allItems.filter(
-    (i) => i.type === "HABIT" || i.type === "QUIT_HABIT"
+  const windowCheckInsPromise = db.checkIn.findMany({
+    where: {
+      userId,
+      date: { gte: startDateStr, lte: todayStr },
+      item: { type: { in: ["HABIT", "QUIT_HABIT"] } },
+    },
+    include: {
+      item: {
+        select: { id: true, title: true, type: true, layer: true },
+      },
+    },
+    orderBy: { date: "asc" },
+  })
+  const batchCheckInsPromise = db.checkIn.findMany({
+    where: {
+      userId,
+      item: {
+        type: { in: ["HABIT", "QUIT_HABIT"] },
+        status: "ACTIVE",
+      },
+      date: { gte: earliestLookbackDate, lte: todayStr },
+    },
+    select: { itemId: true, date: true, status: true },
+    orderBy: { date: "desc" },
+  })
+
+  const windowIndexPromise = windowCheckInsPromise.then((windowCheckIns) =>
+    indexWindowCheckIns(windowCheckIns as WindowCheckInRow[])
   )
-  const {
-    totalCheckInsCount,
-    dateCheckInsMap,
-    itemCheckInCountMap,
-    itemRecentMap,
-  } = indexWindowCheckIns(windowCheckIns as WindowCheckInRow[])
-  const item120CheckInsMap = groupCheckInsByItem(batchCheckIns120)
+  const itemAllTimeCountMapPromise = itemAllTimeCountPromise.then(
+    (rows) => new Map(rows.map((row) => [row.itemId, Number(row.count)]))
+  )
+  const activeHabitSummariesPromise = Promise.all([
+    habitItemsPromise,
+    windowIndexPromise,
+    itemAllTimeCountMapPromise,
+    batchCheckInsPromise,
+  ]).then(
+    async ([
+      habitItems,
+      { itemRecentMap },
+      itemAllTimeCountMap,
+      batchCheckIns,
+    ]) =>
+      buildActiveHabitSummaries(
+        habitItems,
+        todayStr,
+        thisWeekDates,
+        itemRecentMap,
+        itemAllTimeCountMap,
+        groupCheckInsByItem(batchCheckIns)
+      )
+  )
+
+  const [totalActionCountRows, recentCompletedTodos, latestActions] =
+    await Promise.all([
+      totalActionCountPromise,
+      recentCompletedTodosPromise,
+      latestActionsPromise,
+    ])
+
+  const { dateCheckInsMap } = await windowIndexPromise
+  const totalCheckIns = Number(totalActionCountRows[0]?.count || 0)
 
   const heatmapDays = buildHeatmapDays(heatmapDates, todayStr, dateCheckInsMap)
   const thisWeekDays = heatmapDays.slice(-7)
   const recentActions = formatRecentActions(latestActions as LatestActionRow[])
-  const { activeItems, maxCurrentStreak } = await buildActiveHabitSummaries(
-    habitItems,
-    todayStr,
-    thisWeekDates,
-    itemRecentMap,
-    itemCheckInCountMap,
-    item120CheckInsMap
-  )
+  const { activeItems, maxCurrentStreak } = await activeHabitSummariesPromise
   const completedTodos = mapCompletedTodos(
     recentCompletedTodos as CompletedTodoRow[],
     timeZone
   )
 
-  const effectiveSpanDays = earliestCheckIn
-    ? calendarDaysInclusive(earliestCheckIn.date, todayStr)
-    : 0
-  const activeDaysCount = Number(activeDaysRows[0]?.count ?? 0)
-  const { stage, defaultWindowWeeks } = determineHistoryStage(
-    effectiveSpanDays,
-    activeDaysCount
-  )
+  const { stage, defaultWindowWeeks } = stageResult
 
   return {
     todayStr,
     stage,
     overview: {
-      totalCheckIns: totalCheckInsCount,
+      totalCheckIns,
       activeDaysCount,
       maxCurrentStreak,
-      activeHabitsCount: habitItems.filter((i) => i.status === "ACTIVE").length,
+      activeHabitsCount: habitItems.length,
       effectiveSpanDays,
       defaultWindowWeeks,
     },

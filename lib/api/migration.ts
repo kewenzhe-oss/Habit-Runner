@@ -10,6 +10,7 @@ import {
 
 const ITEM_OP_CHUNK_SIZE = 5
 const CHECKIN_UPSERT_CHUNK_SIZE = 25
+const CHECKIN_CREATE_CHUNK_SIZE = 1_000
 
 type DbClient = Prisma.TransactionClient | typeof db
 
@@ -72,20 +73,26 @@ async function preloadMigrationContext(
 async function createCheckInsBatch(tx: DbClient, rows: CheckInBatchRow[]) {
   if (rows.length === 0) return
 
-  await tx.checkIn.createMany({
-    data: rows.map(({ userId, itemId, checkIn }) => ({
-      userId,
-      itemId,
-      date: checkIn.date,
-      status: checkIn.status,
-      plannedEnergy: checkIn.plannedEnergy ?? null,
-      actualEnergy: checkIn.actualEnergy ?? null,
-      actionText: checkIn.actionText ?? null,
-      actualAmount: checkIn.actualAmount ?? null,
-      notes: checkIn.notes ?? null,
-    })),
-    skipDuplicates: true,
-  })
+  for (let i = 0; i < rows.length; i += CHECKIN_CREATE_CHUNK_SIZE) {
+    const chunk = rows.slice(i, i + CHECKIN_CREATE_CHUNK_SIZE)
+    await tx.checkIn.createMany({
+      data: chunk.map(({ userId, itemId, checkIn }) => ({
+        userId,
+        itemId,
+        date: checkIn.date,
+        status: checkIn.status,
+        plannedEnergy: checkIn.plannedEnergy ?? null,
+        actualEnergy: checkIn.actualEnergy ?? null,
+        actionText: checkIn.actionText ?? null,
+        actualAmount: checkIn.actualAmount ?? null,
+        completionRate: checkIn.completionRate ?? null,
+        restReasonTag: checkIn.restReasonTag ?? null,
+        notes: checkIn.notes ?? null,
+        nextIntent: checkIn.nextIntent ?? null,
+      })),
+      skipDuplicates: true,
+    })
+  }
 }
 
 async function upsertCheckInsBatch(tx: DbClient, rows: CheckInBatchRow[]) {
@@ -111,13 +118,21 @@ async function upsertCheckInsBatch(tx: DbClient, rows: CheckInBatchRow[]) {
             actualEnergy: checkIn.actualEnergy ?? null,
             actionText: checkIn.actionText ?? null,
             actualAmount: checkIn.actualAmount ?? null,
+            completionRate: checkIn.completionRate ?? null,
+            restReasonTag: checkIn.restReasonTag ?? null,
             notes: checkIn.notes ?? null,
+            nextIntent: checkIn.nextIntent ?? null,
           },
           update: {
             status: checkIn.status,
-            actualEnergy: checkIn.actualEnergy ?? undefined,
-            actionText: checkIn.actionText ?? undefined,
-            actualAmount: checkIn.actualAmount ?? undefined,
+            plannedEnergy: checkIn.plannedEnergy ?? null,
+            actualEnergy: checkIn.actualEnergy ?? null,
+            actionText: checkIn.actionText ?? null,
+            actualAmount: checkIn.actualAmount ?? null,
+            completionRate: checkIn.completionRate ?? null,
+            restReasonTag: checkIn.restReasonTag ?? null,
+            notes: checkIn.notes ?? null,
+            nextIntent: checkIn.nextIntent ?? null,
           },
         })
       )
@@ -126,6 +141,7 @@ async function upsertCheckInsBatch(tx: DbClient, rows: CheckInBatchRow[]) {
 }
 
 async function handleOverwriteOperation(
+  tx: DbClient,
   userId: string,
   op: MigrationOperation,
   context: MigrationContext
@@ -137,7 +153,12 @@ async function handleOverwriteOperation(
     return null
   }
 
-  const updated = await updateItem(op.targetCloudItemId, userId, op.itemData)
+  const updated = await updateItem(
+    op.targetCloudItemId,
+    userId,
+    op.itemData,
+    tx
+  )
   if (!updated) return null
 
   const itemId = op.targetCloudItemId
@@ -152,6 +173,7 @@ async function handleOverwriteOperation(
 }
 
 async function handleCreateOperation(
+  tx: DbClient,
   userId: string,
   op: MigrationOperation,
   context: MigrationContext
@@ -170,7 +192,25 @@ async function handleCreateOperation(
     }
   }
 
-  const created = await createItem(userId, itemDataToCreate)
+  const sourceId = op.localId ? `migration:${op.localId}` : null
+  if (sourceId) {
+    const existing = await tx.item.findUnique({
+      where: { userId_sourceId: { userId, sourceId } },
+      select: { id: true },
+    })
+    if (existing) {
+      return {
+        itemId: existing.id,
+        checkIns: (op.checkIns || []).map((checkIn) => ({
+          userId,
+          itemId: existing.id,
+          checkIn,
+        })),
+      }
+    }
+  }
+
+  const created = await createItem(userId, itemDataToCreate, tx, sourceId)
   if (!created) return null
 
   return {
@@ -230,9 +270,9 @@ export async function executeMigrationMerge(
         overwriteOps,
         ITEM_OP_CHUNK_SIZE,
         async (op) => {
-          const res = await handleOverwriteOperation(userId, op, context)
+          const res = await handleOverwriteOperation(tx, userId, op, context)
           if (res) return { kind: "overwritten" as const, ...res }
-          const created = await handleCreateOperation(userId, op, context)
+          const created = await handleCreateOperation(tx, userId, op, context)
           return created ? { kind: "merged" as const, ...created } : null
         }
       )
@@ -241,7 +281,7 @@ export async function executeMigrationMerge(
         createOps,
         ITEM_OP_CHUNK_SIZE,
         async (op) => {
-          const created = await handleCreateOperation(userId, op, context)
+          const created = await handleCreateOperation(tx, userId, op, context)
           return created ? { kind: "merged" as const, ...created } : null
         }
       )

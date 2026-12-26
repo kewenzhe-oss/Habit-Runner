@@ -2,6 +2,11 @@ import { getServerSession } from "next-auth/next"
 import { z } from "zod"
 
 import { recordQuitStatus } from "@/lib/api/checkin"
+import {
+  assertDateNotInFuture,
+  readJsonRequest,
+  responseForHttpRequestError,
+} from "@/lib/api/request"
 import { getUserToday } from "@/lib/api/user-date"
 import { authOptions } from "@/lib/auth"
 import { createServerTiming } from "@/lib/server-timing"
@@ -22,12 +27,14 @@ export async function POST(req: Request, { params }: RouteProps) {
       return new Response("Unauthorized", { status: 401 })
     }
 
-    const json = await req.json()
+    const json = await readJsonRequest(req)
     const body = quitStatusSchema.parse(json)
 
-    const date =
-      body.date ||
-      (await timing.measure("user_date", () => getUserToday(session.user.id)))
+    const today = await timing.measure("user_date", () =>
+      getUserToday(session.user.id)
+    )
+    const date = body.date || today
+    assertDateNotInFuture(date, today)
     const checkIn = await timing.measure("save_and_streaks", () =>
       recordQuitStatus(session.user.id, itemId, date, body.status, body.notes)
     )
@@ -41,6 +48,8 @@ export async function POST(req: Request, { params }: RouteProps) {
       },
     })
   } catch (error: any) {
+    const requestError = responseForHttpRequestError(error)
+    if (requestError) return requestError
     if (error instanceof z.ZodError) {
       return new Response(JSON.stringify(error.issues), { status: 422 })
     }

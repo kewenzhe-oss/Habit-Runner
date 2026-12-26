@@ -3,8 +3,12 @@
 import * as React from "react"
 import { EnergyLevel, TodayItemDTO } from "@/types"
 
-import { isRhythmCheckInStatus } from "@/lib/domain/checkin"
-import { isTodoCompleted } from "@/lib/domain/dashboard"
+import {
+  isHabitCompleteForToday,
+  isHabitInTodayFocus,
+  isHabitRecordedForToday,
+  isTodoCompleted,
+} from "@/lib/domain/dashboard"
 import { calendarDayOfWeek, getBrowserToday } from "@/lib/domain/date"
 import { sortWithinStatusGroup } from "@/lib/domain/item-order"
 import { triggerHaptic } from "@/lib/haptics"
@@ -86,7 +90,12 @@ export function TodayCompassCard({
 
   // Separate Habits from TODOs
   const habitItems = React.useMemo(
-    () => items.filter((i) => i.type === "HABIT" || i.type === "QUIT_HABIT"),
+    () =>
+      items.filter(
+        (item) =>
+          (item.type === "HABIT" || item.type === "QUIT_HABIT") &&
+          isHabitInTodayFocus(item)
+      ),
     [items]
   )
   const stripHabits = React.useMemo(
@@ -96,9 +105,9 @@ export function TodayCompassCard({
   const totalHabitsCount = habitItems.length
 
   const restHabits = habitItems.filter((i) => i.todayCheckIn?.status === "REST")
-  const checkedInHabitsCount = habitItems.filter((i) => !!i.todayCheckIn).length
+  const checkedInHabitsCount = habitItems.filter(isHabitRecordedForToday).length
   const visibleCheckedCount = habitItems.filter(
-    (i) => Boolean(i.todayCheckIn) && !pendingLandIds?.has(i.id)
+    (item) => isHabitRecordedForToday(item) && !pendingLandIds?.has(item.id)
   ).length
   const pendingHabitsCount = totalHabitsCount - checkedInHabitsCount
 
@@ -131,8 +140,7 @@ export function TodayCompassCard({
   }
 
   const rhythmCompleted =
-    totalHabitsCount > 0 &&
-    habitItems.every((item) => isRhythmCheckInStatus(item.todayCheckIn?.status))
+    totalHabitsCount > 0 && habitItems.every(isHabitCompleteForToday)
   const effectiveFused =
     rhythmCompleted && (isCelebrationFused ?? !pendingLandIds?.size)
 

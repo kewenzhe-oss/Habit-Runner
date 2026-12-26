@@ -183,6 +183,12 @@ export function GlobalActivityHeatmap({
       })}`
     }
     if (day.hasRest) return heatmapDict.legendRest
+    if (day.statusSummary === "LAPSED") {
+      return heatmapDict.actionStatusLapsed
+    }
+    if (day.statusSummary === "SKIPPED") {
+      return heatmapDict.actionStatusSkipped
+    }
     if (day.isToday) return heatmapDict.todayPending
     return heatmapDict.legendEmpty
   }

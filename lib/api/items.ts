@@ -1,5 +1,6 @@
 import { cache } from "react"
 import { ItemStatus, ItemType, ItemWithDetails, Layer } from "@/types"
+import { Prisma } from "@prisma/client"
 import { z } from "zod"
 
 import { db } from "@/lib/db"
@@ -12,15 +13,18 @@ export class CategoryNotFoundError extends Error {
   }
 }
 
+type DbClient = Prisma.TransactionClient | typeof db
+
 export async function getUserItems(
   userId: string,
   options?: {
-    type?: ItemType
+    type?: ItemType | ItemType[]
     layer?: Layer
     status?: ItemStatus | ItemStatus[]
     includeCheckInCount?: boolean
     includeActionPresets?: boolean
     includeToolLinks?: boolean
+    completedTodoRange?: { from: string; to: string }
   }
 ): Promise<ItemWithDetails[]> {
   const where: any = {
@@ -28,7 +32,9 @@ export async function getUserItems(
   }
 
   if (options?.type) {
-    where.type = options.type
+    where.type = Array.isArray(options.type)
+      ? { in: options.type }
+      : options.type
   }
 
   if (options?.layer) {
@@ -42,6 +48,30 @@ export async function getUserItems(
   } else {
     // Default to active items unless specified
     where.status = { not: "ARCHIVED" }
+  }
+
+  if (options?.completedTodoRange) {
+    where.AND = [
+      {
+        OR: [
+          { type: { not: "TODO" } },
+          { status: "ACTIVE" },
+          {
+            type: "TODO",
+            status: "COMPLETED",
+            checkIns: {
+              some: {
+                status: "COMPLETED",
+                date: {
+                  gte: options.completedTodoRange.from,
+                  lte: options.completedTodoRange.to,
+                },
+              },
+            },
+          },
+        ],
+      },
+    ]
   }
 
   const items = await db.item.findMany({
@@ -88,7 +118,10 @@ export const getUserItemById = cache(async function getUserItemById(
       },
       checkIns: {
         orderBy: { date: "desc" },
-        take: 365,
+        take: 120,
+      },
+      _count: {
+        select: { checkIns: true },
       },
     },
   })
@@ -98,21 +131,24 @@ export const getUserItemById = cache(async function getUserItemById(
 
 export async function createItem(
   userId: string,
-  input: z.infer<typeof itemCreateSchema>
+  input: z.infer<typeof itemCreateSchema>,
+  client: DbClient = db,
+  sourceId?: string | null
 ) {
   const { actionPresets, toolLinks, ...itemData } = input
 
   if (itemData.categoryId) {
-    const category = await db.category.findFirst({
+    const category = await client.category.findFirst({
       where: { id: itemData.categoryId, userId },
     })
     if (!category) throw new CategoryNotFoundError()
     itemData.customCategory = category.name
   }
 
-  return await db.item.create({
+  return await client.item.create({
     data: {
       ...itemData,
+      ...(sourceId !== undefined ? { sourceId } : {}),
       layer: itemData.layer ?? "LIFE",
       userId,
       actionPresets: actionPresets?.length
@@ -149,91 +185,108 @@ export async function createItem(
 export async function updateItem(
   itemId: string,
   userId: string,
+  input: z.infer<typeof itemUpdateSchema>,
+  client?: DbClient
+) {
+  if (client) {
+    return updateItemWithClient(client, itemId, userId, input)
+  }
+
+  return db.$transaction((tx) =>
+    updateItemWithClient(tx, itemId, userId, input)
+  )
+}
+
+async function updateItemWithClient(
+  client: DbClient,
+  itemId: string,
+  userId: string,
   input: z.infer<typeof itemUpdateSchema>
 ) {
   const { actionPresets, toolLinks, ...itemData } = input
 
-  return db.$transaction(async (tx) => {
-    const existing = await tx.item.findFirst({
-      where: { id: itemId, userId },
-    })
-
-    if (!existing) {
-      return null
-    }
-
-    if (itemData.categoryId) {
-      const category = await tx.category.findFirst({
-        where: { id: itemData.categoryId, userId },
-      })
-      if (!category) throw new CategoryNotFoundError()
-      itemData.customCategory = category.name
-    }
-
-    await tx.item.update({
-      where: { id: itemId },
-      data: {
-        ...itemData,
-        updatedAt: new Date(),
-      },
-    })
-
-    if (actionPresets !== undefined) {
-      await tx.energyActionPreset.deleteMany({
-        where: { itemId },
-      })
-
-      if (actionPresets.length > 0) {
-        await tx.energyActionPreset.createMany({
-          data: actionPresets.map((preset) => ({
-            itemId,
-            energyLevel: preset.energyLevel,
-            actionText: preset.actionText,
-            description: preset.description,
-          })),
-        })
-      }
-    }
-
-    if (toolLinks !== undefined) {
-      await tx.toolLink.deleteMany({
-        where: { itemId },
-      })
-
-      if (toolLinks.length > 0) {
-        await tx.toolLink.createMany({
-          data: toolLinks.map((tool, idx) => ({
-            itemId,
-            title: tool.title,
-            url: tool.url,
-            energyLevel:
-              tool.energyLevel && tool.energyLevel !== "ANY"
-                ? (tool.energyLevel as any)
-                : null,
-            description: tool.description,
-            sortOrder: idx,
-          })),
-        })
-      }
-    }
-
-    const updatedItem = await tx.item.findFirst({
-      where: { id: itemId, userId },
-      include: {
-        category: true,
-        actionPresets: true,
-        toolLinks: {
-          orderBy: { sortOrder: "asc" },
-        },
-        checkIns: {
-          orderBy: { date: "desc" },
-          take: 365,
-        },
-      },
-    })
-
-    return updatedItem as ItemWithDetails | null
+  const existing = await client.item.findFirst({
+    where: { id: itemId, userId },
   })
+
+  if (!existing) {
+    return null
+  }
+
+  if (itemData.categoryId) {
+    const category = await client.category.findFirst({
+      where: { id: itemData.categoryId, userId },
+    })
+    if (!category) throw new CategoryNotFoundError()
+    itemData.customCategory = category.name
+  }
+
+  await client.item.update({
+    where: { id: itemId },
+    data: {
+      ...itemData,
+      updatedAt: new Date(),
+    },
+  })
+
+  if (actionPresets !== undefined) {
+    await client.energyActionPreset.deleteMany({
+      where: { itemId },
+    })
+
+    if (actionPresets.length > 0) {
+      await client.energyActionPreset.createMany({
+        data: actionPresets.map((preset) => ({
+          itemId,
+          energyLevel: preset.energyLevel,
+          actionText: preset.actionText,
+          description: preset.description,
+        })),
+      })
+    }
+  }
+
+  if (toolLinks !== undefined) {
+    await client.toolLink.deleteMany({
+      where: { itemId },
+    })
+
+    if (toolLinks.length > 0) {
+      await client.toolLink.createMany({
+        data: toolLinks.map((tool, idx) => ({
+          itemId,
+          title: tool.title,
+          url: tool.url,
+          energyLevel:
+            tool.energyLevel && tool.energyLevel !== "ANY"
+              ? (tool.energyLevel as any)
+              : null,
+          description: tool.description,
+          sortOrder: idx,
+        })),
+      })
+    }
+  }
+
+  const updatedItem = await client.item.findFirst({
+    where: { id: itemId, userId },
+    include: {
+      category: true,
+      actionPresets: true,
+      toolLinks: {
+        orderBy: { sortOrder: "asc" },
+      },
+      checkIns: {
+        orderBy: { date: "desc" },
+        take: 120,
+      },
+      _count: {
+        select: { checkIns: true },
+      },
+    },
+  })
+
+  return updatedItem as ItemWithDetails | null
 }
 
 export async function archiveOrDeleteItem(

@@ -1,3 +1,32 @@
+const isDevelopment = process.env.NODE_ENV !== "production"
+
+function getConfiguredOrigin(value) {
+  if (!value) return ""
+  try {
+    return new URL(value).origin
+  } catch {
+    return ""
+  }
+}
+
+const umamiOrigin = getConfiguredOrigin(
+  process.env.NEXT_PUBLIC_UMAMI_SCRIPT_URL
+)
+const contentSecurityPolicy = [
+  "default-src 'self'",
+  "base-uri 'self'",
+  "object-src 'none'",
+  "frame-ancestors 'none'",
+  "form-action 'self'",
+  "img-src 'self' data: blob: https:",
+  "font-src 'self' data:",
+  "style-src 'self' 'unsafe-inline'",
+  `script-src 'self' 'unsafe-inline' https://www.googletagmanager.com${isDevelopment ? " 'unsafe-eval'" : ""}${umamiOrigin ? ` ${umamiOrigin}` : ""}`,
+  `connect-src 'self' https://www.google-analytics.com https://*.google-analytics.com${isDevelopment ? " ws: http:" : ""}${umamiOrigin ? ` ${umamiOrigin}` : ""}`,
+  "worker-src 'self' blob:",
+  "manifest-src 'self'",
+].join("; ")
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
@@ -40,6 +69,10 @@ const nextConfig = {
           {
             key: "Permissions-Policy",
             value: "camera=(), microphone=(), geolocation=()",
+          },
+          {
+            key: "Content-Security-Policy",
+            value: contentSecurityPolicy,
           },
         ],
       },

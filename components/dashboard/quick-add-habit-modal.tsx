@@ -117,6 +117,9 @@ export function QuickAddHabitModal({
   )
   const [type, setType] = React.useState<QuickAddItemType>("HABIT")
   const [isLoading, setIsLoading] = React.useState(false)
+  const [advancedOpen, setAdvancedOpen] = React.useState(false)
+  const [validationError, setValidationError] =
+    React.useState<ReturnType<typeof validateItemFormFields>>(null)
 
   // Core Quick Add Fields
   const [title, setTitle] = React.useState("")
@@ -204,6 +207,8 @@ export function QuickAddHabitModal({
     setHighRiskWindow("")
     setDueDate("")
     setTodoRecurring("ONCE")
+    setAdvancedOpen(false)
+    setValidationError(null)
   }
 
   const buildFormState = () => {
@@ -272,8 +277,25 @@ export function QuickAddHabitModal({
       titleRequiredMessage: dict.common.notifications.titleRequired,
     })
     if (validationError) {
-      return toast({ title: validationError, variant: "destructive" })
+      setValidationError(validationError)
+      const fieldId =
+        validationError.field === "title"
+          ? "quick-item-title"
+          : validationError.field === "targetAmount"
+            ? "quick-target-amount"
+            : "advanced-tool-url"
+      if (validationError.field === "toolUrl") {
+        setAdvancedOpen(true)
+      }
+      window.setTimeout(() => {
+        document.getElementById(fieldId)?.focus()
+      }, 0)
+      return toast({
+        title: validationError.message,
+        variant: "destructive",
+      })
     }
+    setValidationError(null)
 
     const formState = buildFormState()
     const initialPayload = buildQuickAddItemPayload(formState)
@@ -426,12 +448,32 @@ export function QuickAddHabitModal({
               <Input
                 id="quick-item-title"
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                onChange={(e) => {
+                  setTitle(e.target.value)
+                  if (validationError?.field === "title") {
+                    setValidationError(null)
+                  }
+                }}
                 placeholder={titlePlaceholder}
                 required
                 maxLength={64}
+                aria-invalid={validationError?.field === "title" || undefined}
+                aria-describedby={
+                  validationError?.field === "title"
+                    ? "quick-item-title-error"
+                    : undefined
+                }
                 className="min-h-11 text-base sm:text-sm"
               />
+              {validationError?.field === "title" && (
+                <p
+                  id="quick-item-title-error"
+                  role="alert"
+                  className="text-xs text-red-700 dark:text-red-400"
+                >
+                  {validationError.message}
+                </p>
+              )}
             </div>
 
             {type === "HABIT" && (
@@ -454,37 +496,62 @@ export function QuickAddHabitModal({
                     }}
                   />
                   {unitType !== "BINARY" && (
-                    <div className="flex items-center gap-2 pt-1">
-                      <Label
-                        htmlFor="quick-target-amount"
-                        className="whitespace-nowrap text-sm font-semibold text-emerald-950 dark:text-emerald-200"
-                      >
-                        {dict.form.fields.targetAmount}
-                      </Label>
-                      <div className="relative flex-1">
-                        <Input
-                          id="quick-target-amount"
-                          type="number"
-                          inputMode="decimal"
-                          min="0.01"
-                          max="1000000"
-                          step="any"
-                          required
-                          value={targetAmount}
-                          onChange={(e) => setTargetAmount(e.target.value)}
-                          className="h-11 bg-background pr-12 text-base font-semibold sm:text-sm"
-                        />
-                        <span className="absolute right-2.5 top-1.5 max-w-16 truncate text-sm text-muted-foreground">
-                          {unitLabel ||
-                            (unitType === "TIME"
-                              ? locale === "zh"
-                                ? "分钟"
-                                : "minutes"
-                              : locale === "zh"
-                                ? "个"
-                                : "items")}
-                        </span>
+                    <div className="space-y-1.5 pt-1">
+                      <div className="flex items-center gap-2">
+                        <Label
+                          htmlFor="quick-target-amount"
+                          className="whitespace-nowrap text-sm font-semibold text-emerald-950 dark:text-emerald-200"
+                        >
+                          {dict.form.fields.targetAmount}
+                        </Label>
+                        <div className="relative flex-1">
+                          <Input
+                            id="quick-target-amount"
+                            type="number"
+                            inputMode="decimal"
+                            min="0.01"
+                            max="1000000"
+                            step="any"
+                            required
+                            value={targetAmount}
+                            onChange={(e) => {
+                              setTargetAmount(e.target.value)
+                              if (validationError?.field === "targetAmount") {
+                                setValidationError(null)
+                              }
+                            }}
+                            aria-invalid={
+                              validationError?.field === "targetAmount" ||
+                              undefined
+                            }
+                            aria-describedby={
+                              validationError?.field === "targetAmount"
+                                ? "quick-target-amount-error"
+                                : undefined
+                            }
+                            className="h-11 bg-background pr-12 text-base font-semibold sm:text-sm"
+                          />
+                          <span className="absolute right-2.5 top-1.5 max-w-16 truncate text-sm text-muted-foreground">
+                            {unitLabel ||
+                              (unitType === "TIME"
+                                ? locale === "zh"
+                                  ? "分钟"
+                                  : "minutes"
+                                : locale === "zh"
+                                  ? "个"
+                                  : "items")}
+                          </span>
+                        </div>
                       </div>
+                      {validationError?.field === "targetAmount" && (
+                        <p
+                          id="quick-target-amount-error"
+                          role="alert"
+                          className="text-xs text-red-700 dark:text-red-400"
+                        >
+                          {validationError.message}
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>
@@ -559,7 +626,19 @@ export function QuickAddHabitModal({
               }}
               onCustomCatChange={setCustomCatInput}
               toolUrl={toolUrl}
-              onToolUrlChange={setToolUrl}
+              onToolUrlChange={(value) => {
+                setToolUrl(value)
+                if (validationError?.field === "toolUrl") {
+                  setValidationError(null)
+                }
+              }}
+              toolUrlError={
+                validationError?.field === "toolUrl"
+                  ? validationError.message
+                  : null
+              }
+              open={advancedOpen}
+              onOpenChange={setAdvancedOpen}
               disabled={isLoading}
             />
           </div>

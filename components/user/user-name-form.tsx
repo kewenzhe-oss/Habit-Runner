@@ -29,14 +29,17 @@ export function UserNameForm({ user, className, ...props }: UserNameFormProps) {
   const [name, setName] = React.useState(user?.name || "")
   const [nameError, setNameError] = React.useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = React.useState(false)
+  const nameInputRef = React.useRef<HTMLInputElement>(null)
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const parsed = userNameSchema.safeParse({ name })
     if (!parsed.success) {
       setNameError(
-        parsed.error.issues[0]?.message || dict.common.notifications.updateFailed
+        parsed.error.issues[0]?.message ||
+          dict.common.notifications.updateFailed
       )
+      requestAnimationFrame(() => nameInputRef.current?.focus())
       return
     }
 
@@ -95,18 +98,27 @@ export function UserNameForm({ user, className, ...props }: UserNameFormProps) {
               {dict.item.settingsPage.displayNameTitle}
             </Label>
             <Input
+              ref={nameInputRef}
               id="name"
               name="name"
               className="w-full"
               placeholder={dict.item.settingsPage.displayNamePlaceholder}
               value={name}
+              aria-invalid={Boolean(nameError) || undefined}
+              aria-describedby={nameError ? "name-error" : undefined}
               onChange={(e) => {
                 setName(e.target.value)
                 if (nameError) setNameError(null)
               }}
             />
             {nameError && (
-              <p className="px-1 text-xs text-red-600">{nameError}</p>
+              <p
+                id="name-error"
+                role="alert"
+                className="px-1 text-xs text-red-700 dark:text-red-400"
+              >
+                {nameError}
+              </p>
             )}
           </div>
 

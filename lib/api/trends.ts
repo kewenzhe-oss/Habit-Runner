@@ -162,14 +162,21 @@ function buildTrendWeeklyPoints(
             item
           )
         : weekSlice.length
-    const recordedDays = weekSlice.filter((day) => day.isLogged).length
+    const recordedDays = weekSlice.filter(
+      (day) => day.isLogged && (item.type !== "HABIT" || day.isScheduled)
+    ).length
     const occurrenceCount = weekSlice.filter((day) => day.isLapsed).length
     const keptCount = weekSlice.filter((day) => day.isKept).length
     const completedCount = weekSlice.filter(
       (day) => day.isCompleted || day.isRest
     ).length
-    const connectedCount =
-      item.type === "QUIT_HABIT" ? keptCount : completedCount
+    const connectedCount = weekSlice.filter(
+      (day) =>
+        day.isScheduled &&
+        (item.type === "QUIT_HABIT"
+          ? day.isKept
+          : day.isCompleted || day.isRest)
+    ).length
     const totalActualAmount = weekSlice.reduce(
       (total, day) => total + (day.actualAmount || 0),
       0
@@ -219,7 +226,9 @@ function buildTrendSummary(
     if (day.isRest) totalRestDays++
     if (day.isLapsed) totalOccurrences++
     if (day.isKept) totalKeptDays++
-    if (day.isLogged) recordedDays++
+    if (day.isLogged && (item.type !== "HABIT" || day.isScheduled)) {
+      recordedDays++
+    }
     totalOutputAmount += day.actualAmount || 0
   }
 
@@ -245,11 +254,17 @@ function buildTrendSummary(
     totalKeptDays,
     completionRate:
       scheduledOpportunities > 0
-        ? Math.min(100, Math.round((positiveDays / scheduledOpportunities) * 100))
+        ? Math.min(
+            100,
+            Math.round((positiveDays / scheduledOpportunities) * 100)
+          )
         : 0,
     observationRate:
       scheduledOpportunities > 0
-        ? Math.min(100, Math.round((recordedDays / scheduledOpportunities) * 100))
+        ? Math.min(
+            100,
+            Math.round((recordedDays / scheduledOpportunities) * 100)
+          )
         : 0,
     totalOutputAmount,
   }

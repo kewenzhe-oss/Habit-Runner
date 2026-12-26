@@ -4,6 +4,7 @@ import * as React from "react"
 import { useRouter } from "next/navigation"
 import { ItemWithDetails } from "@/types"
 
+import { useI18n } from "@/lib/i18n"
 import {
   analyzeConflicts,
   applyBatchResolution,
@@ -23,7 +24,6 @@ import {
 } from "@/lib/migration/local-data"
 import { MigrationAction } from "@/lib/validations/migration"
 import { toast } from "@/components/ui/use-toast"
-import { useI18n } from "@/lib/i18n"
 
 export interface UseLocalMigrationOptions {
   userEmail?: string | null
@@ -48,9 +48,8 @@ export function useLocalMigration({
   const [isModalOpen, setIsModalOpen] = React.useState(false)
   const [isAnalyzing, setIsAnalyzing] = React.useState(false)
   const [isMerging, setIsMerging] = React.useState(false)
-  const [migrationPlan, setMigrationPlan] = React.useState<MigrationPlan | null>(
-    null
-  )
+  const [migrationPlan, setMigrationPlan] =
+    React.useState<MigrationPlan | null>(null)
   const [step, setStep] = React.useState<
     "idle" | "review" | "merging" | "completed"
   >("idle")
@@ -90,22 +89,27 @@ export function useLocalMigration({
 
     try {
       const res = await fetch("/api/items")
-      const cloudItems: ItemWithDetails[] = res.ok ? await res.json() : []
+      if (!res.ok) {
+        throw new Error(`Cloud items request failed with ${res.status}`)
+      }
+      const cloudItems: ItemWithDetails[] = await res.json()
       const plan = analyzeConflicts(pendingItems, cloudItems)
       setMigrationPlan(plan)
     } catch (err) {
       console.error("Failed to analyze cloud items", err)
-      const fallbackPlan = analyzeConflicts(pendingItems, [])
-      setMigrationPlan(fallbackPlan)
+      setMigrationPlan(null)
+      setIsModalOpen(false)
+      toast({
+        title: migDict.errorTitle,
+        description: migDict.errorDescription,
+        variant: "destructive",
+      })
     } finally {
       setIsAnalyzing(false)
     }
   }
 
-  const handleUpdateItemAction = (
-    localId: string,
-    action: MigrationAction
-  ) => {
+  const handleUpdateItemAction = (localId: string, action: MigrationAction) => {
     if (!migrationPlan) return
     const updated = updateItemResolution(migrationPlan, localId, action)
     setMigrationPlan(updated)
@@ -126,7 +130,9 @@ export function useLocalMigration({
     setStep("merging")
 
     try {
-      const payload = buildMergePayload(migrationPlan, pendingCheckIns)
+      const payload = buildMergePayload(migrationPlan, pendingCheckIns, {
+        keepBothSuffix: migDict.keepBothSuffix,
+      })
 
       const response = await fetch("/api/migration/merge", {
         method: "POST",

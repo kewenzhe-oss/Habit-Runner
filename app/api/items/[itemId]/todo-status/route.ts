@@ -1,7 +1,12 @@
-import { getServerSession } from "next-auth/next"
 import { NextResponse } from "next/server"
+import { getServerSession } from "next-auth/next"
 import { z } from "zod"
 
+import {
+  assertDateNotInFuture,
+  readJsonRequest,
+  responseForHttpRequestError,
+} from "@/lib/api/request"
 import { getUserToday } from "@/lib/api/user-date"
 import { authOptions } from "@/lib/auth"
 import { db } from "@/lib/db"
@@ -20,10 +25,12 @@ export async function PATCH(req: Request, { params }: RouteProps) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    const json = await req.json()
+    const json = await readJsonRequest(req)
     const body = todoStatusSchema.parse(json)
 
-    const date = body.date || (await getUserToday(session.user.id))
+    const today = await getUserToday(session.user.id)
+    const date = body.date || today
+    assertDateNotInFuture(date, today)
 
     const result = await db.$transaction(async (tx) => {
       const item = await tx.item.findFirst({
@@ -114,6 +121,8 @@ export async function PATCH(req: Request, { params }: RouteProps) {
 
     return NextResponse.json(result.data)
   } catch (error) {
+    const requestError = responseForHttpRequestError(error)
+    if (requestError) return requestError
     if (error instanceof z.ZodError) {
       return NextResponse.json(error.issues, { status: 422 })
     }

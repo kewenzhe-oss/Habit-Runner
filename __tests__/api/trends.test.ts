@@ -24,6 +24,7 @@ function makeItem(overrides: Partial<Item> = {}): Item {
   return {
     id: "item_1",
     userId: "user_1",
+    sourceId: null,
     categoryId: null,
     title: "Daily Reading",
     whyPrompt: "Keep learning",

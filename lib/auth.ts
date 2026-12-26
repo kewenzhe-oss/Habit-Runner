@@ -10,6 +10,10 @@ import { db } from "@/lib/db"
 const providers: any[] = []
 const demoLoginEnabled =
   process.env.NODE_ENV !== "production" && env.ENABLE_DEMO_LOGIN !== "false"
+const demoUserEmail = (process.env.DEMO_LOGIN_EMAIL || "demo@habitrunner.dev")
+  .trim()
+  .toLowerCase()
+const demoUserName = process.env.DEMO_LOGIN_NAME?.trim() || "Demo Runner"
 
 if (demoLoginEnabled) {
   providers.push(
@@ -25,19 +29,22 @@ if (demoLoginEnabled) {
         name: { label: "Name", type: "text", placeholder: "Demo User" },
       },
       async authorize(credentials) {
-        const email = credentials?.email?.trim() || "demo@habitrunner.dev"
-        const name = credentials?.name?.trim() || "Demo Runner"
+        const requestedEmail =
+          credentials?.email?.trim().toLowerCase() || demoUserEmail
+        if (requestedEmail !== demoUserEmail) {
+          return null
+        }
+        const name = credentials?.name?.trim() || demoUserName
 
         try {
-          // Upsert test user in database
           let user = await db.user.findUnique({
-            where: { email },
+            where: { email: demoUserEmail },
           })
 
           if (!user) {
             user = await db.user.create({
               data: {
-                email,
+                email: demoUserEmail,
                 name,
                 timezone: "Asia/Shanghai",
               },
@@ -77,6 +84,33 @@ if (env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET) {
   )
 }
 
+const partialOAuthProviders = [
+  Boolean(env.GOOGLE_CLIENT_ID) !== Boolean(env.GOOGLE_CLIENT_SECRET)
+    ? "Google"
+    : null,
+  Boolean(env.GITHUB_CLIENT_ID) !== Boolean(env.GITHUB_CLIENT_SECRET)
+    ? "GitHub"
+    : null,
+].filter(Boolean)
+
+if (partialOAuthProviders.length > 0) {
+  throw new Error(
+    `Incomplete OAuth configuration for ${partialOAuthProviders.join(", ")}`
+  )
+}
+
+const isProductionBuild = process.env.NEXT_PHASE === "phase-production-build"
+
+if (
+  process.env.NODE_ENV === "production" &&
+  !isProductionBuild &&
+  providers.length === 0
+) {
+  throw new Error(
+    "At least one production authentication provider must be configured"
+  )
+}
+
 export const authOptions: NextAuthOptions = {
   adapter: PrismaAdapter(db),
   session: {
@@ -89,7 +123,8 @@ export const authOptions: NextAuthOptions = {
   callbacks: {
     async redirect({ url, baseUrl }) {
       // Allows relative callback URLs (excluding protocol-relative //evil.com)
-      if (url.startsWith("/") && !url.startsWith("//")) return `${baseUrl}${url}`
+      if (url.startsWith("/") && !url.startsWith("//"))
+        return `${baseUrl}${url}`
       try {
         const parsedUrl = new URL(url)
         const parsedBase = new URL(baseUrl)

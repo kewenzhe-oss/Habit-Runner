@@ -1,10 +1,7 @@
 import { Metadata } from "next"
 
 import { buildPageMetadata } from "@/lib/seo"
-import {
-  createFaqJsonLd,
-  createWebApplicationJsonLd,
-} from "@/lib/structured-data"
+import { createWebApplicationJsonLd } from "@/lib/structured-data"
 import AdaptiveRhythmSection from "@/components/pages/adaptive-rhythm-section"
 import OpenSource from "@/components/pages/opensource"
 import { PublicHero } from "@/components/pages/public-hero"
@@ -22,12 +19,15 @@ export const metadata: Metadata = buildPageMetadata({
 
 export default function Home() {
   return (
-    <main id="main-content">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="flex-1 scroll-mt-16 focus-visible:outline-none"
+    >
       <StructuredData
         id="habit-runner-web-application"
         data={createWebApplicationJsonLd()}
       />
-      <StructuredData id="habit-runner-faq" data={createFaqJsonLd()} />
       {/* 1. Hero: Today Action Workspace (Visual 1) */}
       <PublicHero />
 

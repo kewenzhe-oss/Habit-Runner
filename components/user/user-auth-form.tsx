@@ -11,6 +11,8 @@ import { Icons } from "@/components/icons"
 interface UserAuthFormProps extends React.HTMLAttributes<HTMLDivElement> {
   callbackUrl?: string
   demoEnabled?: boolean
+  demoEmail?: string
+  demoName?: string
   googleEnabled?: boolean
   githubEnabled?: boolean
 }
@@ -19,6 +21,8 @@ export function UserAuthForm({
   className,
   callbackUrl = "/dashboard",
   demoEnabled = false,
+  demoEmail = "demo@habitrunner.dev",
+  demoName = "Demo Runner",
   googleEnabled = false,
   githubEnabled = false,
   ...props
@@ -44,8 +48,8 @@ export function UserAuthForm({
             setIsDemoLoading(true)
             setIsLoading(true)
             signIn("credentials", {
-              email: "demo@habitrunner.dev",
-              name: "Demo Runner",
+              email: demoEmail,
+              name: demoName,
               callbackUrl,
             })
           }}

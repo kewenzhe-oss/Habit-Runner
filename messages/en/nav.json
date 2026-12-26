@@ -11,9 +11,13 @@
     "signUp": "Create Account",
     "signOut": "Sign Out",
     "openAccountMenu": "Open account menu",
-    "skipToContent": "Skip to main content"
+    "skipToContent": "Skip to main content",
+    "toggleTheme": "Toggle theme",
+    "switchToLight": "Switch to light mode",
+    "switchToDark": "Switch to dark mode"
   },
   "mobileAria": {
     "mobileNavLabel": "Mobile navigation"
-  }
+  },
+  "footerNavLabel": "Footer navigation"
 }

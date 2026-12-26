@@ -9,6 +9,7 @@ import { ItemDetailView } from "@/components/items/item-detail-view"
 const item: ItemDetailDTO = {
   id: "habit_1",
   userId: "user_1",
+  sourceId: null,
   categoryId: null,
   title: "Deep reading",
   whyPrompt: "Stay curious",
@@ -146,10 +147,10 @@ describe("ItemDetailView", () => {
     const dayButton = await screen.findByRole("button", {
       name: "2026-10-20 · High-energy action · Read 45 minutes",
     })
-    expect(dayButton).toHaveClass("h-7", "w-7")
+    expect(dayButton).toHaveClass("h-11", "w-11")
 
     const rangeButton = screen.getByRole("button", { name: "Past 30 Days" })
-    expect(rangeButton).toHaveClass("min-h-[36px]")
+    expect(rangeButton).toHaveClass("min-h-11")
 
     await user.click(dayButton)
     const popover = screen.getByRole("dialog")

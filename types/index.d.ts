@@ -89,6 +89,12 @@ export type TodayItemDTO = {
   unitType?: string | null
   targetAmount?: number | null
   unitLabel?: string | null
+  frequencyDays?: string | null
+  targetPerWeek?: number | null
+  isScheduledToday?: boolean
+  weeklyCompletedCount?: number | null
+  weeklyTarget?: number | null
+  isWeeklyTargetMet?: boolean
 
   // Action recommendation & presets
   recommendedAction?: string | null

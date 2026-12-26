@@ -27,6 +27,10 @@ export function isFlexibleSchedule(frequencyDays?: string | null): boolean {
   return Boolean(frequencyDays && FLEXIBLE_FREQUENCIES.has(frequencyDays))
 }
 
+export function getWeeklyTarget(schedule: ScheduleConfig): number {
+  return Math.min(7, Math.max(1, schedule.targetPerWeek || 4))
+}
+
 export function isScheduledDate(
   date: string,
   schedule: ScheduleConfig
@@ -48,7 +52,7 @@ export function countScheduledOpportunities(
 ): number {
   const dates = enumerateCalendarDates(from, to)
   if (isFlexibleSchedule(schedule.frequencyDays)) {
-    const target = Math.min(7, Math.max(1, schedule.targetPerWeek || 4))
+    const target = getWeeklyTarget(schedule)
     let total = 0
     for (let index = 0; index < dates.length; index += 7) {
       total += Math.min(target, dates.slice(index, index + 7).length)

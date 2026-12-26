@@ -130,12 +130,15 @@ export function analyzeConflicts(
 
   for (const localItem of localItems) {
     const normTitle = normalizeStr(localItem.payload.title)
-    const match = cloudItems.find(
+    const matches = cloudItems.filter(
       (c) =>
         c.type === localItem.payload.type &&
         normalizeStr(c.title) === normTitle &&
         c.status !== "ARCHIVED"
     )
+    // A title is not a stable identity. If the cloud has duplicates, creating
+    // a separate source-linked record is safer than merging into an arbitrary one.
+    const match = matches.length === 1 ? matches[0] : undefined
 
     if (!match) {
       localOnlyCount++
@@ -236,9 +239,19 @@ export function applyBatchResolution(
  */
 export function buildMergePayload(
   plan: MigrationPlan,
-  checkIns: LocalCheckInRecord[] = []
+  checkIns: LocalCheckInRecord[] = [],
+  options: { keepBothSuffix?: string } = {}
 ): MigrationMergeInput {
   const operations: MigrationOperation[] = []
+  const operationTitleCounts = new Map<string, number>()
+  for (const analysis of plan.analyses) {
+    if (analysis.selectedAction === "skip") continue
+    const normalizedTitle = normalizeStr(analysis.localItem.payload.title)
+    operationTitleCounts.set(
+      normalizedTitle,
+      (operationTitleCounts.get(normalizedTitle) || 0) + 1
+    )
+  }
 
   for (const analysis of plan.analyses) {
     if (analysis.selectedAction === "skip") {
@@ -247,11 +260,15 @@ export function buildMergePayload(
 
     // Associate relevant check-ins if any match by item title
     const normTitle = normalizeStr(analysis.localItem.payload.title)
+    const canUseUniqueTitleFallback = operationTitleCounts.get(normTitle) === 1
     const matchedCheckIns = checkIns
       .filter(
         (c) =>
           c.localItemId === analysis.localId ||
-          (c.itemTitle && normalizeStr(c.itemTitle) === normTitle)
+          (!c.localItemId &&
+            canUseUniqueTitleFallback &&
+            c.itemTitle &&
+            normalizeStr(c.itemTitle) === normTitle)
       )
       .map(({ localItemId, itemTitle, ...rest }) => rest)
 
@@ -267,7 +284,7 @@ export function buildMergePayload(
       customTitleSuffix:
         analysis.selectedAction === "keep_both" &&
         analysis.status === "conflict"
-          ? " (本地导入)"
+          ? options.keepBothSuffix || " (本地导入)"
           : undefined,
     })
   }

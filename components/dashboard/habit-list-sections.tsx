@@ -6,6 +6,8 @@ import { EnergyLevel, TodayItemDTO } from "@/types"
 
 import { categoryLabel } from "@/lib/category-label"
 import {
+  isHabitInTodayFocus,
+  isHabitRecordedForToday,
   isTodoCompleted,
   type MutateDashboardItem,
 } from "@/lib/domain/dashboard"
@@ -43,25 +45,31 @@ export function partitionDashboardItems(
         )
 
   const shouldFilterLowEnergy = isLowEnergyMode && !showAllEnergy
-  const hasHighPriorityHabit = categoryFiltered.some(
+  const todayFocusItems = categoryFiltered.filter(isHabitInTodayFocus)
+  const hasHighPriorityHabit = todayFocusItems.some(
     (i) => i.type === "HABIT" && i.priority === "HIGH"
   )
   const shouldFilterLowEnergyHabits =
     shouldFilterLowEnergy && hasHighPriorityHabit
   const energyFiltered = shouldFilterLowEnergyHabits
-    ? categoryFiltered.filter(
+    ? todayFocusItems.filter(
         (i) =>
           i.type === "QUIT_HABIT" ||
           (i.type === "HABIT" && i.priority === "HIGH")
       )
-    : categoryFiltered
+    : todayFocusItems
 
   const allHabits = sortWithinStatusGroup(
     energyFiltered.filter((i) => i.type === "HABIT" || i.type === "QUIT_HABIT")
   )
-  const pendingHabits = allHabits.filter((i) => !i.todayCheckIn)
-  const checkedHabits = allHabits.filter((i) => Boolean(i.todayCheckIn))
-  const activeHabits = [...pendingHabits, ...checkedHabits]
+  const pendingHabits = allHabits.filter(
+    (item) => !isHabitRecordedForToday(item)
+  )
+  const checkedHabits = allHabits.filter(isHabitRecordedForToday)
+  // Keep routines in one stable order. Moving a row to a completed section
+  // during a save causes the restored dialog focus to scroll the page and
+  // breaks the user's spatial context.
+  const activeHabits = allHabits
 
   const pendingTodos = sortWithinStatusGroup(
     categoryFiltered.filter(

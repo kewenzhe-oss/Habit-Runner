@@ -1,7 +1,7 @@
 "use client"
 
-import { Suspense, useEffect, useRef, useState } from "react"
-import { usePathname, useSearchParams } from "next/navigation"
+import { useEffect, useRef, useState } from "react"
+import { usePathname } from "next/navigation"
 import Script from "next/script"
 
 import {
@@ -19,10 +19,6 @@ declare global {
 
 function PostSomaAnalyticsInner() {
   const pathname = usePathname()
-  const searchParams = useSearchParams()
-  const query = new URLSearchParams(searchParams.toString())
-  query.delete("_gl")
-  const searchString = query.toString()
   const [enabled, setEnabled] = useState(false)
   const lastTrackedUrlRef = useRef<string>("")
 
@@ -72,12 +68,15 @@ function PostSomaAnalyticsInner() {
       }
 
       // Wait for GA4 to read the incoming linker before cleaning the address bar.
-      const incomingLinker = new URLSearchParams(window.location.search).get("_gl")
+      const incomingLinker = new URLSearchParams(window.location.search).get(
+        "_gl"
+      )
       if (incomingLinker !== null) {
         const replaceState = window.history.replaceState.bind(window.history)
         window.gtag("get", primaryGaId, "client_id", (clientId: unknown) => {
           const url = new URL(window.location.href)
-          if (!clientId || url.searchParams.get("_gl") !== incomingLinker) return
+          if (!clientId || url.searchParams.get("_gl") !== incomingLinker)
+            return
           url.searchParams.delete("_gl")
           replaceState(window.history.state, "", url)
         })
@@ -97,13 +96,13 @@ function PostSomaAnalyticsInner() {
     if (!enabled || typeof window === "undefined" || !primaryGaId) return
     if (typeof window.gtag !== "function") return
 
-    const pagePath = searchString ? `${pathname}?${searchString}` : pathname
+    const pagePath = pathname
     if (lastTrackedUrlRef.current === pagePath) return
     lastTrackedUrlRef.current = pagePath
 
     const eventPayload = {
       page_path: pagePath,
-      page_location: window.location.href,
+      page_location: `${window.location.origin}${pathname}`,
       page_title: document.title,
       project_name: config.projectName,
       cognitive_layer: config.cognitiveLayer,
@@ -126,7 +125,6 @@ function PostSomaAnalyticsInner() {
     enabled,
     primaryGaId,
     pathname,
-    searchString,
     config.rollupGaId,
     config.projectGaId,
     config.projectName,
@@ -160,9 +158,5 @@ function PostSomaAnalyticsInner() {
 }
 
 export function PostSomaAnalytics() {
-  return (
-    <Suspense fallback={null}>
-      <PostSomaAnalyticsInner />
-    </Suspense>
-  )
+  return <PostSomaAnalyticsInner />
 }

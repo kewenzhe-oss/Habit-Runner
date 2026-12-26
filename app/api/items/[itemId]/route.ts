@@ -1,5 +1,5 @@
-import { getServerSession } from "next-auth/next"
 import { NextResponse } from "next/server"
+import { getServerSession } from "next-auth/next"
 import { z } from "zod"
 
 import {
@@ -8,6 +8,11 @@ import {
   getUserItemById,
   updateItem,
 } from "@/lib/api/items"
+import {
+  assertTrustedMutation,
+  readJsonRequest,
+  responseForHttpRequestError,
+} from "@/lib/api/request"
 import { authOptions } from "@/lib/auth"
 import { itemUpdateSchema } from "@/lib/validations/item"
 
@@ -48,7 +53,7 @@ export async function PATCH(req: Request, { params }: RouteProps) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    const json = await req.json()
+    const json = await readJsonRequest(req)
     const body = itemUpdateSchema.parse(json)
 
     const updated = await updateItem(itemId, session.user.id, body)
@@ -58,6 +63,8 @@ export async function PATCH(req: Request, { params }: RouteProps) {
 
     return NextResponse.json(updated)
   } catch (error) {
+    const requestError = responseForHttpRequestError(error)
+    if (requestError) return requestError
     if (error instanceof z.ZodError) {
       return NextResponse.json(error.issues, { status: 422 })
     }
@@ -74,6 +81,7 @@ export async function PATCH(req: Request, { params }: RouteProps) {
 
 export async function DELETE(req: Request, { params }: RouteProps) {
   try {
+    assertTrustedMutation(req)
     const { itemId } = await params
     const session = await getServerSession(authOptions)
     if (!session?.user?.id) {
@@ -95,6 +103,9 @@ export async function DELETE(req: Request, { params }: RouteProps) {
 
     return new Response(null, { status: 204 })
   } catch (error) {
+    const requestError = responseForHttpRequestError(error)
+    if (requestError) return requestError
+    console.error("DELETE /api/items/[itemId] error:", error)
     return new Response("Internal Server Error", { status: 500 })
   }
 }

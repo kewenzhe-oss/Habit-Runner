@@ -17,6 +17,7 @@ interface RecommendedToolUrlFieldProps {
   recommendationLabel: string
   enterHint: string
   appliedMessage: string
+  errorMessage?: string | null
   labelClassName?: string
   inputClassName?: string
 }
@@ -30,6 +31,7 @@ export function RecommendedToolUrlField({
   recommendationLabel,
   enterHint,
   appliedMessage,
+  errorMessage,
   labelClassName,
   inputClassName,
 }: RecommendedToolUrlFieldProps) {
@@ -47,6 +49,7 @@ export function RecommendedToolUrlField({
 
   const hintId = `${id}-recommendation-hint`
   const statusId = `${id}-recommendation-status`
+  const errorId = `${id}-error`
 
   const showAppliedFeedback = React.useCallback(() => {
     setAnnouncement(appliedMessage)
@@ -133,7 +136,8 @@ export function RecommendedToolUrlField({
         onBlur={() => setIsFocused(false)}
         onKeyDown={handleKeyDown}
         placeholder={recommendation}
-        aria-describedby={`${hintId} ${statusId}`}
+        aria-invalid={Boolean(errorMessage) || undefined}
+        aria-describedby={`${hintId} ${statusId}${errorMessage ? ` ${errorId}` : ""}`}
         className={cn(
           "transition-[background-color,border-color,box-shadow] duration-200 motion-reduce:transition-none",
           isHighlighted &&
@@ -159,6 +163,15 @@ export function RecommendedToolUrlField({
       >
         {announcement}
       </p>
+      {errorMessage && (
+        <p
+          id={errorId}
+          role="alert"
+          className="text-xs text-red-700 dark:text-red-400"
+        >
+          {errorMessage}
+        </p>
+      )}
     </div>
   )
 }

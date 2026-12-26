@@ -1,5 +1,6 @@
 import { z } from "zod"
 
+import { readPendingNewItem } from "@/lib/pending-new-item"
 import { itemCreateSchema } from "@/lib/validations/item"
 import {
   LocalCheckInInput,
@@ -13,6 +14,7 @@ export const LOCAL_CHECKINS_KEY = "habit_runner_local_checkins"
 export const LEGACY_LOCAL_CHECKINS_KEY = "local_checkins"
 export const MIGRATION_STATUS_KEY = "habit_runner_migration_status"
 export const MIGRATION_DISMISSED_KEY = "habit_runner_migration_dismissed"
+export const MIGRATION_DISMISSAL_TTL_MS = 24 * 60 * 60 * 1000
 
 export type LocalItemPayload = z.input<typeof itemCreateSchema>
 
@@ -102,22 +104,39 @@ function readStoredArray(storage: Storage, key: string): unknown[] {
 }
 
 function parsePendingDraftRecord(storage: Storage): LocalItemRecord | null {
-  try {
-    const rawPending = safeGetItem(storage, PENDING_NEW_ITEM_KEY)
-    if (!rawPending) return null
-    const parsed = JSON.parse(rawPending)
-    const payload = sanitizeItemPayload(parsed)
-    if (!payload) return null
-    return {
-      localId: `pending_${parsed.createdAt || Date.now()}`,
-      payload,
-      createdAt: parsed.createdAt || Date.now(),
-      migrated: false,
-      source: "草稿暂存",
-    }
-  } catch {
-    return null
+  const pending = readPendingNewItem(storage)
+  if (pending.status !== "valid") return null
+  return {
+    localId: `pending_${pending.value.createdAt}`,
+    payload: pending.value.payload,
+    createdAt: pending.value.createdAt,
+    migrated: false,
+    source: "草稿暂存",
   }
+}
+
+function stableHash(value: string): string {
+  let hash = 2166136261
+  for (let index = 0; index < value.length; index++) {
+    hash ^= value.charCodeAt(index)
+    hash = Math.imul(hash, 16777619)
+  }
+  return (hash >>> 0).toString(36)
+}
+
+function createLegacyLocalId(
+  listKey: string,
+  index: number,
+  payload: LocalItemPayload,
+  createdAt: number | null
+): string {
+  const fingerprint = stableHash(
+    JSON.stringify({
+      payload,
+      createdAt,
+    })
+  )
+  return `legacy_${listKey}_${index}_${fingerprint}`
 }
 
 function toLocalItemRecord(
@@ -128,12 +147,16 @@ function toLocalItemRecord(
   if (rawItem?.migrated === true) return null
   const payload = sanitizeItemPayload(rawItem)
   if (!payload) return null
+  const createdAt =
+    typeof rawItem.createdAt === "number" ? rawItem.createdAt : null
 
   return {
     localId:
-      rawItem.id || rawItem.localId || `local_${listKey}_${index}_${Date.now()}`,
+      rawItem.id ||
+      rawItem.localId ||
+      createLegacyLocalId(listKey, index, payload, createdAt),
     payload,
-    createdAt: rawItem.createdAt || Date.now(),
+    createdAt: createdAt ?? Date.now(),
     migrated: false,
     source: "本地创建",
   }
@@ -148,13 +171,12 @@ export function getPendingLocalData(
   if (!storage) return []
 
   const records: LocalItemRecord[] = []
-  const seenKeys = new Set<string>()
+  const seenLocalIds = new Set<string>()
 
   // 1. Check pending_new_item draft
   const draftRecord = parsePendingDraftRecord(storage)
   if (draftRecord) {
-    const uniqueKey = `${draftRecord.payload.type}:${draftRecord.payload.title.trim().toLowerCase()}`
-    seenKeys.add(uniqueKey)
+    seenLocalIds.add(draftRecord.localId)
     records.push(draftRecord)
   }
 
@@ -165,10 +187,9 @@ export function getPendingLocalData(
       const record = toLocalItemRecord(parsedList[i], listKey, i)
       if (!record) continue
 
-      const uniqueKey = `${record.payload.type}:${record.payload.title.trim().toLowerCase()}`
-      if (seenKeys.has(uniqueKey)) continue
+      if (seenLocalIds.has(record.localId)) continue
 
-      seenKeys.add(uniqueKey)
+      seenLocalIds.add(record.localId)
       records.push(record)
     }
   }
@@ -242,7 +263,11 @@ export function isMigrationEligible(
     const rawDismissed = safeGetItem(storage, MIGRATION_DISMISSED_KEY)
     if (rawDismissed) {
       const dismissed = JSON.parse(rawDismissed)
-      if (dismissed && dismissed[userEmail.toLowerCase()]) {
+      const dismissedAt = dismissed?.[userEmail.toLowerCase()]
+      if (
+        typeof dismissedAt === "number" &&
+        Date.now() - dismissedAt < MIGRATION_DISMISSAL_TTL_MS
+      ) {
         return false
       }
     }
@@ -294,17 +319,18 @@ export function markMigrationCompleted(
     // Clear single draft item
     safeRemoveItem(storage, PENDING_NEW_ITEM_KEY)
 
-    // Mark items inside LOCAL_ITEMS_KEY as migrated
-    const rawList = safeGetItem(storage, LOCAL_ITEMS_KEY)
-    if (rawList) {
-      try {
-        const parsed = JSON.parse(rawList)
-        if (Array.isArray(parsed)) {
-          const updated = parsed.map((item) => ({ ...item, migrated: true }))
-          safeSetItem(storage, LOCAL_ITEMS_KEY, JSON.stringify(updated))
+    for (const listKey of [LOCAL_ITEMS_KEY, LEGACY_LOCAL_ITEMS_KEY]) {
+      const rawList = safeGetItem(storage, listKey)
+      if (rawList) {
+        try {
+          const parsed = JSON.parse(rawList)
+          if (Array.isArray(parsed)) {
+            const updated = parsed.map((item) => ({ ...item, migrated: true }))
+            safeSetItem(storage, listKey, JSON.stringify(updated))
+          }
+        } catch {
+          // Ignore malformed legacy storage; eligibility logic still keeps it inert.
         }
-      } catch {
-        // ignore
       }
     }
 

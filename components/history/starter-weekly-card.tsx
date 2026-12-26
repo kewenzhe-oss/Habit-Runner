@@ -79,6 +79,18 @@ export function StarterWeeklyCard({
         icon: <Icons.rest className="h-4 w-4" aria-hidden="true" />,
       }
     }
+    if (day.statusSummary === "LAPSED" || day.statusSummary === "SKIPPED") {
+      return {
+        bgClass: "bg-muted text-foreground",
+        label:
+          day.statusSummary === "LAPSED"
+            ? starterDict.statusLapsed ||
+              (locale === "zh" ? "已记录发生" : "Occurrence recorded")
+            : starterDict.statusSkipped ||
+              (locale === "zh" ? "已跳过" : "Skipped"),
+        icon: "•",
+      }
+    }
     if (isToday) {
       return {
         bgClass:

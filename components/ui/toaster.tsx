@@ -10,7 +10,11 @@ import {
 } from "@/components/ui/toast"
 import { useToast } from "@/components/ui/use-toast"
 
-export function Toaster() {
+export function Toaster({
+  closeLabel = "Close notification",
+}: {
+  closeLabel?: string
+}) {
   const { toasts } = useToast()
 
   return (
@@ -25,7 +29,7 @@ export function Toaster() {
               )}
             </div>
             {action}
-            <ToastClose />
+            <ToastClose aria-label={closeLabel} />
           </Toast>
         )
       })}

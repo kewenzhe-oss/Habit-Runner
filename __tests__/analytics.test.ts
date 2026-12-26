@@ -34,22 +34,24 @@ describe("PostSoma analytics config for habit_runner", () => {
     expect(shouldEnableAnalytics("production", "habits.dpdns.org")).toBe(true)
   })
 
-  it("defaults to dedicated project GA4 + Global Roll-up + Umami when env is unset", () => {
+  it("disables third-party analytics when no IDs are explicitly configured", () => {
     delete process.env.NEXT_PUBLIC_GA_PROJECT_ID
     delete process.env.NEXT_PUBLIC_GA_ID
+    delete process.env.NEXT_PUBLIC_GA_ROLLUP_ID
+    delete process.env.NEXT_PUBLIC_UMAMI_WEBSITE_ID
+    delete process.env.NEXT_PUBLIC_UMAMI_SCRIPT_URL
     const cfg = getAnalyticsConfig()
-    expect(cfg.rollupGaId).toBe("G-NZ2V582QTN")
-    expect(cfg.projectGaId).toBe("G-4GDXXMXR7V")
+    expect(cfg.rollupGaId).toBe("")
+    expect(cfg.projectGaId).toBe("")
     expect(cfg.projectName).toBe("habit_runner")
     expect(cfg.cognitiveLayer).toBe("Utility")
-    expect(cfg.umamiWebsiteId).toBe("c01f1c91-fac2-41cc-b0af-0148d52d2db7")
-    expect(cfg.umamiScriptUrl).toBe(
-      "https://pulse.postsoma-2050.website/pulse.js"
-    )
+    expect(cfg.umamiWebsiteId).toBe("")
+    expect(cfg.umamiScriptUrl).toBe("")
     expect(cfg.crossDomains).toContain("habits.dpdns.org")
   })
 
   it("disables project GA4 when explicitly overridden to PENDING", () => {
+    process.env.NEXT_PUBLIC_GA_ROLLUP_ID = "G-NZ2V582QTN"
     process.env.NEXT_PUBLIC_GA_PROJECT_ID = "PENDING"
     const cfg = getAnalyticsConfig()
     expect(cfg.rollupGaId).toBe("G-NZ2V582QTN")

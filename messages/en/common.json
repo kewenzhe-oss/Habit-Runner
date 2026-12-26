@@ -41,6 +41,7 @@
     "empty": "No data available"
   },
   "notifications": {
+    "closeNotification": "Close notification",
     "titleRequired": "Please enter an item title",
     "saveSuccess": "Saved successfully",
     "saveFailed": "Failed to save, please try again",

@@ -41,6 +41,7 @@
     "empty": "暂无数据"
   },
   "notifications": {
+    "closeNotification": "关闭通知",
     "titleRequired": "请填写事项名称",
     "saveSuccess": "保存成功",
     "saveFailed": "保存失败，请稍后重试",

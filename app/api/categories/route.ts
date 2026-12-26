@@ -1,9 +1,10 @@
+import { NextResponse } from "next/server"
 import { Prisma } from "@prisma/client"
 import { getServerSession } from "next-auth/next"
-import { NextResponse } from "next/server"
 import { z } from "zod"
 
 import { createCategory, getUserCategories } from "@/lib/api/categories"
+import { readJsonRequest, responseForHttpRequestError } from "@/lib/api/request"
 import { authOptions } from "@/lib/auth"
 import { hexColorSchema } from "@/lib/validations/common"
 
@@ -39,7 +40,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    const json = await req.json()
+    const json = await readJsonRequest(req)
     const body = categoryCreateSchema.parse(json)
 
     const category = await createCategory(
@@ -49,6 +50,8 @@ export async function POST(req: Request) {
     )
     return NextResponse.json(category, { status: 201 })
   } catch (error) {
+    const requestError = responseForHttpRequestError(error)
+    if (requestError) return requestError
     if (error instanceof z.ZodError) {
       return NextResponse.json(error.issues, { status: 422 })
     }

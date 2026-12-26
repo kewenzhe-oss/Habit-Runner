@@ -2,6 +2,7 @@
 
 import * as React from "react"
 
+import { MAX_BACKUP_FILE_BYTES } from "@/lib/config/backup"
 import { useI18n } from "@/lib/i18n"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -38,7 +39,7 @@ export function DataBackupCard() {
       document.body.appendChild(a)
       a.click()
       document.body.removeChild(a)
-      URL.revokeObjectURL(url)
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
 
       toast({
         title: copy.exportSuccess,
@@ -58,6 +59,9 @@ export function DataBackupCard() {
     if (!file) return
 
     try {
+      if (file.size > MAX_BACKUP_FILE_BYTES) {
+        throw new Error("Backup file is too large")
+      }
       const text = await file.text()
       const json = JSON.parse(text)
       if (!json || typeof json !== "object") {
@@ -179,9 +183,7 @@ export function DataBackupCard() {
         onOpenChange={(next) => {
           if (!next) setPendingImport(null)
         }}
-        title={
-          locale === "zh" ? "确认导入备份数据" : "Confirm backup import"
-        }
+        title={locale === "zh" ? "确认导入备份数据" : "Confirm backup import"}
         description={
           pendingImport
             ? locale === "zh"

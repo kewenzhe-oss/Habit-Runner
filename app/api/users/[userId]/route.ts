@@ -1,6 +1,7 @@
 import { getServerSession } from "next-auth/next"
 import { z } from "zod"
 
+import { readJsonRequest, responseForHttpRequestError } from "@/lib/api/request"
 import { authOptions } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { userProfileUpdateSchema } from "@/lib/validations/user"
@@ -19,7 +20,7 @@ export async function PATCH(req: Request, { params }: RouteProps) {
     }
 
     // Edit user info based on input
-    const body = await req.json()
+    const body = await readJsonRequest(req)
     const payload = userProfileUpdateSchema.parse(body)
 
     const updateData: {
@@ -46,6 +47,8 @@ export async function PATCH(req: Request, { params }: RouteProps) {
 
     return new Response(null, { status: 200 })
   } catch (error) {
+    const requestError = responseForHttpRequestError(error)
+    if (requestError) return requestError
     if (error instanceof z.ZodError) {
       return new Response(JSON.stringify(error.issues), {
         status: 422,
