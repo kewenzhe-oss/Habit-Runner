@@ -49,6 +49,10 @@
     "deleteFailed": "Failed to delete, please try again",
     "updateSuccess": "Updated successfully",
     "updateFailed": "Failed to update, please try again",
-    "networkError": "Network error, please check connection"
+    "networkError": "Network error, please check connection",
+    "dateChangedTitle": "The date changed",
+    "dateChangedDescription": "It is a new day. Your input has been preserved so you can review it and record it for today.",
+    "dateChangedDeleteDescription": "It is a new day. The dashboard was refreshed and yesterday's record was left unchanged.",
+    "dateChangedRefreshFailed": "The date changed, but today's latest data could not be loaded. Check your connection and retry."
   }
 }

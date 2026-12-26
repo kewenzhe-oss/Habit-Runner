@@ -60,6 +60,7 @@ model User {
   items             Item[]
   dailyEnergyStates DailyEnergyState[]
   checkIns          CheckIn[]
+  checkInMutations  CheckInMutation[]
 
   @@map(name: "users")
 }
@@ -133,8 +134,8 @@ model Category {
   createdAt DateTime @default(now()) @map(name: "created_at")
   updatedAt DateTime @updatedAt @map(name: "updated_at")
 
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  items     Item[]
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items Item[]
 
   @@unique([userId, name])
   @@map(name: "categories")
@@ -153,39 +154,40 @@ model Item {
   status         ItemStatus @default(ACTIVE)
 
   // Unit metadata for automatic completion & energy calculation
-  unitType       String?    @map(name: "unit_type") // "TIME" | "COUNT" | "BINARY"
-  targetAmount   Float?     @map(name: "target_amount")
-  unitLabel      String?    @map(name: "unit_label") // "分钟", "个", "页", "组", "次"
+  unitType     String? @map(name: "unit_type") // "TIME" | "COUNT" | "BINARY"
+  targetAmount Float?  @map(name: "target_amount")
+  unitLabel    String? @map(name: "unit_label") // "分钟", "个", "页", "组", "次"
 
-  frequencyDays  String?    @map(name: "frequency_days") // Stored as comma-separated string
-  targetPerWeek  Int?       @map(name: "target_per_week")
-  dueDate        String?    @map(name: "due_date") // YYYY-MM-DD for TODO items
+  frequencyDays String? @map(name: "frequency_days") // Stored as comma-separated string
+  targetPerWeek Int?    @map(name: "target_per_week")
+  dueDate       String? @map(name: "due_date") // YYYY-MM-DD for TODO items
 
   // Type-specific configuration. These must not share frequencyDays because
   // their semantics and validation rules are different.
-  triggerCue      String?    @map(name: "trigger_cue")
-  quitContext     String?    @map(name: "quit_context")
-  highRiskWindow  String?    @map(name: "high_risk_window")
-  todoRecurrence  String?    @map(name: "todo_recurrence") // ONCE | WEEKLY | MONTHLY
+  triggerCue     String? @map(name: "trigger_cue")
+  quitContext    String? @map(name: "quit_context")
+  highRiskWindow String? @map(name: "high_risk_window")
+  todoRecurrence String? @map(name: "todo_recurrence") // ONCE | WEEKLY | MONTHLY
 
-  sortOrder      Int        @default(0) @map(name: "sort_order")
-  priority       ItemPriority @default(NORMAL)
-  colorCode      String?    @map(name: "color_code")
+  sortOrder Int          @default(0) @map(name: "sort_order")
+  priority  ItemPriority @default(NORMAL)
+  colorCode String?      @map(name: "color_code")
 
-  createdAt      DateTime   @default(now()) @map(name: "created_at")
-  updatedAt      DateTime   @updatedAt @map(name: "updated_at")
-  archivedAt     DateTime?  @map(name: "archived_at")
+  createdAt  DateTime  @default(now()) @map(name: "created_at")
+  updatedAt  DateTime  @updatedAt @map(name: "updated_at")
+  archivedAt DateTime? @map(name: "archived_at")
 
-  user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  category       Category?  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  actionPresets  EnergyActionPreset[]
-  toolLinks      ToolLink[]
-  checkIns       CheckIn[]
+  user             User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category         Category?            @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  actionPresets    EnergyActionPreset[]
+  toolLinks        ToolLink[]
+  checkIns         CheckIn[]
+  checkInMutations CheckInMutation[]
 
+  @@unique([userId, sourceId])
   @@index([userId, status])
   @@index([userId, type])
   @@index([userId, categoryId])
-  @@unique([userId, sourceId])
   @@map(name: "items")
 }
 
@@ -196,7 +198,7 @@ model EnergyActionPreset {
   actionText  String      @map(name: "action_text") @db.Text
   description String?     @db.Text
 
-  item        Item        @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  item Item @relation(fields: [itemId], references: [id], onDelete: Cascade)
 
   @@unique([itemId, energyLevel])
   @@map(name: "energy_action_presets")
@@ -211,7 +213,7 @@ model ToolLink {
   description String?
   sortOrder   Int          @default(0) @map(name: "sort_order")
 
-  item        Item         @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  item Item @relation(fields: [itemId], references: [id], onDelete: Cascade)
 
   @@index([itemId, sortOrder])
   @@map(name: "tool_links")
@@ -220,46 +222,68 @@ model ToolLink {
 model DailyEnergyState {
   id          String      @id @default(cuid())
   userId      String      @map(name: "user_id")
-  date        String      // Format: YYYY-MM-DD
+  date        String // Format: YYYY-MM-DD
   energyLevel EnergyLevel @map(name: "energy_level")
   note        String?     @db.Text
 
-  createdAt   DateTime    @default(now()) @map(name: "created_at")
-  updatedAt   DateTime    @updatedAt @map(name: "updated_at")
+  createdAt DateTime @default(now()) @map(name: "created_at")
+  updatedAt DateTime @updatedAt @map(name: "updated_at")
 
-  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, date])
   @@map(name: "daily_energy_states")
 }
 
 model CheckIn {
-  id            String        @id @default(cuid())
-  userId        String        @map(name: "user_id")
-  itemId        String        @map(name: "item_id")
-  date          String        // Format: YYYY-MM-DD
+  id     String @id @default(cuid())
+  userId String @map(name: "user_id")
+  itemId String @map(name: "item_id")
+  date   String // Format: YYYY-MM-DD
+  version Int    @default(1)
 
-  status        CheckInStatus
+  status CheckInStatus
 
-  plannedEnergy EnergyLevel?  @map(name: "planned_energy")
-  actualEnergy  EnergyLevel?  @map(name: "actual_energy")
-  actionText    String?       @map(name: "action_text")
+  plannedEnergy EnergyLevel? @map(name: "planned_energy")
+  actualEnergy  EnergyLevel? @map(name: "actual_energy")
+  actionText    String?      @map(name: "action_text")
 
   // Structured metrics & neutral rest reasons
-  actualAmount   Float?        @map(name: "actual_amount")
-  completionRate Int?          @map(name: "completion_rate")
-  restReasonTag  String?       @map(name: "rest_reason_tag")
+  actualAmount   Float?  @map(name: "actual_amount")
+  completionRate Int?    @map(name: "completion_rate")
+  restReasonTag  String? @map(name: "rest_reason_tag")
 
-  notes         String?       @db.Text
-  nextIntent    String?       @map(name: "next_intent") @db.Text
+  notes      String? @db.Text
+  nextIntent String? @map(name: "next_intent") @db.Text
 
-  createdAt     DateTime      @default(now()) @map(name: "created_at")
-  updatedAt     DateTime      @updatedAt @map(name: "updated_at")
+  createdAt DateTime @default(now()) @map(name: "created_at")
+  updatedAt DateTime @updatedAt @map(name: "updated_at")
 
-  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  item          Item          @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  item Item @relation(fields: [itemId], references: [id], onDelete: Cascade)
 
   @@unique([itemId, date])
   @@index([userId, date])
   @@map(name: "check_ins")
+}
+
+// Short-lived receipts let a retried write reuse the result of the original
+// successful request without overwriting a newer update from another device.
+model CheckInMutation {
+  id                 String    @id
+  userId             String    @map(name: "user_id")
+  itemId             String    @map(name: "item_id")
+  date               String
+  operation          String
+  requestFingerprint String    @map(name: "request_fingerprint") @db.Text
+  resultJson         String?   @map(name: "result_json") @db.Text
+  resultUpdatedAt    DateTime? @map(name: "result_updated_at")
+  createdAt          DateTime  @default(now()) @map(name: "created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  item Item @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@index([itemId, date, createdAt])
+  @@index([createdAt])
+  @@map(name: "check_in_mutations")
 }

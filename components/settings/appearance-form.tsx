@@ -3,8 +3,8 @@
 import * as React from "react"
 import { useTheme } from "next-themes"
 
-import { useI18n } from "@/lib/i18n"
 import { triggerHaptic } from "@/lib/haptics"
+import { useI18n } from "@/lib/i18n"
 import { Icons } from "@/components/icons"
 
 export function AppearanceForm() {

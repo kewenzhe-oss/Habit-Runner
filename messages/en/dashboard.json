@@ -83,10 +83,12 @@
     "showCore": "Show core items",
     "manageCategories": "Manage Categories",
     "newAction": "New Item",
-    "lowEnergyNote": "Low energy · {count} non-core items tucked away",
-    "restEnergyNote": "Rest mode · {count} non-core items tucked away",
+    "lowEnergyNote": "Low energy · {count} non-core item{s} tucked away",
+    "restEnergyNote": "Rest mode · {count} non-core item{s} tucked away",
     "resetFilters": "Show all actions",
-    "allEnergyNote": "Low energy · Showing all items"
+    "allEnergyNote": "Low energy · Showing all items",
+    "filterSummary": "{visible} items visible; {hidden} more tucked away.",
+    "filterSummaryCategory": "Category “{category}”: {visible} items visible; {hidden} more tucked away."
   },
   "categories": {
     "allCategories": "All Categories",
@@ -129,6 +131,9 @@
     "quitLapsedDone": "Goal not met today",
     "quitKeptButton": "Yes",
     "quitLapsedButton": "No",
+    "quitGroupAria": "Record whether “{title}” met today's goal",
+    "quitKeptAria": "“{title}”: goal met today",
+    "quitLapsedAria": "“{title}”: goal not met today",
     "quitKeptToastTitle": "Recorded: goal met",
     "quitKeptToastDesc": "Goal met for {streak} consecutive days",
     "quitLapsedToastTitle": "Recorded: goal not met",
@@ -163,9 +168,16 @@
     "quitLapsedRecorded": "Recorded: No · You can change this",
     "quickCompleteAria": "Complete “{title}”",
     "quickUndoAria": "Undo today's check-in for “{title}”",
+    "reviewLoggedAria": "Review today's log for “{title}”",
+    "reviewLoggedHint": "Logged details — review or adjust",
     "recordActionAria": "Record “{title}”",
     "adjustActionAria": "Adjust record for “{title}”",
-    "undoFailed": "Could not undo"
+    "undoFailed": "Could not undo",
+    "updateConflict": "Another update is still in progress. Try again in a moment.",
+    "staleUpdateConflict": "This item changed in another tab.",
+    "staleUpdateRefreshSucceeded": "The latest saved version is now loaded.",
+    "staleUpdateRefreshFailed": "Could not load the latest version. Check your connection, then retry.",
+    "retryRefresh": "Retry"
   },
   "migration": {
     "bannerTitle": "{count} un-synced local items detected",

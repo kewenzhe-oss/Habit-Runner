@@ -5,7 +5,10 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ItemPriority, Layer } from "@/types"
 
+import { fetchWithNetworkRetry } from "@/lib/api/fetch"
+import { NetworkRequestError } from "@/lib/api/fetch-error"
 import { buildSignInUrl } from "@/lib/auth-redirect"
+import { MAX_HABIT_ACTUAL_AMOUNT } from "@/lib/config/habit"
 import {
   ensureCustomCategoryId,
   formatOffsetCalendarDate,
@@ -63,11 +66,15 @@ async function submitQuickAddToServer(
   locale: "zh" | "en",
   fallbackError: string
 ): Promise<"saved" | "unauthorized"> {
-  const res = await fetch("/api/items", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  })
+  const res = await fetchWithNetworkRetry(
+    "/api/items",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+    { retryCount: 0 }
+  )
 
   if (res.status === 401) {
     if (!savePendingNewItem(payload)) {
@@ -104,9 +111,10 @@ export function QuickAddHabitModal({
 }: QuickAddHabitModalProps) {
   const router = useRouter()
   const { dict, locale } = useI18n()
+  const [isLoading, setIsLoading] = React.useState(false)
   const [uncontrolledOpen, setUncontrolledOpen] = React.useState(false)
   const open = controlledOpen ?? uncontrolledOpen
-  const setOpen = React.useCallback(
+  const updateOpen = React.useCallback(
     (nextOpen: boolean) => {
       if (controlledOpen === undefined) {
         setUncontrolledOpen(nextOpen)
@@ -115,11 +123,22 @@ export function QuickAddHabitModal({
     },
     [controlledOpen, onOpenChange]
   )
+  const setOpen = React.useCallback(
+    (nextOpen: boolean) => {
+      if (!nextOpen && isLoading) return
+      updateOpen(nextOpen)
+    },
+    [isLoading, updateOpen]
+  )
+  const closeAfterSave = React.useCallback(
+    () => updateOpen(false),
+    [updateOpen]
+  )
   const [type, setType] = React.useState<QuickAddItemType>("HABIT")
-  const [isLoading, setIsLoading] = React.useState(false)
   const [advancedOpen, setAdvancedOpen] = React.useState(false)
   const [validationError, setValidationError] =
     React.useState<ReturnType<typeof validateItemFormFields>>(null)
+  const titleInputRef = React.useRef<HTMLInputElement>(null)
 
   // Core Quick Add Fields
   const [title, setTitle] = React.useState("")
@@ -260,13 +279,14 @@ export function QuickAddHabitModal({
       })
       return false
     }
-    setOpen(false)
+    closeAfterSave()
     router.push(buildSignInUrl("/items/new?restore=1"))
     return true
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (isLoading) return
     const validationError = validateItemFormFields({
       title,
       type,
@@ -332,7 +352,7 @@ export function QuickAddHabitModal({
         dict.common.notifications.saveFailed
       )
       if (outcome === "unauthorized") {
-        setOpen(false)
+        closeAfterSave()
         router.push(buildSignInUrl("/items/new?restore=1"))
         return
       }
@@ -342,12 +362,17 @@ export function QuickAddHabitModal({
         description: `“${title.trim()}” ${locale === "zh" ? "已加入你的行动列表。" : "has been added to your actions."}`,
       })
       resetForm()
-      setOpen(false)
+      closeAfterSave()
       onSuccess()
-    } catch (err: any) {
+    } catch (error: unknown) {
       toast({
         title: dict.common.notifications.saveFailed,
-        description: err.message,
+        description:
+          error instanceof NetworkRequestError
+            ? dict.common.notifications.networkError
+            : error instanceof Error
+              ? error.message
+              : dict.common.notifications.saveFailed,
         variant: "destructive",
       })
     } finally {
@@ -356,13 +381,17 @@ export function QuickAddHabitModal({
   }
 
   const handleTransferToFullPage = (event: React.MouseEvent) => {
+    if (isLoading) {
+      event.preventDefault()
+      return
+    }
     const payload = buildQuickAddItemPayload(buildFormState())
     const invalidTarget =
       type === "HABIT" &&
       unitType !== "BINARY" &&
       (!Number.isFinite(Number(targetAmount)) ||
         Number(targetAmount) <= 0 ||
-        Number(targetAmount) > 1000000)
+        Number(targetAmount) > MAX_HABIT_ACTUAL_AMOUNT)
 
     if (
       invalidTarget ||
@@ -382,7 +411,7 @@ export function QuickAddHabitModal({
       })
       return
     }
-    setOpen(false)
+    closeAfterSave()
   }
 
   const titleLabel =
@@ -419,9 +448,18 @@ export function QuickAddHabitModal({
       )}
       <DialogContent
         getReturnFocus={getReturnFocus}
+        closeDisabled={isLoading}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          titleInputRef.current?.focus({ preventScroll: true })
+        }}
         className="bottom-0 top-auto flex max-h-[calc(100dvh-0.5rem)] w-full translate-y-0 flex-col overflow-hidden rounded-b-none rounded-t-2xl pb-[max(1rem,env(safe-area-inset-bottom))] sm:bottom-auto sm:top-1/2 sm:w-[calc(100%-1rem)] sm:max-w-[460px] sm:-translate-y-1/2 sm:rounded-lg sm:pb-6"
       >
-        <form onSubmit={handleSubmit} className="flex min-h-0 flex-col">
+        <form
+          noValidate
+          onSubmit={handleSubmit}
+          className="flex min-h-0 flex-col"
+        >
           <DialogHeader className="shrink-0 space-y-1 pb-2 pr-10 text-left">
             <DialogTitle className="text-lg font-bold leading-snug">
               {dict.form.fields.quickAddTitle}
@@ -446,6 +484,7 @@ export function QuickAddHabitModal({
                 {titleLabel}
               </Label>
               <Input
+                ref={titleInputRef}
                 id="quick-item-title"
                 value={title}
                 onChange={(e) => {
@@ -510,7 +549,7 @@ export function QuickAddHabitModal({
                             type="number"
                             inputMode="decimal"
                             min="0.01"
-                            max="1000000"
+                            max={MAX_HABIT_ACTUAL_AMOUNT}
                             step="any"
                             required
                             value={targetAmount}
@@ -657,7 +696,10 @@ export function QuickAddHabitModal({
                 variant="outline"
                 size="sm"
                 className="min-h-11"
-                onClick={() => setOpen(false)}
+                onClick={() => {
+                  resetForm()
+                  setOpen(false)
+                }}
                 disabled={isLoading}
               >
                 {dict.common.actions.cancel}

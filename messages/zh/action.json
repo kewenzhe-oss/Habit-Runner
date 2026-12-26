@@ -43,7 +43,8 @@
     },
     "reflection": {
       "label": "今天的感想",
-      "placeholder": "想记下什么？"
+      "placeholder": "想记下什么？",
+      "tooLong": "感想请控制在 500 个字以内。"
     },
     "confirmButton": "保存记录",
     "toast": {
@@ -58,6 +59,8 @@
     "saveRest": "保存休整",
     "saved": "已记录",
     "description": "记录今天的行动",
+    "externalUpdate": "这条记录已在其他页面更新。你的草稿仍在这里，请载入最新记录后再保存。",
+    "loadLatest": "载入最新记录",
     "extras": "补充记录",
     "extrasFilled": "补充记录 · 已填写",
     "nextIntentLabel": "明天想做什么？",

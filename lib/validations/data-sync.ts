@@ -1,6 +1,10 @@
 import * as z from "zod"
 
 import { MAX_BACKUP_FILE_BYTES } from "@/lib/config/backup"
+import {
+  MAX_HABIT_ACTUAL_AMOUNT,
+  MAX_HABIT_COMPLETION_RATE,
+} from "@/lib/config/habit"
 
 import { calendarDateSchema, hexColorSchema } from "./common"
 import { energyLevelEnum, itemCreateSchema, itemTypeEnum } from "./item"
@@ -39,8 +43,20 @@ const backupCheckInSchema = z.object({
   plannedEnergy: energyLevelEnum.optional().nullable(),
   actualEnergy: energyLevelEnum.optional().nullable(),
   actionText: z.string().max(256).optional().nullable(),
-  actualAmount: z.number().finite().min(0).max(1_000_000).optional().nullable(),
-  completionRate: z.number().int().min(0).max(10_000).optional().nullable(),
+  actualAmount: z
+    .number()
+    .finite()
+    .min(0)
+    .max(MAX_HABIT_ACTUAL_AMOUNT)
+    .optional()
+    .nullable(),
+  completionRate: z
+    .number()
+    .int()
+    .min(0)
+    .max(MAX_HABIT_COMPLETION_RATE)
+    .optional()
+    .nullable(),
   restReasonTag: z.string().max(128).optional().nullable(),
   notes: z.string().max(1024).optional().nullable(),
   nextIntent: z.string().max(200).optional().nullable(),

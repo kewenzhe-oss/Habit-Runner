@@ -2,6 +2,7 @@
 
 import * as React from "react"
 
+import { fetchWithNetworkRetry } from "@/lib/api/fetch"
 import { categoryLabel } from "@/lib/category-label"
 import { useI18n } from "@/lib/i18n"
 import { Button } from "@/components/ui/button"
@@ -62,18 +63,22 @@ export function CategoryManagerModal({
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!newCatName.trim()) return
+    if (isLoading || !newCatName.trim()) return
 
     setIsLoading(true)
     try {
-      const res = await fetch("/api/categories", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: newCatName.trim(),
-          colorCode: selectedColor,
-        }),
-      })
+      const res = await fetchWithNetworkRetry(
+        "/api/categories",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: newCatName.trim(),
+            colorCode: selectedColor,
+          }),
+        },
+        { retryCount: 0 }
+      )
 
       if (!res.ok) throw new Error(dict.common.notifications.saveFailed)
 
@@ -97,14 +102,18 @@ export function CategoryManagerModal({
   }
 
   const handleUpdate = async (id: string) => {
-    if (!editName.trim()) return
+    if (isLoading || !editName.trim()) return
     setIsLoading(true)
     try {
-      const res = await fetch(`/api/categories/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: editName.trim() }),
-      })
+      const res = await fetchWithNetworkRetry(
+        `/api/categories/${id}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: editName.trim() }),
+        },
+        { retryCount: 0 }
+      )
 
       if (!res.ok) throw new Error(dict.common.notifications.updateFailed)
 
@@ -123,12 +132,14 @@ export function CategoryManagerModal({
   }
 
   const handleConfirmDelete = async () => {
-    if (!deletingTarget) return
+    if (isLoading || !deletingTarget) return
     setIsLoading(true)
     try {
-      const res = await fetch(`/api/categories/${deletingTarget.id}`, {
-        method: "DELETE",
-      })
+      const res = await fetchWithNetworkRetry(
+        `/api/categories/${deletingTarget.id}`,
+        { method: "DELETE" },
+        { retryCount: 0 }
+      )
 
       if (!res.ok) throw new Error(dict.common.notifications.deleteFailed)
 
@@ -148,9 +159,16 @@ export function CategoryManagerModal({
 
   return (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
+      <Dialog
+        open={open}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen && isLoading) return
+          onOpenChange(nextOpen)
+        }}
+      >
         <DialogContent
           getReturnFocus={getReturnFocus}
+          closeDisabled={isLoading}
           className="bottom-0 top-auto flex max-h-[calc(100dvh-1rem)] w-full translate-y-0 flex-col overflow-hidden rounded-b-none rounded-t-2xl pb-[calc(1rem+env(safe-area-inset-bottom))] sm:bottom-auto sm:top-1/2 sm:w-[calc(100%-1rem)] sm:max-w-[420px] sm:-translate-y-1/2 sm:rounded-2xl sm:pb-6"
         >
           <DialogHeader>
@@ -320,7 +338,10 @@ export function CategoryManagerModal({
               variant="outline"
               size="sm"
               className="min-h-11"
-              onClick={() => onOpenChange(false)}
+              onClick={() => {
+                if (!isLoading) onOpenChange(false)
+              }}
+              disabled={isLoading}
             >
               {dict.dashboard.categories.doneButton}
             </Button>

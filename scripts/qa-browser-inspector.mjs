@@ -1,12 +1,13 @@
 import { spawn } from "node:child_process"
-import { writeFileSync, existsSync, mkdirSync } from "node:fs"
+import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import { PrismaClient } from "@prisma/client"
 
 const require = createRequire(import.meta.url)
 const { encode } = require("next-auth/jwt")
 
-const screenshotDir = "/Users/grangerfdad/.codex/visualizations/2026/10/21/01a15c20-129c-7f30-8094-0f78e9efe790"
+const screenshotDir =
+  "/Users/grangerfdad/.codex/visualizations/2026/10/21/01a15c20-129c-7f30-8094-0f78e9efe790"
 if (!existsSync(screenshotDir)) {
   mkdirSync(screenshotDir, { recursive: true })
 }
@@ -255,11 +256,15 @@ try {
 
   if (!insightsA11y.semanticCheck) {
     report.gate1.pass = false
-    report.gate1.findings.push("GlobalActivityHeatmap cells are not semantic <button type=\"button\">")
+    report.gate1.findings.push(
+      'GlobalActivityHeatmap cells are not semantic <button type="button">'
+    )
   }
   if (!insightsA11y.hasFullAria) {
     report.gate2.pass = false
-    report.gate2.findings.push("GlobalActivityHeatmap cells do not have complete date & status aria-label")
+    report.gate2.findings.push(
+      "GlobalActivityHeatmap cells do not have complete date & status aria-label"
+    )
   }
 
   // Trigger Popover on 375px
@@ -281,7 +286,7 @@ try {
   })()`)
   console.log("Clicked Heatmap Cell:", popoverTriggerResult)
 
-  await new Promise(r => setTimeout(r, 500))
+  await new Promise((r) => setTimeout(r, 500))
 
   const popoverMetrics375 = await evaluate(`(() => {
     const popover = document.querySelector('[data-radix-popper-content-wrapper]');
@@ -307,7 +312,9 @@ try {
 
   if (popoverMetrics375.hasOverflow) {
     report.gate1.pass = false
-    report.gate1.findings.push(`Heatmap Popover overflows 375px: ${JSON.stringify(popoverMetrics375)}`)
+    report.gate1.findings.push(
+      `Heatmap Popover overflows 375px: ${JSON.stringify(popoverMetrics375)}`
+    )
   }
 
   const popover375Screenshot = `${screenshotDir}/habit-mobile-heatmap-popover-375.png`
@@ -329,7 +336,7 @@ try {
       target.click();
     }
   })()`)
-  await new Promise(r => setTimeout(r, 500))
+  await new Promise((r) => setTimeout(r, 500))
 
   const popoverMetrics320 = await evaluate(`(() => {
     const popover = document.querySelector('[data-radix-popper-content-wrapper]');
@@ -353,7 +360,9 @@ try {
 
   if (popoverMetrics320.hasOverflow) {
     report.gate1.pass = false
-    report.gate1.findings.push(`Heatmap Popover overflows 320px: ${JSON.stringify(popoverMetrics320)}`)
+    report.gate1.findings.push(
+      `Heatmap Popover overflows 320px: ${JSON.stringify(popoverMetrics320)}`
+    )
   }
 
   const popover320Screenshot = `${screenshotDir}/habit-mobile-heatmap-popover-320.png`
@@ -380,7 +389,7 @@ try {
     return { clicked: false };
   })()`)
   console.log("Trend Chart Popover Click:", trendPopoverMetrics)
-  await new Promise(r => setTimeout(r, 500))
+  await new Promise((r) => setTimeout(r, 500))
 
   const trendPopoverState = await evaluate(`(() => {
     const popover = document.querySelector('[data-radix-popper-content-wrapper]');
@@ -410,7 +419,7 @@ try {
   await evaluate(`(() => {
     window.scrollTo(0, document.body.scrollHeight);
   })()`)
-  await new Promise(r => setTimeout(r, 400))
+  await new Promise((r) => setTimeout(r, 400))
 
   const journalAudit = await evaluate(`(() => {
     const bodyText = document.body.innerText;
@@ -434,7 +443,7 @@ try {
   await evaluate(`(() => {
     window.scrollTo(0, 450);
   })()`)
-  await new Promise(r => setTimeout(r, 400))
+  await new Promise((r) => setTimeout(r, 400))
 
   const dividerAudit = await evaluate(`(() => {
     const bodyText = document.body.innerText;
@@ -450,7 +459,6 @@ try {
   const dashDividerScreenshot = `${screenshotDir}/habit-mobile-dashboard-divider-en.png`
   await takeScreenshot(dashDividerScreenshot)
   report.screenshots.push(dashDividerScreenshot)
-
 } finally {
   cleanup()
 }

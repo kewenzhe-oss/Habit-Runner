@@ -43,7 +43,10 @@ const ITEM_COLOR_MAP: Record<QuickAddItemType, string> = {
   TODO: "#2563EB",
 }
 
-function resolveDefaultUnitLabel(unitType: QuickAddUnitType, zh: boolean): string {
+function resolveDefaultUnitLabel(
+  unitType: QuickAddUnitType,
+  zh: boolean
+): string {
   if (unitType === "TIME") return zh ? "分钟" : "minutes"
   return zh ? "个" : "items"
 }

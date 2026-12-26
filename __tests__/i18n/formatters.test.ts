@@ -1,13 +1,14 @@
 import {
   formatLocalizedDate,
-  formatLocalizedMonthDay,
   formatLocalizedDateRange,
-  formatLocalizedRelativeDay,
+  formatLocalizedDays,
+  formatLocalizedMonthDay,
   formatLocalizedNumber,
   formatLocalizedPercent,
-  formatLocalizedUnit,
-  formatLocalizedDays,
+  formatLocalizedRelativeDay,
   formatLocalizedTimes,
+  formatLocalizedUnit,
+  formatStructuredCheckInAction,
 } from "@/lib/i18n"
 
 describe("Locale-aware Formatters", () => {
@@ -48,10 +49,18 @@ describe("Locale-aware Formatters", () => {
 
   describe("formatLocalizedRelativeDay", () => {
     test("returns Today, Yesterday, or formatted date", () => {
-      expect(formatLocalizedRelativeDay("2026-08-28", "2026-08-28", "zh")).toBe("今天")
-      expect(formatLocalizedRelativeDay("2026-08-28", "2026-08-28", "en")).toBe("Today")
-      expect(formatLocalizedRelativeDay("2026-08-27", "2026-08-28", "zh")).toBe("昨天")
-      expect(formatLocalizedRelativeDay("2026-08-27", "2026-08-28", "en")).toBe("Yesterday")
+      expect(formatLocalizedRelativeDay("2026-08-28", "2026-08-28", "zh")).toBe(
+        "今天"
+      )
+      expect(formatLocalizedRelativeDay("2026-08-28", "2026-08-28", "en")).toBe(
+        "Today"
+      )
+      expect(formatLocalizedRelativeDay("2026-08-27", "2026-08-28", "zh")).toBe(
+        "昨天"
+      )
+      expect(formatLocalizedRelativeDay("2026-08-27", "2026-08-28", "en")).toBe(
+        "Yesterday"
+      )
     })
   })
 
@@ -87,6 +96,82 @@ describe("Locale-aware Formatters", () => {
       expect(formatLocalizedPercent(85.4)).toBe("85%")
       expect(formatLocalizedNumber(1250, "zh")).toBe("1,250")
       expect(formatLocalizedNumber(1250, "en")).toBe("1,250")
+    })
+  })
+
+  describe("formatStructuredCheckInAction", () => {
+    test("localizes structured records instead of replaying stored copy", () => {
+      expect(
+        formatStructuredCheckInAction(
+          {
+            status: "COMPLETED",
+            actualAmount: 45,
+            completionRate: 120,
+          },
+          "分钟",
+          "en"
+        )
+      ).toBe("45 mins · 120%")
+      expect(
+        formatStructuredCheckInAction({ status: "REST" }, null, "en")
+      ).toBe("Intentional rest")
+      expect(
+        formatStructuredCheckInAction(
+          { status: "REST", restReasonTag: "身体不适" },
+          null,
+          "zh"
+        )
+      ).toBe("主动休整 · 身体不适")
+      expect(
+        formatStructuredCheckInAction(
+          { status: "REST", restReasonTag: "主动休息" },
+          null,
+          "zh"
+        )
+      ).toBe("主动休整")
+      expect(
+        formatStructuredCheckInAction(
+          {
+            status: "REST",
+            restReasonTag: "Intentional Break / Unwinding",
+          },
+          null,
+          "en"
+        )
+      ).toBe("Intentional rest")
+      expect(
+        formatStructuredCheckInAction(
+          {
+            status: "REST",
+            restReasonTag: "Physical Fatigue / Recovery",
+          },
+          null,
+          "zh"
+        )
+      ).toBe("主动休整 · 身体不适")
+      expect(
+        formatStructuredCheckInAction(
+          { status: "REST", restReasonTag: "时间冲突" },
+          null,
+          "en"
+        )
+      ).toBe("Intentional rest · Time Conflict / Other Priority")
+      expect(
+        formatStructuredCheckInAction(
+          { status: "COMPLETED", actualAmount: null },
+          null,
+          "en",
+          "已完成：每日深度阅读"
+        )
+      ).toBe("Completed: 每日深度阅读")
+      expect(
+        formatStructuredCheckInAction(
+          { status: "COMPLETED", actualAmount: null },
+          null,
+          "zh",
+          "Completed: 每日深度阅读"
+        )
+      ).toBe("已完成：每日深度阅读")
     })
   })
 })

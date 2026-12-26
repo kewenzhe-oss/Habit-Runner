@@ -22,7 +22,6 @@ export function TimezoneSync({ userId, currentTimezone }: TimezoneSyncProps) {
     const storageKey = `hr_tz_synced_${userId}`
     try {
       if (sessionStorage.getItem(storageKey) === browserTz) return
-      sessionStorage.setItem(storageKey, browserTz)
     } catch {
       // ignore storage errors
     }
@@ -34,12 +33,22 @@ export function TimezoneSync({ userId, currentTimezone }: TimezoneSyncProps) {
       body: JSON.stringify({ timezone: browserTz }),
     })
       .then((res) => {
-        if (res.ok && !cancelled) {
+        if (!res.ok) throw new Error("Timezone sync failed")
+        try {
+          sessionStorage.setItem(storageKey, browserTz)
+        } catch {
+          // The sync still succeeded when browser storage is unavailable.
+        }
+        if (!cancelled) {
           router.refresh()
         }
       })
       .catch(() => {
-        // non-blocking best-effort sync
+        try {
+          sessionStorage.removeItem(storageKey)
+        } catch {
+          // Retry remains available through the effect lifecycle.
+        }
       })
 
     return () => {

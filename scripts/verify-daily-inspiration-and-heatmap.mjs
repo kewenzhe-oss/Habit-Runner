@@ -1,12 +1,13 @@
 import { spawn } from "node:child_process"
-import { writeFileSync, existsSync, mkdirSync } from "node:fs"
+import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import { PrismaClient } from "@prisma/client"
 
 const require = createRequire(import.meta.url)
 const { encode } = require("next-auth/jwt")
 
-const screenshotDir = "/Users/grangerfdad/.codex/visualizations/2026/10/21/01a15c20-129c-7f30-8094-0f78e9efe790"
+const screenshotDir =
+  "/Users/grangerfdad/.codex/visualizations/2026/10/21/01a15c20-129c-7f30-8094-0f78e9efe790"
 if (!existsSync(screenshotDir)) {
   mkdirSync(screenshotDir, { recursive: true })
 }
@@ -27,7 +28,9 @@ const token = await encode({
   },
 })
 await db.$disconnect()
-console.log("[Auth] NextAuth JWT generated successfully for demo@habitrunner.dev")
+console.log(
+  "[Auth] NextAuth JWT generated successfully for demo@habitrunner.dev"
+)
 
 // 2. Launch Chrome Headless with Remote Debugging
 const profileDir = "/tmp/qa-chrome-profile-" + Date.now()
@@ -291,7 +294,10 @@ try {
       }
     };
   })()`)
-  console.log("Inspiration Audit Result:\n", JSON.stringify(inspirationAudit, null, 2))
+  console.log(
+    "Inspiration Audit Result:\n",
+    JSON.stringify(inspirationAudit, null, 2)
+  )
   results.target1 = inspirationAudit
 
   // Test "换一句" click interaction and verify quote changes
@@ -320,12 +326,16 @@ try {
     };
   })()`)
   console.log("Initial Quote:", initialQuote)
-  console.log("After Shuffle:", afterShuffleQuote.quote, afterShuffleQuote.author)
+  console.log(
+    "After Shuffle:",
+    afterShuffleQuote.quote,
+    afterShuffleQuote.author
+  )
   results.target1.shuffleTest = {
     before: initialQuote,
     after: afterShuffleQuote.quote,
     newAuthor: afterShuffleQuote.author,
-    changed: initialQuote !== afterShuffleQuote.quote
+    changed: initialQuote !== afterShuffleQuote.quote,
   }
 
   // Scroll card into clean view for mobile screenshot
@@ -361,7 +371,9 @@ try {
   // 验证目标二：【行动全景热图】（GlobalActivityHeatmap）移动端体验
   // ============================================================
   console.log("\n============================================================")
-  console.log("【验证目标二】：【行动全景热图】（GlobalActivityHeatmap）在 375px")
+  console.log(
+    "【验证目标二】：【行动全景热图】（GlobalActivityHeatmap）在 375px"
+  )
   console.log("============================================================")
   await setViewport(375, 812)
   await navigate("http://localhost:3000/insights")
@@ -511,7 +523,9 @@ try {
   results.target2.screenshotRight = target2ScreenshotRight
 
   // Test Sticky behavior by scrolling midway (scrollLeft = 180)
-  console.log("\nTesting Sticky Weekday Scale during horizontal scroll (scrollLeft = 180)...")
+  console.log(
+    "\nTesting Sticky Weekday Scale during horizontal scroll (scrollLeft = 180)..."
+  )
   const stickyTestMidway = await evaluate(`(() => {
     const scrollContainer = document.querySelector('[data-testid="activity-heatmap-scroll"]');
     if (!scrollContainer) return null;
@@ -531,7 +545,10 @@ try {
       zIndex: compStyle.zIndex
     };
   })()`)
-  console.log("Sticky Test Midway Scroll:\n", JSON.stringify(stickyTestMidway, null, 2))
+  console.log(
+    "Sticky Test Midway Scroll:\n",
+    JSON.stringify(stickyTestMidway, null, 2)
+  )
   results.target2.stickyTestMidway = stickyTestMidway
 
   // Capture screenshot showing sticky axis while scrolled midway
@@ -547,7 +564,6 @@ try {
     }
   })()`)
   await new Promise((r) => setTimeout(r, 200))
-
 } finally {
   cleanup()
 }

@@ -1,0 +1,51 @@
+name: Quality gate
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: habit_runner
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres@localhost:5432/habit_runner
+      # Fork pull requests do not receive repository secrets. This value is
+      # only used by the isolated CI database and is never deployed.
+      NEXTAUTH_SECRET: ci-only-build-secret-00000000000000000000000000000000
+      NEXTAUTH_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec prisma generate
+      - run: pnpm prisma migrate deploy
+      - run: pnpm format:check
+      - run: pnpm exec tsc --noEmit --incremental false
+      - run: pnpm lint
+      - run: pnpm test:ci --runInBand
+      - run: pnpm build

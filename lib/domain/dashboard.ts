@@ -9,6 +9,13 @@ export type MutateDashboardItem = (
   save: () => Promise<DashboardItemPatch>
 ) => Promise<void>
 
+export class DashboardMutationConflictError extends Error {
+  constructor() {
+    super("Another update is already in progress for this item")
+    this.name = "DashboardMutationConflictError"
+  }
+}
+
 export function isTodoCompleted(item: TodayItemDTO) {
   return (
     item.status === "COMPLETED" ||
@@ -82,11 +89,12 @@ export function clearCheckInPatch(
   date: string | undefined,
   streaks?: Partial<
     Pick<TodayItemDTO, "actionStreak" | "rhythmStreak" | "maintainedDays">
-  >
+  >,
+  updatedAt?: string
 ): DashboardItemPatch {
   return {
     todayCheckIn: null,
-    updatedAt: new Date().toISOString(),
+    ...(updatedAt ? { updatedAt } : {}),
     recent7Days: item.recent7Days?.map((day) =>
       day.date === date ? { ...day, status: null, actualEnergy: null } : day
     ),

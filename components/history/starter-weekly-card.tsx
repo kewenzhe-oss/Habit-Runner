@@ -35,7 +35,7 @@ export function StarterWeeklyCard({
   recentActions,
 }: StarterWeeklyCardProps) {
   const { dict, format, locale } = useI18n()
-  const starterDict = (dict.insights as any)?.activityHistory?.starter || {}
+  const starterDict = dict.insights.activityHistory.starter
   const labels = locale === "zh" ? WEEKDAY_NAMES_ZH : WEEKDAY_NAMES_EN
 
   const getDayStatusDisplay = (
@@ -84,10 +84,12 @@ export function StarterWeeklyCard({
         bgClass: "bg-muted text-foreground",
         label:
           day.statusSummary === "LAPSED"
-            ? starterDict.statusLapsed ||
-              (locale === "zh" ? "已记录发生" : "Occurrence recorded")
-            : starterDict.statusSkipped ||
-              (locale === "zh" ? "已跳过" : "Skipped"),
+            ? locale === "zh"
+              ? "已记录发生"
+              : "Occurrence recorded"
+            : locale === "zh"
+              ? "已跳过"
+              : "Skipped",
         icon: "•",
       }
     }
@@ -101,8 +103,7 @@ export function StarterWeeklyCard({
     }
     return {
       bgClass: "bg-muted/40 border border-border/50 text-muted-foreground/60",
-      label:
-        starterDict.statusNone || (locale === "zh" ? "未记录" : "No record"),
+      label: locale === "zh" ? "未记录" : "No record",
       icon: null,
     }
   }
@@ -197,9 +198,10 @@ export function StarterWeeklyCard({
                 starterDict.recentSubtext ||
                   (locale === "zh"
                     ? "近 {count} 笔行动"
-                    : "Latest {count} events"),
+                    : "Latest {count} event{s}"),
                 {
                   count: recentActions.length,
+                  s: recentActions.length === 1 ? "" : "s",
                 }
               )}
             </span>

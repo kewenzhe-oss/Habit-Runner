@@ -1,22 +1,21 @@
-import zhCommon from "@/messages/zh/common.json"
-import zhNav from "@/messages/zh/nav.json"
-import zhLanding from "@/messages/zh/landing.json"
-import zhAuth from "@/messages/zh/auth.json"
-import zhDashboard from "@/messages/zh/dashboard.json"
-import zhAction from "@/messages/zh/action.json"
-import zhForm from "@/messages/zh/form.json"
-import zhInsights from "@/messages/zh/insights.json"
-import zhItem from "@/messages/zh/item.json"
-
-import enCommon from "@/messages/en/common.json"
-import enNav from "@/messages/en/nav.json"
-import enLanding from "@/messages/en/landing.json"
-import enAuth from "@/messages/en/auth.json"
-import enDashboard from "@/messages/en/dashboard.json"
 import enAction from "@/messages/en/action.json"
+import enAuth from "@/messages/en/auth.json"
+import enCommon from "@/messages/en/common.json"
+import enDashboard from "@/messages/en/dashboard.json"
 import enForm from "@/messages/en/form.json"
 import enInsights from "@/messages/en/insights.json"
 import enItem from "@/messages/en/item.json"
+import enLanding from "@/messages/en/landing.json"
+import enNav from "@/messages/en/nav.json"
+import zhAction from "@/messages/zh/action.json"
+import zhAuth from "@/messages/zh/auth.json"
+import zhCommon from "@/messages/zh/common.json"
+import zhDashboard from "@/messages/zh/dashboard.json"
+import zhForm from "@/messages/zh/form.json"
+import zhInsights from "@/messages/zh/insights.json"
+import zhItem from "@/messages/zh/item.json"
+import zhLanding from "@/messages/zh/landing.json"
+import zhNav from "@/messages/zh/nav.json"
 
 export type Locale = "zh" | "en"
 
@@ -55,7 +54,10 @@ export function getDictionary(locale: Locale = "zh") {
 /**
  * Format string template like "Hello {name}" with params { name: "Alice" }
  */
-export function formatString(template: string, params?: Record<string, string | number>): string {
+export function formatString(
+  template: string,
+  params?: Record<string, string | number>
+): string {
   if (!params) return template
   return template.replace(/\{(\w+)\}/g, (_, key) => {
     return params[key] !== undefined ? String(params[key]) : `{${key}}`

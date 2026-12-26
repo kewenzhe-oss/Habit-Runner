@@ -1,5 +1,6 @@
 "use client"
 
+import { useI18n } from "@/lib/i18n"
 import {
   Toast,
   ToastClose,
@@ -10,12 +11,13 @@ import {
 } from "@/components/ui/toast"
 import { useToast } from "@/components/ui/use-toast"
 
-export function Toaster({
-  closeLabel = "Close notification",
-}: {
-  closeLabel?: string
-}) {
+export function Toaster({ closeLabel }: { closeLabel?: string }) {
   const { toasts } = useToast()
+  const { dict, locale } = useI18n()
+  const resolvedCloseLabel =
+    closeLabel ||
+    dict.common.notifications.closeNotification ||
+    (locale === "zh" ? "关闭通知" : "Close notification")
 
   return (
     <ToastProvider>
@@ -29,7 +31,7 @@ export function Toaster({
               )}
             </div>
             {action}
-            <ToastClose aria-label={closeLabel} />
+            <ToastClose aria-label={resolvedCloseLabel} />
           </Toast>
         )
       })}

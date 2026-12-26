@@ -1,5 +1,7 @@
 import * as z from "zod"
 
+import { MAX_HABIT_ACTUAL_AMOUNT } from "@/lib/config/habit"
+
 import { calendarDateSchema, hexColorSchema } from "./common"
 
 export const layerEnum = z.enum([
@@ -52,7 +54,7 @@ export const itemCreateSchema = z.object({
     .number()
     .finite()
     .positive()
-    .max(1_000_000)
+    .max(MAX_HABIT_ACTUAL_AMOUNT)
     .optional()
     .nullable(),
   unitLabel: z.string().max(32).optional().nullable(),

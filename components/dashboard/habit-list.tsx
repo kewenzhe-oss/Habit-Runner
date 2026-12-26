@@ -5,9 +5,11 @@ import dynamic from "next/dynamic"
 import Link from "next/link"
 import { EnergyLevel, TodayItemDTO } from "@/types"
 
+import { fetchWithNetworkRetry } from "@/lib/api/fetch"
 import {
   isHabitCompleteForToday,
   isHabitInTodayFocus,
+  isTodoCompleted,
   recommendForEnergy,
 } from "@/lib/domain/dashboard"
 import { getBrowserToday } from "@/lib/domain/date"
@@ -74,19 +76,21 @@ export function HabitList({
   const { dict, format } = useI18n()
   const secDict = dict.dashboard.sections
   const compassDict = dict.dashboard.compass
+  const [energy, setEnergy] = React.useState(dailyEnergy)
+  const [effectiveDate, setEffectiveDate] = React.useState(
+    () => dateStr || getBrowserToday()
+  )
   const {
     items: savedItems,
     setItems,
     pendingIds,
     mutateItem,
-  } = useDashboardItems(initialItems)
-  const [energy, setEnergy] = React.useState(dailyEnergy)
-  const [effectiveDate, setEffectiveDate] = React.useState(
-    () => dateStr || getBrowserToday()
-  )
+  } = useDashboardItems(initialItems, dateStr || getBrowserToday())
   const [currentStreakBeforeToday, setCurrentStreakBeforeToday] =
     React.useState(streakBeforeToday)
   const [showAllEnergy, setShowAllEnergy] = React.useState(false)
+  const [recentlyCompletedTodoIds, setRecentlyCompletedTodoIds] =
+    React.useState<Set<string>>(() => new Set())
 
   React.useEffect(() => {
     setCurrentStreakBeforeToday(streakBeforeToday)
@@ -109,13 +113,20 @@ export function HabitList({
   const [migrationModalMounted, setMigrationModalMounted] =
     React.useState(false)
 
+  React.useEffect(() => {
+    setRecordingItem((current) => {
+      if (!current) return current
+      return savedItems.find((item) => item.id === current.id) ?? current
+    })
+  }, [savedItems])
+
   const todayCircleRef = React.useRef<HTMLDivElement>(null)
   const habitSectionRef = React.useRef<HTMLElement>(null)
   const recordTriggerRef = React.useRef<HTMLElement | null>(null)
   const categoryTriggerRef = React.useRef<HTMLButtonElement | null>(null)
   const refreshRequestRef = React.useRef<AbortController | null>(null)
   const refreshSequenceRef = React.useRef(0)
-  const effectiveDateRef = React.useRef(effectiveDate)
+  const latestRefreshPromiseRef = React.useRef<Promise<boolean> | null>(null)
   const { launchOrb, OrbLayer } = useOrbFlight(todayCircleRef)
   const [pendingLandIds, setPendingLandIds] = React.useState<Set<string>>(
     () => new Set()
@@ -134,25 +145,39 @@ export function HabitList({
     }
   }, [])
 
-  const refreshItems = React.useCallback(async () => {
+  const refreshItems = React.useCallback((): Promise<boolean> => {
     const requestSequence = ++refreshSequenceRef.current
     refreshRequestRef.current?.abort()
     const controller = new AbortController()
     refreshRequestRef.current = controller
 
-    try {
-      // Resolve today on the server so a tab left open across midnight cannot
-      // keep writing to yesterday's date.
-      const res = await fetch("/api/dashboard/today", {
-        signal: controller.signal,
-        cache: "no-store",
-      })
-      if (res.ok) {
+    const request = (async (): Promise<
+      "succeeded" | "failed" | "superseded"
+    > => {
+      try {
+        // Resolve today on the server so a tab left open across midnight cannot
+        // keep writing to yesterday's date.
+        const res = await fetchWithNetworkRetry(
+          "/api/dashboard/today",
+          {
+            signal: controller.signal,
+            cache: "no-store",
+          },
+          { timeoutMs: 5_000, retryCount: 0 }
+        )
+        if (
+          requestSequence !== refreshSequenceRef.current ||
+          controller.signal.aborted
+        ) {
+          return "superseded"
+        }
+        if (!res.ok) return "failed"
         const data = await res.json()
-        if (requestSequence !== refreshSequenceRef.current) return
-        setItems(data.items || [])
+        if (requestSequence !== refreshSequenceRef.current) {
+          return "superseded"
+        }
+        setItems(data.items || [], data.date)
         if (typeof data.date === "string" && data.date) {
-          effectiveDateRef.current = data.date
           setEffectiveDate(data.date)
         }
         if (data.dailyEnergy !== undefined) {
@@ -161,52 +186,70 @@ export function HabitList({
         if (typeof data.stats?.streakBeforeToday === "number") {
           setCurrentStreakBeforeToday(data.stats.streakBeforeToday)
         }
+        return "succeeded"
+      } catch (error) {
+        if (
+          (error instanceof DOMException && error.name === "AbortError") ||
+          requestSequence !== refreshSequenceRef.current
+        ) {
+          return "superseded"
+        }
+        console.error("Failed to refresh items", error)
+        return "failed"
       }
-    } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") return
-      console.error("Failed to refresh items", error)
-    }
+    })()
+
+    let publicPromise: Promise<boolean>
+    publicPromise = request.then((result) => {
+      if (result === "succeeded") return true
+      if (result === "failed") return false
+      const latest = latestRefreshPromiseRef.current
+      return latest && latest !== publicPromise ? latest : false
+    })
+    latestRefreshPromiseRef.current = publicPromise
+    return publicPromise
   }, [setItems])
 
   React.useEffect(() => {
     if (!dateStr) return
-    effectiveDateRef.current = dateStr
     setEffectiveDate(dateStr)
   }, [dateStr])
 
   React.useEffect(() => {
-    const refreshIfCalendarChanged = () => {
-      if (getBrowserToday() !== effectiveDateRef.current) {
-        void refreshItems()
-      }
+    const refreshVisibleDashboard = () => {
+      if (document.visibilityState === "visible") void refreshItems()
     }
     const handleVisibilityChange = () => {
-      if (document.visibilityState === "visible") refreshIfCalendarChanged()
+      refreshVisibleDashboard()
     }
 
-    window.addEventListener("focus", refreshIfCalendarChanged)
+    window.addEventListener("focus", refreshVisibleDashboard)
     document.addEventListener("visibilitychange", handleVisibilityChange)
-    const interval = window.setInterval(refreshIfCalendarChanged, 60_000)
+    const interval = window.setInterval(refreshVisibleDashboard, 60_000)
     return () => {
-      window.removeEventListener("focus", refreshIfCalendarChanged)
+      window.removeEventListener("focus", refreshVisibleDashboard)
       document.removeEventListener("visibilitychange", handleVisibilityChange)
       window.clearInterval(interval)
       refreshRequestRef.current?.abort()
     }
   }, [refreshItems])
 
-  const handleOpenRecord = React.useCallback((targetItem: TodayItemDTO) => {
-    const focused = document.activeElement
-    recordTriggerRef.current =
-      focused instanceof HTMLElement &&
-      focused.closest<HTMLElement>("[data-flip-id]")?.dataset.flipId ===
-        targetItem.id
-        ? focused
-        : null
-    setRecordModalMounted(true)
-    setRecordingItem(targetItem)
-    setRecordModalOpen(true)
-  }, [])
+  const handleOpenRecord = React.useCallback(
+    (targetItem: TodayItemDTO, preferredTrigger?: HTMLElement | null) => {
+      const focused = preferredTrigger || document.activeElement
+      recordTriggerRef.current =
+        focused instanceof HTMLElement &&
+        focused.isConnected &&
+        focused.closest<HTMLElement>("[data-flip-id]")?.dataset.flipId ===
+          targetItem.id
+          ? focused
+          : null
+      setRecordModalMounted(true)
+      setRecordingItem(targetItem)
+      setRecordModalOpen(true)
+    },
+    []
+  )
 
   const handleCategoryRefresh = React.useCallback(() => {
     void Promise.all([fetchCategories(), refreshItems()])
@@ -234,10 +277,81 @@ export function HabitList({
         items,
         selectedCategory,
         isLowEnergyMode,
-        showAllEnergy
+        showAllEnergy,
+        recentlyCompletedTodoIds
       ),
-    [items, selectedCategory, isLowEnergyMode, showAllEnergy]
+    [
+      items,
+      selectedCategory,
+      isLowEnergyMode,
+      showAllEnergy,
+      recentlyCompletedTodoIds,
+    ]
   )
+
+  const stableMutateItem = React.useCallback<typeof mutateItem>(
+    async (targetItem, optimistic, save) => {
+      const isTodo = targetItem.type === "TODO"
+      const wasCompleted = isTodo && isTodoCompleted(targetItem)
+      const optimisticCompleted =
+        isTodo &&
+        (optimistic?.status === "COMPLETED" ||
+          optimistic?.todayCheckIn?.status === "COMPLETED")
+
+      if (isTodo) {
+        setRecentlyCompletedTodoIds((current) => {
+          const next = new Set(current)
+          if (optimisticCompleted) {
+            next.add(targetItem.id)
+          } else if (optimistic?.status === "ACTIVE") {
+            next.delete(targetItem.id)
+          }
+          return next
+        })
+      }
+
+      try {
+        await mutateItem(targetItem, optimistic, save)
+      } catch (error) {
+        if (isTodo) {
+          setRecentlyCompletedTodoIds((current) => {
+            const next = new Set(current)
+            if (wasCompleted) {
+              next.add(targetItem.id)
+            } else {
+              next.delete(targetItem.id)
+            }
+            return next
+          })
+        }
+        throw error
+      }
+    },
+    [mutateItem]
+  )
+  // A just-completed task remains in this section until the next page visit so
+  // success does not move it away under the user's pointer. The count therefore
+  // tracks the rows actually shown here.
+  const openTodoCount = pendingTodos.length
+  const visibleItemCount =
+    activeHabits.length + pendingTodos.length + completedTodos.length
+  const categoryHiddenCount =
+    selectedCategory === "ALL"
+      ? 0
+      : items.filter(
+          (item) => (item.customCategory || item.layer) !== selectedCategory
+        ).length
+  const filterAnnouncement =
+    selectedCategory === "ALL"
+      ? format(dict.dashboard.actions.filterSummary, {
+          visible: visibleItemCount,
+          hidden: hiddenHabitsCount,
+        })
+      : format(dict.dashboard.actions.filterSummaryCategory, {
+          category: selectedCategory,
+          visible: visibleItemCount,
+          hidden: categoryHiddenCount + hiddenHabitsCount,
+        })
 
   const routines = React.useMemo(
     () =>
@@ -271,7 +385,7 @@ export function HabitList({
       )
     return (
       row?.querySelector<HTMLElement>("[data-record-trigger]:not(:disabled)") ??
-      row?.querySelector("a") ??
+      row ??
       habitSectionRef.current
     )
   }
@@ -279,6 +393,7 @@ export function HabitList({
   const shouldCelebrate =
     routines.length > 0 &&
     routines.every(isHabitCompleteForToday) &&
+    pendingIds.size === 0 &&
     pendingLandIds.size === 0
 
   const [isCelebrationFused, setIsCelebrationFused] = React.useState<boolean>(
@@ -414,6 +529,14 @@ export function HabitList({
             setCategoryModalOpen(true)
           }}
         />
+        <p
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          className="sr-only"
+        >
+          {filterAnnouncement}
+        </p>
 
         <section
           ref={habitSectionRef}
@@ -472,9 +595,10 @@ export function HabitList({
                   isLowEnergyMode={isLowEnergyMode}
                   onOpenRecord={handleOpenRecord}
                   onRefresh={refreshItems}
-                  onMutate={mutateItem}
+                  onMutate={stableMutateItem}
                   onCheckInLaunch={handleCheckInLaunch}
                   onCheckInUndo={handleCheckInUndo}
+                  getRemoveFocusFallback={() => habitSectionRef.current}
                   isPending={pendingIds.has(item.id)}
                   dateStr={effectiveDate}
                 />
@@ -490,7 +614,7 @@ export function HabitList({
             <h2 className="text-sm font-semibold text-foreground">
               {secDict.todosTitle}
               <span className="ml-1.5 font-normal text-muted-foreground">
-                ({pendingTodos.length})
+                ({openTodoCount})
               </span>
             </h2>
           </div>
@@ -503,7 +627,8 @@ export function HabitList({
                 isLowEnergyMode={isLowEnergyMode}
                 onOpenRecord={handleOpenRecord}
                 onRefresh={refreshItems}
-                onMutate={mutateItem}
+                onMutate={stableMutateItem}
+                getRemoveFocusFallback={() => habitSectionRef.current}
                 isPending={pendingIds.has(item.id)}
                 dateStr={effectiveDate}
               />
@@ -517,7 +642,8 @@ export function HabitList({
         isLowEnergyMode={isLowEnergyMode}
         onOpenRecord={handleOpenRecord}
         onRefresh={refreshItems}
-        onMutate={mutateItem}
+        onMutate={stableMutateItem}
+        getRemoveFocusFallback={() => habitSectionRef.current}
         pendingIds={pendingIds}
         dateStr={effectiveDate}
       />

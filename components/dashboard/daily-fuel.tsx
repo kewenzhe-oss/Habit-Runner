@@ -50,6 +50,7 @@ export function DailyFuel({ initialQuote }: { initialQuote?: QuoteItem }) {
   const [isFading, setIsFading] = React.useState(false)
   const [isRotating, setIsRotating] = React.useState(false)
   const [isCopied, setIsCopied] = React.useState(false)
+  const previousLocaleRef = React.useRef(quoteLocale)
   const shuffleTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(
     null
   )
@@ -67,7 +68,9 @@ export function DailyFuel({ initialQuote }: { initialQuote?: QuoteItem }) {
   }, [])
 
   React.useEffect(() => {
-    if (initialQuote) {
+    const localeChanged = previousLocaleRef.current !== quoteLocale
+    previousLocaleRef.current = quoteLocale
+    if (initialQuote && !localeChanged) {
       setQuote(initialQuote)
       return
     }

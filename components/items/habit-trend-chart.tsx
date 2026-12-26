@@ -16,6 +16,7 @@ import {
   formatLocalizedDate,
   formatLocalizedDateRange,
   formatLocalizedTimes,
+  formatStructuredCheckInAction,
   useI18n,
 } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
@@ -303,11 +304,19 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
     return point.isLogged ? dict.recorded : dict.statusUnlogged
   }
 
+  const getPointActionLabel = (point: TrendDailyPoint) =>
+    formatStructuredCheckInAction(
+      point,
+      data.unitLabel,
+      locale,
+      point.actionText || point.notes
+    )
+
   const getPointAriaLabel = (point: TrendDailyPoint) =>
     format(dict.cellAria, {
       date: point.date,
       status: getPointStatusLabel(point),
-      action: point.actionText || point.notes || dict.statusUnlogged,
+      action: getPointActionLabel(point) || dict.statusUnlogged,
     })
 
   // Quit Habit Tooltip
@@ -546,13 +555,13 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
                                 </div>
 
                                 {/* Popover Content: Action text */}
-                                {point.actionText && (
+                                {getPointActionLabel(point) && (
                                   <div className="space-y-0.5">
                                     <div className="text-[10px] font-semibold uppercase text-muted-foreground">
                                       {dict.actionsLabel}
                                     </div>
                                     <p className="font-medium text-foreground">
-                                      {point.actionText}
+                                      {getPointActionLabel(point)}
                                     </p>
                                   </div>
                                 )}

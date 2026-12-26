@@ -1,6 +1,9 @@
+import * as React from "react"
 import { TodayItemDTO } from "@/types"
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 
+import type { MutateDashboardItem } from "@/lib/domain/dashboard"
 import { HabitItem } from "@/components/dashboard/habit-item"
 import { RecordActionModal } from "@/components/dashboard/record-action-modal"
 
@@ -92,7 +95,10 @@ describe("HabitItem", () => {
       screen.queryByRole("button", { name: "一键完成“每日深度阅读”" })
     ).toBeNull()
     fireEvent.click(recordButton)
-    expect(onOpenRecord).toHaveBeenCalledWith(mockHabit)
+    expect(onOpenRecord).toHaveBeenCalledWith(
+      mockHabit,
+      expect.any(HTMLButtonElement)
+    )
     expect(global.fetch).not.toHaveBeenCalled()
   })
 
@@ -135,9 +141,234 @@ describe("HabitItem", () => {
       "/api/items/habit_1/checkin",
       expect.objectContaining({
         method: "POST",
-        body: JSON.stringify({ actualAmount: 1, date: "2026-08-28" }),
+        body: JSON.stringify({
+          date: "2026-08-28",
+          expectedCheckInId: null,
+          expectedVersion: null,
+          expectedUpdatedAt: null,
+          actualAmount: 1,
+          locale: "zh",
+        }),
       })
     )
+  })
+
+  test("waits for persistence before playing the success flight", async () => {
+    const onCheckInLaunch = jest.fn()
+    let resolveRequest!: (value: unknown) => void
+    global.fetch = jest.fn(
+      () =>
+        new Promise((resolve) => {
+          resolveRequest = resolve
+        })
+    ) as jest.Mock
+
+    render(
+      <HabitItem
+        item={binaryHabit}
+        onOpenRecord={jest.fn()}
+        onRefresh={jest.fn()}
+        onCheckInLaunch={onCheckInLaunch}
+        dateStr="2026-08-28"
+      />
+    )
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "一键完成“每日深度阅读”" })
+    )
+    expect(onCheckInLaunch).not.toHaveBeenCalled()
+
+    await act(async () => {
+      resolveRequest({
+        ok: true,
+        json: async () => ({
+          id: "c_new",
+          version: 1,
+          status: "COMPLETED",
+          actualEnergy: "NORMAL",
+        }),
+      })
+    })
+
+    expect(onCheckInLaunch).toHaveBeenCalledWith(
+      "habit_1",
+      expect.any(HTMLElement),
+      "signal"
+    )
+  })
+
+  test("keeps binary rows compact before and after a one-tap check-in", () => {
+    const completedBinary: TodayItemDTO = {
+      ...binaryHabit,
+      actionStreak: 4,
+      rhythmStreak: 4,
+      todayCheckIn: {
+        id: "c_binary",
+        status: "COMPLETED",
+        actualEnergy: "NORMAL",
+        actionText: "已完成",
+        notes: null,
+        updatedAt: "2026-08-28T08:00:00.000Z",
+      },
+    }
+
+    const { rerender } = render(
+      <HabitItem
+        item={binaryHabit}
+        onOpenRecord={jest.fn()}
+        onRefresh={jest.fn()}
+      />
+    )
+
+    expect(
+      screen.getByRole("button", { name: "记录“每日深度阅读”" })
+    ).toHaveClass("hidden")
+    expect(screen.getByText(/阅读20分钟 · 连续 5 天/)).toHaveClass("truncate")
+
+    rerender(
+      <HabitItem
+        item={completedBinary}
+        onOpenRecord={jest.fn()}
+        onRefresh={jest.fn()}
+      />
+    )
+
+    expect(screen.getByText("连续 4 天")).toHaveClass("truncate")
+    expect(screen.queryByText(/阅读20分钟/)).not.toBeInTheDocument()
+  })
+
+  test("keeps one contextual hint line before and after recording", () => {
+    const beforeRecording: TodayItemDTO = {
+      ...binaryHabit,
+      tomorrowHint: "先读一章",
+    }
+    const afterRecording: TodayItemDTO = {
+      ...beforeRecording,
+      todayCheckIn: {
+        id: "c_binary",
+        status: "COMPLETED",
+        actualEnergy: "NORMAL",
+        actionText: "已完成",
+        notes: null,
+        updatedAt: "2026-08-28T08:00:00.000Z",
+      },
+    }
+
+    const { rerender } = render(
+      <HabitItem
+        item={beforeRecording}
+        onOpenRecord={jest.fn()}
+        onRefresh={jest.fn()}
+      />
+    )
+
+    expect(screen.getByText(/今日方向：先读一章/)).toBeInTheDocument()
+
+    rerender(
+      <HabitItem
+        item={afterRecording}
+        onOpenRecord={jest.fn()}
+        onRefresh={jest.fn()}
+      />
+    )
+
+    expect(screen.getByText(/今日方向：先读一章/)).toBeInTheDocument()
+
+    rerender(
+      <HabitItem
+        item={{
+          ...afterRecording,
+          todayCheckIn: {
+            ...afterRecording.todayCheckIn!,
+            nextIntent: "明天继续第二章",
+          },
+        }}
+        onOpenRecord={jest.fn()}
+        onRefresh={jest.fn()}
+      />
+    )
+
+    expect(screen.getByText(/明日预演：明天继续第二章/)).toBeInTheDocument()
+    expect(screen.queryByText(/今日方向：先读一章/)).not.toBeInTheDocument()
+  })
+
+  test("keeps a single detail line when the first next intent is added", () => {
+    const withoutHint: TodayItemDTO = {
+      ...binaryHabit,
+      tomorrowHint: null,
+    }
+    const { container, rerender } = render(
+      <HabitItem
+        item={withoutHint}
+        onOpenRecord={jest.fn()}
+        onRefresh={jest.fn()}
+      />
+    )
+
+    expect(container.querySelectorAll("[data-habit-detail]")).toHaveLength(1)
+
+    rerender(
+      <HabitItem
+        item={{
+          ...withoutHint,
+          todayCheckIn: {
+            id: "saved",
+            version: 2,
+            status: "COMPLETED",
+            actualEnergy: "NORMAL",
+            nextIntent: "明天先准备两分钟",
+          },
+        }}
+        onOpenRecord={jest.fn()}
+        onRefresh={jest.fn()}
+      />
+    )
+
+    expect(container.querySelectorAll("[data-habit-detail]")).toHaveLength(1)
+    expect(container.querySelector("[data-habit-detail]")).toHaveTextContent(
+      "明日预演：明天先准备两分钟"
+    )
+  })
+
+  test("returns focus to the record trigger without changing scroll", async () => {
+    const user = userEvent.setup()
+    const focusSpy = jest.spyOn(HTMLElement.prototype, "focus")
+
+    function RecordFocusHarness() {
+      const [open, setOpen] = React.useState(false)
+      const triggerRef = React.useRef<HTMLButtonElement>(null)
+
+      return (
+        <>
+          <button ref={triggerRef} type="button" onClick={() => setOpen(true)}>
+            開啟記錄
+          </button>
+          <RecordActionModal
+            item={mockHabit}
+            open={open}
+            onOpenChange={setOpen}
+            onSuccess={jest.fn()}
+            getReturnFocus={() => triggerRef.current}
+          />
+        </>
+      )
+    }
+
+    render(<RecordFocusHarness />)
+
+    const trigger = screen.getByRole("button", { name: "開啟記錄" })
+    await user.click(trigger)
+    await waitFor(() =>
+      expect(
+        screen.getByRole("heading", { name: "每日深度阅读" })
+      ).toHaveFocus()
+    )
+    expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true })
+
+    await user.keyboard("{Escape}")
+
+    await waitFor(() => expect(trigger).toHaveFocus())
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   })
 
   test("restores keyboard focus after a one-tap check-in finishes", async () => {
@@ -199,10 +430,12 @@ describe("HabitItem", () => {
       ...binaryHabit,
       todayCheckIn: {
         id: "c1",
+        version: 6,
         status: "COMPLETED",
         actualEnergy: "NORMAL",
         actionText: "已完成",
         notes: null,
+        updatedAt: "2026-08-28T08:00:00.000Z",
       },
     }
 
@@ -228,12 +461,17 @@ describe("HabitItem", () => {
 
     expect(onCheckInUndo).toHaveBeenCalledWith("habit_1")
     expect(global.fetch).toHaveBeenCalledWith(
-      "/api/items/habit_1/checkin?date=2026-08-28",
-      expect.objectContaining({ method: "DELETE" })
+      "/api/items/habit_1/checkin?date=2026-08-28&expectedCheckInId=c1&expectedVersion=6",
+      expect.objectContaining({
+        method: "DELETE",
+        headers: expect.objectContaining({
+          "Idempotency-Key": expect.any(String),
+        }),
+      })
     )
   })
 
-  test("opens detail record modal when clicking row body", () => {
+  test("keeps the row body non-interactive and exposes record as a real button", () => {
     const onOpenRecord = jest.fn()
     render(
       <HabitItem
@@ -244,7 +482,28 @@ describe("HabitItem", () => {
     )
 
     fireEvent.click(screen.getByText(/目标 20 分钟/))
-    expect(onOpenRecord).toHaveBeenCalledWith(mockHabit)
+    expect(onOpenRecord).not.toHaveBeenCalled()
+  })
+
+  test("does not open a second record flow while a save is pending", () => {
+    const onOpenRecord = jest.fn()
+    render(
+      <HabitItem
+        item={mockHabit}
+        onOpenRecord={onOpenRecord}
+        onRefresh={jest.fn()}
+        isPending
+      />
+    )
+
+    const recordButton = screen.getByRole("button", {
+      name: "记录“每日深度阅读”",
+    })
+    expect(recordButton).toHaveAttribute("aria-disabled", "true")
+    fireEvent.click(recordButton)
+    fireEvent.click(screen.getByText("每日深度阅读"))
+
+    expect(onOpenRecord).not.toHaveBeenCalled()
   })
 
   test("opens detail modal instead of silent delete when undoing a check-in with rich notes", async () => {
@@ -272,11 +531,15 @@ describe("HabitItem", () => {
 
     await act(async () => {
       fireEvent.click(
-        screen.getByRole("button", { name: "撤销今日“每日深度阅读”的记录" })
+        screen.getByRole("button", { name: "查看今日“每日深度阅读”的记录" })
       )
     })
 
-    expect(onOpenRecord).toHaveBeenCalledWith(notedHabit)
+    expect(screen.getByTitle("已记录明细 — 点击查看或调整")).toBeInTheDocument()
+    expect(onOpenRecord).toHaveBeenCalledWith(
+      notedHabit,
+      expect.any(HTMLButtonElement)
+    )
     expect(global.fetch).not.toHaveBeenCalled()
   })
 
@@ -291,7 +554,10 @@ describe("HabitItem", () => {
     )
 
     fireEvent.click(screen.getByRole("button", { name: "记录“每日深度阅读”" }))
-    expect(onOpenRecord).toHaveBeenCalledWith(mockHabit)
+    expect(onOpenRecord).toHaveBeenCalledWith(
+      mockHabit,
+      expect.any(HTMLButtonElement)
+    )
   })
 
   test("renders Rest state with explicit rest tooltip and streak label", () => {
@@ -320,8 +586,7 @@ describe("HabitItem", () => {
     expect(
       screen.getByRole("button", { name: "调整“每日深度阅读”的记录" })
     ).toBeInTheDocument()
-    expect(screen.getByText("身体疲惫")).toBeInTheDocument()
-    expect(screen.getByText(/连续 12 天/)).toBeInTheDocument()
+    expect(screen.getByText(/身体疲惫 · 连续 12 天/)).toBeInTheDocument()
   })
 
   test("saves only the actual amount chosen, and clearing it disables saving", async () => {
@@ -357,13 +622,400 @@ describe("HabitItem", () => {
       "/api/items/habit_1/checkin",
       expect.objectContaining({
         body: JSON.stringify({
+          date: "2026-08-28",
+          expectedCheckInId: null,
+          expectedVersion: null,
+          expectedUpdatedAt: null,
           actualAmount: 3,
           restReasonTag: null,
-          date: "2026-08-28",
+          locale: "zh",
         }),
       })
     )
     expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  test("sends the record version so an older sheet cannot overwrite a newer tab", async () => {
+    const expectedUpdatedAt = "2026-08-28T08:00:00.000Z"
+    const expectedVersion = 4
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        id: "saved",
+        status: "COMPLETED",
+        actualAmount: 10,
+        updatedAt: "2026-08-28T08:01:00.000Z",
+      }),
+    })
+
+    render(
+      <RecordActionModal
+        item={{
+          ...mockHabit,
+          todayCheckIn: {
+            id: "existing",
+            version: expectedVersion,
+            status: "COMPLETED",
+            actualEnergy: "NORMAL",
+            actualAmount: 10,
+            updatedAt: expectedUpdatedAt,
+          },
+        }}
+        open
+        onOpenChange={jest.fn()}
+        onSuccess={jest.fn()}
+        dateStr="2026-08-28"
+      />
+    )
+
+    await act(async () =>
+      fireEvent.click(screen.getByRole("button", { name: "保存记录" }))
+    )
+
+    expect(global.fetch).toHaveBeenCalledWith(
+      "/api/items/habit_1/checkin",
+      expect.objectContaining({
+        body: expect.stringMatching(
+          new RegExp(
+            `"expectedCheckInId":"existing".*"expectedVersion":${expectedVersion}`
+          )
+        ),
+      })
+    )
+  })
+
+  test("blocks an open draft when a background refresh exposes a newer revision", async () => {
+    const openedItem: TodayItemDTO = {
+      ...mockHabit,
+      todayCheckIn: {
+        id: "existing",
+        version: 1,
+        status: "COMPLETED",
+        actualEnergy: "NORMAL",
+        actualAmount: 6,
+        updatedAt: "2026-08-28T08:00:00.000Z",
+      },
+    }
+    const refreshedItem: TodayItemDTO = {
+      ...openedItem,
+      todayCheckIn: {
+        ...openedItem.todayCheckIn!,
+        version: 2,
+        actualAmount: 10,
+        updatedAt: "2026-08-28T08:05:00.000Z",
+      },
+    }
+
+    const { rerender } = render(
+      <RecordActionModal
+        item={openedItem}
+        open
+        onOpenChange={jest.fn()}
+        onSuccess={jest.fn()}
+        dateStr="2026-08-28"
+      />
+    )
+    const amount = screen.getByRole("spinbutton", { name: "完成量" })
+    fireEvent.change(amount, { target: { value: "7" } })
+
+    rerender(
+      <RecordActionModal
+        item={refreshedItem}
+        open
+        onOpenChange={jest.fn()}
+        onSuccess={jest.fn()}
+        dateStr="2026-08-28"
+      />
+    )
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "这条记录已在其他页面更新"
+    )
+    expect(amount).toHaveValue(7)
+    expect(screen.getByRole("button", { name: "保存记录" })).toBeDisabled()
+
+    fireEvent.click(screen.getByRole("button", { name: "载入最新记录" }))
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+    expect(amount).toHaveValue(10)
+    expect(screen.getByRole("button", { name: "保存记录" })).toBeEnabled()
+    await waitFor(() => expect(amount).toHaveFocus())
+  })
+
+  test("blocks a draft when the target changes underneath the sheet", () => {
+    const { rerender } = render(
+      <RecordActionModal
+        item={mockHabit}
+        open
+        onOpenChange={jest.fn()}
+        onSuccess={jest.fn()}
+        dateStr="2026-08-28"
+      />
+    )
+    const amount = screen.getByRole("spinbutton", { name: "完成量" })
+    fireEvent.change(amount, { target: { value: "7" } })
+
+    rerender(
+      <RecordActionModal
+        item={{ ...mockHabit, targetAmount: 30 }}
+        open
+        onOpenChange={jest.fn()}
+        onSuccess={jest.fn()}
+        dateStr="2026-08-28"
+      />
+    )
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "这条记录已在其他页面更新"
+    )
+    expect(amount).toHaveValue(7)
+    expect(screen.getByRole("button", { name: "保存记录" })).toBeDisabled()
+  })
+
+  test("closes a stale sheet and asks for the latest data on conflict", async () => {
+    const onOpenChange = jest.fn()
+    const onSuccess = jest.fn()
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 409,
+      json: async () => [],
+    })
+
+    render(
+      <RecordActionModal
+        item={{
+          ...mockHabit,
+          todayCheckIn: {
+            id: "existing",
+            status: "COMPLETED",
+            actualEnergy: "NORMAL",
+            actualAmount: 10,
+            updatedAt: "2026-08-28T08:00:00.000Z",
+          },
+        }}
+        open
+        onOpenChange={onOpenChange}
+        onSuccess={onSuccess}
+        dateStr="2026-08-28"
+      />
+    )
+
+    await act(async () =>
+      fireEvent.click(screen.getByRole("button", { name: "保存记录" }))
+    )
+
+    expect(onSuccess).toHaveBeenCalled()
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+  })
+
+  test("preserves the draft when the server day changes before saving", async () => {
+    const onOpenChange = jest.fn()
+    const onSuccess = jest.fn().mockResolvedValue(true)
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 409,
+      json: async () => ({ code: "DATE_CHANGED" }),
+    })
+
+    render(
+      <RecordActionModal
+        item={mockHabit}
+        open
+        onOpenChange={onOpenChange}
+        onSuccess={onSuccess}
+        dateStr="2026-08-28"
+      />
+    )
+
+    const amount = screen.getByRole("spinbutton", { name: "完成量" })
+    fireEvent.change(amount, { target: { value: "3" } })
+    await act(async () =>
+      fireEvent.click(screen.getByRole("button", { name: "保存记录" }))
+    )
+
+    expect(onSuccess).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole("dialog")).toBeInTheDocument()
+    expect(amount).toHaveValue(3)
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "保存记录" })).toBeEnabled()
+    )
+    expect(onOpenChange).not.toHaveBeenCalledWith(false)
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "日期已切换到新的一天。你的输入仍保留"
+    )
+  })
+
+  test("rebases a midnight draft onto the new day without clearing it", async () => {
+    const openedItem: TodayItemDTO = {
+      ...mockHabit,
+      todayCheckIn: {
+        id: "yesterday-checkin",
+        date: "2026-08-28",
+        version: 1,
+        status: "COMPLETED",
+        actualEnergy: "NORMAL",
+        actualAmount: 4,
+        updatedAt: "2026-08-28T08:00:00.000Z",
+      },
+    }
+    let currentDate = "2026-08-28"
+    let currentItem = openedItem
+    global.fetch = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 409,
+        json: async () => ({ code: "DATE_CHANGED" }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          id: "new-day-checkin",
+          date: "2026-08-29",
+          version: 1,
+          status: "COMPLETED",
+          actualEnergy: "LOW",
+          actualAmount: 7,
+          updatedAt: "2026-08-29T08:00:00.000Z",
+        }),
+      })
+
+    function RolloverRecord() {
+      const [newDay, setNewDay] = React.useState(false)
+      currentDate = newDay ? "2026-08-29" : "2026-08-28"
+      currentItem = newDay
+        ? {
+            ...mockHabit,
+            todayCheckIn: null,
+            updatedAt: "2026-08-29T00:00:00.000Z",
+          }
+        : openedItem
+
+      return (
+        <RecordActionModal
+          item={currentItem}
+          open
+          onOpenChange={jest.fn()}
+          onSuccess={async () => {
+            setNewDay(true)
+            return true
+          }}
+          dateStr={currentDate}
+        />
+      )
+    }
+
+    render(<RolloverRecord />)
+
+    const amount = screen.getByRole("spinbutton", { name: "完成量" })
+    fireEvent.change(amount, { target: { value: "7" } })
+    await act(async () =>
+      fireEvent.click(screen.getByRole("button", { name: "保存记录" }))
+    )
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "保存记录" })).toBeEnabled()
+    )
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+    expect(amount).toHaveValue(7)
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "日期已切换到新的一天。你的输入仍保留"
+    )
+
+    await act(async () =>
+      fireEvent.click(screen.getByRole("button", { name: "保存记录" }))
+    )
+
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    const retryBody = JSON.parse(
+      (global.fetch as jest.Mock).mock.calls[1][1].body as string
+    )
+    expect(retryBody).toMatchObject({
+      date: "2026-08-29",
+      expectedCheckInId: null,
+      expectedVersion: null,
+      actualAmount: 7,
+    })
+  })
+
+  test("closes immediately after persistence while dashboard refresh continues", async () => {
+    const onOpenChange = jest.fn()
+    let resolveRefresh!: (value: boolean) => void
+    const onSuccess = jest.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          resolveRefresh = resolve
+        })
+    )
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        id: "saved",
+        version: 2,
+        status: "COMPLETED",
+        actualEnergy: "NORMAL",
+        actualAmount: 3,
+        updatedAt: "2026-08-28T08:01:00.000Z",
+      }),
+    })
+
+    render(
+      <RecordActionModal
+        item={mockHabit}
+        open
+        onOpenChange={onOpenChange}
+        onSuccess={onSuccess}
+        dateStr="2026-08-28"
+      />
+    )
+
+    fireEvent.change(screen.getByRole("spinbutton", { name: "完成量" }), {
+      target: { value: "3" },
+    })
+    await act(async () =>
+      fireEvent.click(screen.getByRole("button", { name: "保存记录" }))
+    )
+
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(onSuccess).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      resolveRefresh(true)
+    })
+  })
+
+  test("keeps the sheet open for a terminal 409 conflict", async () => {
+    const onOpenChange = jest.fn()
+    const onSuccess = jest.fn()
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 409,
+      json: async () => ({
+        code: "ITEM_NOT_EDITABLE",
+        message: "Archived",
+      }),
+    })
+
+    render(
+      <RecordActionModal
+        item={mockHabit}
+        open
+        onOpenChange={onOpenChange}
+        onSuccess={onSuccess}
+        dateStr="2026-08-28"
+      />
+    )
+
+    fireEvent.change(screen.getByRole("spinbutton", { name: "完成量" }), {
+      target: { value: "3" },
+    })
+    await act(async () =>
+      fireEvent.click(screen.getByRole("button", { name: "保存记录" }))
+    )
+
+    expect(screen.getByRole("dialog")).toBeInTheDocument()
+    expect(onOpenChange).not.toHaveBeenCalledWith(false)
+    expect(onSuccess).not.toHaveBeenCalled()
   })
 
   test("records an intentional rest with zero actual amount", async () => {
@@ -398,13 +1050,317 @@ describe("HabitItem", () => {
       "/api/items/habit_1/checkin",
       expect.objectContaining({
         body: JSON.stringify({
-          actualAmount: 0,
-          restReasonTag: "主动休整",
           date: "2026-08-28",
+          expectedCheckInId: null,
+          expectedVersion: null,
+          expectedUpdatedAt: null,
+          actualAmount: 0,
+          restReasonTag: "主动休息",
+          locale: "zh",
         }),
       })
     )
     expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  test("reopens a default rest record without expanding optional details", () => {
+    render(
+      <RecordActionModal
+        item={{
+          ...mockHabit,
+          todayCheckIn: {
+            id: "rest",
+            version: 1,
+            status: "REST",
+            actualEnergy: "REST",
+            actualAmount: 0,
+            restReasonTag: "主动休整",
+          },
+        }}
+        open
+        onOpenChange={jest.fn()}
+        onSuccess={jest.fn()}
+        dateStr="2026-08-28"
+      />
+    )
+
+    expect(document.querySelector("details")).not.toHaveAttribute("open")
+    expect(document.querySelector("summary")).toHaveTextContent("补充记录")
+    expect(document.querySelector("summary")).not.toHaveTextContent("已填写")
+    expect(screen.getByText("主动休息").closest("button")).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    )
+  })
+
+  test("submits the record form with Enter", async () => {
+    const user = userEvent.setup()
+    const onOpenChange = jest.fn()
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        id: "keyboard-save",
+        status: "COMPLETED",
+        actualAmount: 8,
+      }),
+    })
+
+    render(
+      <RecordActionModal
+        item={mockHabit}
+        open
+        onOpenChange={onOpenChange}
+        onSuccess={jest.fn()}
+        dateStr="2026-08-28"
+      />
+    )
+
+    const amount = screen.getByRole("spinbutton", { name: "完成量" })
+    await user.type(amount, "8")
+    await user.keyboard("{Enter}")
+
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    expect(global.fetch).toHaveBeenCalledWith(
+      "/api/items/habit_1/checkin",
+      expect.objectContaining({
+        body: JSON.stringify({
+          date: "2026-08-28",
+          expectedCheckInId: null,
+          expectedVersion: null,
+          expectedUpdatedAt: null,
+          actualAmount: 8,
+          restReasonTag: null,
+          locale: "zh",
+        }),
+      })
+    )
+  })
+
+  test("retries once when the transport drops before declaring a save failed", async () => {
+    const onOpenChange = jest.fn()
+    global.fetch = jest
+      .fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          id: "retried",
+          status: "COMPLETED",
+          actualAmount: 6,
+        }),
+      })
+
+    render(
+      <RecordActionModal
+        item={mockHabit}
+        open
+        onOpenChange={onOpenChange}
+        onSuccess={jest.fn()}
+      />
+    )
+
+    fireEvent.change(screen.getByRole("spinbutton", { name: "完成量" }), {
+      target: { value: "6" },
+    })
+    fireEvent.click(screen.getByRole("button", { name: "保存记录" }))
+
+    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2), {
+      timeout: 2000,
+    })
+    const firstHeaders = (global.fetch as jest.Mock).mock.calls[0][1].headers
+    const retryHeaders = (global.fetch as jest.Mock).mock.calls[1][1].headers
+    expect(firstHeaders["Idempotency-Key"]).toMatch(/^[\w-]{16,128}$/)
+    expect(retryHeaders["Idempotency-Key"]).toBe(
+      firstHeaders["Idempotency-Key"]
+    )
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+  })
+
+  test("reuses the idempotency key when the user retries an ambiguous save", async () => {
+    const onOpenChange = jest.fn()
+    global.fetch = jest
+      .fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          id: "manual-retry",
+          version: 1,
+          status: "COMPLETED",
+          actualAmount: 6,
+        }),
+      })
+
+    render(
+      <RecordActionModal
+        item={mockHabit}
+        open
+        onOpenChange={onOpenChange}
+        onSuccess={jest.fn()}
+      />
+    )
+
+    fireEvent.change(screen.getByRole("spinbutton", { name: "完成量" }), {
+      target: { value: "6" },
+    })
+    fireEvent.click(screen.getByRole("button", { name: "保存记录" }))
+
+    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2), {
+      timeout: 2500,
+    })
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "保存记录" })).toBeEnabled()
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "保存记录" }))
+    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(3))
+
+    const firstHeaders = (global.fetch as jest.Mock).mock.calls[0][1].headers
+    const manualRetryHeaders = (global.fetch as jest.Mock).mock.calls[2][1]
+      .headers
+    expect(manualRetryHeaders["Idempotency-Key"]).toBe(
+      firstHeaders["Idempotency-Key"]
+    )
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+  })
+
+  test("caps the reflection field at the server validation limit", () => {
+    render(
+      <RecordActionModal
+        item={mockHabit}
+        open
+        onOpenChange={jest.fn()}
+        onSuccess={jest.fn()}
+      />
+    )
+
+    fireEvent.click(screen.getByText("补充记录"))
+    expect(screen.getByRole("textbox", { name: "今天的感想" })).toHaveAttribute(
+      "maxlength",
+      "500"
+    )
+  })
+
+  test("allows safe dismissal without duplicating a slow mutation", async () => {
+    const onOpenChange = jest.fn()
+    let finishMutation!: () => void
+    const onMutate = jest.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finishMutation = resolve
+        })
+    )
+
+    function DismissibleRecord() {
+      const [open, setOpen] = React.useState(true)
+      return (
+        <RecordActionModal
+          item={mockHabit}
+          open={open}
+          onOpenChange={(next) => {
+            onOpenChange(next)
+            setOpen(next)
+          }}
+          onSuccess={jest.fn()}
+          onMutate={onMutate}
+          dateStr="2026-08-28"
+        />
+      )
+    }
+
+    render(<DismissibleRecord />)
+
+    fireEvent.change(screen.getByRole("spinbutton", { name: "完成量" }), {
+      target: { value: "5" },
+    })
+    const form = screen
+      .getByRole("button", { name: "保存记录" })
+      .closest("form")
+    expect(form).not.toBeNull()
+    fireEvent.submit(form!)
+    fireEvent.submit(form!)
+
+    expect(onMutate).toHaveBeenCalledTimes(1)
+    expect(onMutate).toHaveBeenCalledWith(mockHabit, {}, expect.any(Function))
+    const close = screen.getByRole("button", { name: "关闭" })
+    expect(close).toBeEnabled()
+    fireEvent.click(close)
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+
+    await act(async () => {
+      finishMutation()
+    })
+
+    expect(onOpenChange).toHaveBeenCalledTimes(1)
+  })
+
+  test("does not close a newer sheet when a dismissed save finishes", async () => {
+    const onOpenChange = jest.fn()
+    let finishMutation!: () => void
+    const onMutate = jest.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finishMutation = resolve
+        })
+    )
+    const { rerender } = render(
+      <RecordActionModal
+        item={mockHabit}
+        open
+        onOpenChange={onOpenChange}
+        onSuccess={jest.fn()}
+        onMutate={onMutate}
+        dateStr="2026-08-28"
+      />
+    )
+
+    fireEvent.change(screen.getByRole("spinbutton", { name: "完成量" }), {
+      target: { value: "5" },
+    })
+    fireEvent.click(screen.getByRole("button", { name: "保存记录" }))
+    fireEvent.click(screen.getByRole("button", { name: "关闭" }))
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+    onOpenChange.mockClear()
+
+    rerender(
+      <RecordActionModal
+        item={{ ...mockHabit, id: "habit_2", title: "另一个习惯" }}
+        open
+        onOpenChange={onOpenChange}
+        onSuccess={jest.fn()}
+        onMutate={onMutate}
+        dateStr="2026-08-28"
+      />
+    )
+    await act(async () => {
+      finishMutation()
+    })
+
+    expect(onOpenChange).not.toHaveBeenCalledWith(false)
+  })
+
+  test("keeps the submitted values when a record save fails", async () => {
+    const onOpenChange = jest.fn()
+    global.fetch = jest.fn().mockRejectedValue(new Error("Offline"))
+
+    render(
+      <RecordActionModal
+        item={mockHabit}
+        open
+        onOpenChange={onOpenChange}
+        onSuccess={jest.fn()}
+        dateStr="2026-08-28"
+      />
+    )
+
+    const amount = screen.getByRole("spinbutton", { name: "完成量" })
+    fireEvent.change(amount, { target: { value: "7" } })
+    fireEvent.click(screen.getByRole("button", { name: "保存记录" }))
+
+    await waitFor(() => expect(amount).toHaveValue(7))
+    expect(onOpenChange).not.toHaveBeenCalled()
   })
 
   test("does not render external link icon when item has no tool links", () => {
@@ -418,6 +1374,113 @@ describe("HabitItem", () => {
 
     expect(screen.queryByTitle(/readselah\.org/)).not.toBeInTheDocument()
     expect(screen.queryByLabelText(/打开关联工具/)).not.toBeInTheDocument()
+  })
+
+  test("moves focus to the adjacent row after deleting an item", async () => {
+    const user = userEvent.setup()
+    const secondHabit: TodayItemDTO = {
+      ...binaryHabit,
+      id: "habit_2",
+      title: "第二项行动",
+    }
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({}),
+    }) as jest.Mock
+
+    function DeletionHarness() {
+      const initialItems = React.useMemo(() => [binaryHabit, secondHabit], [])
+      const [items, setItems] = React.useState(initialItems)
+      const mutate: MutateDashboardItem = React.useCallback(
+        async (target, _optimistic, save) => {
+          await save()
+          setItems((current) =>
+            current.filter((candidate) => candidate.id !== target.id)
+          )
+        },
+        []
+      )
+
+      return (
+        <section tabIndex={-1}>
+          {items.map((item) => (
+            <HabitItem
+              key={item.id}
+              item={item}
+              onOpenRecord={jest.fn()}
+              onRefresh={jest.fn()}
+              onMutate={mutate}
+              dateStr="2026-08-28"
+            />
+          ))}
+        </section>
+      )
+    }
+
+    render(<DeletionHarness />)
+
+    await user.click(screen.getAllByRole("button", { name: /更多操作/ })[0])
+    await user.click(screen.getByRole("menuitem", { name: "删除" }))
+    await user.click(screen.getByRole("button", { name: "删除" }))
+
+    const secondTask = screen.getByRole("link", { name: "第二项行动" })
+    await waitFor(() => expect(secondTask).toHaveFocus())
+    expect(screen.queryByText("每日深度阅读")).not.toBeInTheDocument()
+  })
+
+  test("moves focus to a stable dashboard target when the final row is deleted", async () => {
+    const user = userEvent.setup()
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({}),
+    }) as jest.Mock
+
+    function FinalRowDeletionHarness() {
+      const [items, setItems] = React.useState([binaryHabit])
+      const fallbackRef = React.useRef<HTMLButtonElement>(null)
+      const mutate: MutateDashboardItem = React.useCallback(
+        async (target, _optimistic, save) => {
+          await save()
+          setItems((current) =>
+            current.filter((candidate) => candidate.id !== target.id)
+          )
+        },
+        []
+      )
+
+      return (
+        <>
+          <button ref={fallbackRef} type="button" tabIndex={-1}>
+            今日日常
+          </button>
+          {items.length > 0 && (
+            <section>
+              {items.map((item) => (
+                <HabitItem
+                  key={item.id}
+                  item={item}
+                  onOpenRecord={jest.fn()}
+                  onRefresh={jest.fn()}
+                  onMutate={mutate}
+                  getRemoveFocusFallback={() => fallbackRef.current}
+                  dateStr="2026-08-28"
+                />
+              ))}
+            </section>
+          )}
+        </>
+      )
+    }
+
+    render(<FinalRowDeletionHarness />)
+
+    await user.click(screen.getByRole("button", { name: /更多操作/ }))
+    await user.click(screen.getByRole("menuitem", { name: "删除" }))
+    await user.click(screen.getByRole("button", { name: "删除" }))
+
+    const fallback = screen.getByRole("button", { name: "今日日常" })
+    await waitFor(() => expect(fallback).toHaveFocus())
+    expect(screen.queryByText("每日深度阅读")).not.toBeInTheDocument()
   })
 
   test("renders external tool link icon with domain tooltip and target blank when toolLinks exist", () => {

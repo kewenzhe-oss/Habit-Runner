@@ -100,4 +100,3 @@ export function getCalendarWeekDates(dateStr: string): string[] {
   const monday = addCalendarDays(dateStr, -offsetFromMonday)
   return Array.from({ length: 7 }, (_, i) => addCalendarDays(monday, i))
 }
-

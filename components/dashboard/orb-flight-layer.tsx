@@ -74,7 +74,9 @@ function FlyingOrb({
         t * t * orb.endY
 
       const scale =
-        rawT < 0.25 ? 1 + (rawT / 0.25) * 0.12 : 1.12 - ((rawT - 0.25) / 0.75) * 0.7
+        rawT < 0.25
+          ? 1 + (rawT / 0.25) * 0.12
+          : 1.12 - ((rawT - 0.25) / 0.75) * 0.7
       const opacity = rawT > 0.85 ? 1 - ((rawT - 0.85) / 0.15) * 0.35 : 1
 
       if (ref.current) {
@@ -116,9 +118,7 @@ function FlyingOrb({
   )
 }
 
-export function useOrbFlight(
-  targetRef: React.RefObject<HTMLElement | null>
-) {
+export function useOrbFlight(targetRef: React.RefObject<HTMLElement | null>) {
   const [orbs, setOrbs] = React.useState<ActiveOrb[]>([])
   const [mounted, setMounted] = React.useState(false)
   const nextIdRef = React.useRef(1)
@@ -132,7 +132,12 @@ export function useOrbFlight(
   }, [])
 
   const launchOrb = React.useCallback(
-    ({ sourceEl, iconKey, color = "#16A34A", onLand }: OrbLaunchParams): boolean => {
+    ({
+      sourceEl,
+      iconKey,
+      color = "#16A34A",
+      onLand,
+    }: OrbLaunchParams): boolean => {
       const targetEl = targetRef.current
       if (!sourceEl || !targetEl || prefersReducedMotion()) {
         onLand?.()
@@ -176,7 +181,10 @@ export function useOrbFlight(
       return null
     }
     return createPortal(
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-50">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-50"
+      >
         {orbs.map((orb) => (
           <FlyingOrb key={orb.id} orb={orb} onDone={removeOrb} />
         ))}

@@ -49,6 +49,10 @@
     "deleteFailed": "删除失败，请稍后重试",
     "updateSuccess": "更新成功",
     "updateFailed": "更新失败，请稍后重试",
-    "networkError": "网络连接异常，请检查网络后重试"
+    "networkError": "网络连接异常，请检查网络后重试",
+    "dateChangedTitle": "日期已更新",
+    "dateChangedDescription": "现在已经进入新的一天。你刚才的输入仍保留，确认后可以记录到今天。",
+    "dateChangedDeleteDescription": "现在已经进入新的一天。仪表板已刷新，昨天的记录没有被修改。",
+    "dateChangedRefreshFailed": "日期已经切换，但暂时无法加载今天的最新数据。请检查网络后重试。"
   }
 }

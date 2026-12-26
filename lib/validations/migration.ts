@@ -1,5 +1,10 @@
 import * as z from "zod"
 
+import {
+  MAX_HABIT_ACTUAL_AMOUNT,
+  MAX_HABIT_COMPLETION_RATE,
+} from "@/lib/config/habit"
+
 import { calendarDateSchema } from "./common"
 import { energyLevelEnum, itemCreateSchema } from "./item"
 
@@ -16,12 +21,18 @@ export const localCheckInSchema = z.object({
   plannedEnergy: energyLevelEnum.optional().nullable(),
   actualEnergy: energyLevelEnum.optional().nullable(),
   actionText: z.string().max(256).optional().nullable(),
-  actualAmount: z.number().finite().min(0).max(1_000_000).optional().nullable(),
+  actualAmount: z
+    .number()
+    .finite()
+    .min(0)
+    .max(MAX_HABIT_ACTUAL_AMOUNT)
+    .optional()
+    .nullable(),
   completionRate: z
     .number()
     .int()
     .min(0)
-    .max(2_000_000_000)
+    .max(MAX_HABIT_COMPLETION_RATE)
     .optional()
     .nullable(),
   restReasonTag: z.string().max(128).optional().nullable(),

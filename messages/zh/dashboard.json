@@ -86,7 +86,9 @@
     "lowEnergyNote": "低能量模式 · 已收起 {count} 项非核心事务",
     "restEnergyNote": "休整模式 · 已收起 {count} 项非核心事务，安心休息",
     "resetFilters": "显示全部行动",
-    "allEnergyNote": "低能量模式 · 正在显示全部事项"
+    "allEnergyNote": "低能量模式 · 正在显示全部事项",
+    "filterSummary": "当前显示 {visible} 项；另有 {hidden} 项已收起。",
+    "filterSummaryCategory": "分类“{category}”：当前显示 {visible} 项；另有 {hidden} 项已收起。"
   },
   "categories": {
     "allCategories": "全部分类",
@@ -129,6 +131,9 @@
     "quitLapsedDone": "今天没做到",
     "quitKeptButton": "做到了",
     "quitLapsedButton": "没做到",
+    "quitGroupAria": "记录“{title}”今天是否达成目标",
+    "quitKeptAria": "“{title}”：今天达成目标",
+    "quitLapsedAria": "“{title}”：今天未达成目标",
     "quitKeptToastTitle": "已记录：做到了",
     "quitKeptToastDesc": "已连续做到 {streak} 天",
     "quitLapsedToastTitle": "已记录：没做到",
@@ -163,9 +168,16 @@
     "quitLapsedRecorded": "已记录：没做到 · 可更改",
     "quickCompleteAria": "一键完成“{title}”",
     "quickUndoAria": "撤销今日“{title}”的记录",
+    "reviewLoggedAria": "查看今日“{title}”的记录",
+    "reviewLoggedHint": "已记录明细 — 点击查看或调整",
     "recordActionAria": "记录“{title}”",
     "adjustActionAria": "调整“{title}”的记录",
-    "undoFailed": "撤销失败"
+    "undoFailed": "撤销失败",
+    "updateConflict": "此事项还有更新正在处理中，请稍候再试。",
+    "staleUpdateConflict": "此事项已在其他分页更新。",
+    "staleUpdateRefreshSucceeded": "已加载最新版本。",
+    "staleUpdateRefreshFailed": "无法加载最新版本，请检查网络后重试。",
+    "retryRefresh": "重试"
   },
   "migration": {
     "bannerTitle": "检测到 {count} 条本地未同步数据",

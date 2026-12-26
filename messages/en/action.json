@@ -43,7 +43,8 @@
     },
     "reflection": {
       "label": "Reflection",
-      "placeholder": "Anything to remember?"
+      "placeholder": "Anything to remember?",
+      "tooLong": "Keep this reflection to 500 characters or fewer."
     },
     "confirmButton": "Save record",
     "toast": {
@@ -58,6 +59,8 @@
     "saveRest": "Save rest day",
     "saved": "Recorded",
     "description": "Record today’s action",
+    "externalUpdate": "This record changed in another view. Your draft is still here. Load the latest record before saving.",
+    "loadLatest": "Load latest record",
     "extras": "Add a note",
     "extrasFilled": "Notes added",
     "nextIntentLabel": "What’s next?",

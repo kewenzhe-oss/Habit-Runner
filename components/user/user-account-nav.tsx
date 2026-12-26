@@ -20,14 +20,29 @@ interface UserAccountNavProps extends React.HTMLAttributes<HTMLDivElement> {
   locale?: Locale
 }
 
-export function UserAccountNav({ user, locale: explicitLocale }: UserAccountNavProps) {
+export function UserAccountNav({
+  user,
+  locale: explicitLocale,
+}: UserAccountNavProps) {
   const i18n = useI18n()
   const dict = explicitLocale ? getDictionary(explicitLocale) : i18n.dict
 
   const dashboardLinks = [
-    { title: dict.nav.links.dashboard, href: "/dashboard", icon: "dashboard" as const },
-    { title: dict.nav.links.insights, href: "/insights", icon: "history" as const },
-    { title: dict.nav.links.settings, href: "/settings", icon: "settings" as const },
+    {
+      title: dict.nav.links.dashboard,
+      href: "/dashboard",
+      icon: "dashboard" as const,
+    },
+    {
+      title: dict.nav.links.insights,
+      href: "/insights",
+      icon: "history" as const,
+    },
+    {
+      title: dict.nav.links.settings,
+      href: "/settings",
+      icon: "settings" as const,
+    },
   ]
 
   return (

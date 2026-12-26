@@ -1,5 +1,11 @@
 import { cache } from "react"
-import { ItemStatus, ItemType, ItemWithDetails, Layer } from "@/types"
+import {
+  EnergyLevel,
+  ItemStatus,
+  ItemType,
+  ItemWithDetails,
+  Layer,
+} from "@/types"
 import { Prisma } from "@prisma/client"
 import { z } from "zod"
 
@@ -27,7 +33,7 @@ export async function getUserItems(
     completedTodoRange?: { from: string; to: string }
   }
 ): Promise<ItemWithDetails[]> {
-  const where: any = {
+  const where: Prisma.ItemWhereInput = {
     userId,
   }
 
@@ -167,7 +173,7 @@ export async function createItem(
               url: tool.url,
               energyLevel:
                 tool.energyLevel && tool.energyLevel !== "ANY"
-                  ? (tool.energyLevel as any)
+                  ? (tool.energyLevel as EnergyLevel)
                   : null,
               description: tool.description,
               sortOrder: idx,

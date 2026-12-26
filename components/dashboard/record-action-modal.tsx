@@ -4,7 +4,18 @@ import * as React from "react"
 import { EnergyLevel, TodayItemDTO } from "@/types"
 
 import {
-  deriveHabitCheckIn,
+  CheckInMutationConflictError,
+  isStaleCheckInConflict,
+  throwIfCheckInConflict,
+} from "@/lib/api/checkin-error"
+import {
+  getOrCreateClientMutation,
+  type ClientMutationKey,
+} from "@/lib/api/client-mutation-id"
+import { fetchWithNetworkRetry } from "@/lib/api/fetch"
+import { NetworkRequestError } from "@/lib/api/fetch-error"
+import { MAX_HABIT_ACTUAL_AMOUNT } from "@/lib/config/habit"
+import {
   getHabitRecordingUnit,
   resolveActualEnergy,
   type HabitUnitType,
@@ -15,7 +26,12 @@ import {
   type MutateDashboardItem,
 } from "@/lib/domain/dashboard"
 import { getBrowserToday } from "@/lib/domain/date"
-import { formatLocalizedUnit, useI18n } from "@/lib/i18n"
+import { triggerHaptic } from "@/lib/haptics"
+import {
+  formatLocalizedRestReason,
+  formatLocalizedUnit,
+  useI18n,
+} from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 import { getSafeExternalUrl } from "@/lib/validations/common"
 import { Button } from "@/components/ui/button"
@@ -30,14 +46,23 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { ToastAction } from "@/components/ui/toast"
 import { toast } from "@/components/ui/use-toast"
 import { Icons } from "@/components/icons"
+
+const MAX_NOTES_LENGTH = 500
+
+function waitForDomCommit() {
+  return new Promise<void>((resolve) => {
+    window.setTimeout(() => window.setTimeout(resolve, 0), 0)
+  })
+}
 
 interface RecordActionModalProps {
   item: TodayItemDTO | null
   open: boolean
   onOpenChange: (open: boolean) => void
-  onSuccess: () => void
+  onSuccess: () => void | Promise<boolean | void>
   onMutate?: MutateDashboardItem
   dateStr?: string
   getReturnFocus?: () => HTMLElement | null | undefined
@@ -47,6 +72,64 @@ interface UnitConfig {
   unitType: HabitUnitType
   targetAmount: number
   unitLabel: string
+}
+
+type RecordRevision = {
+  itemId: string
+  date: string
+  itemTitle: string
+  unitType: HabitUnitType
+  targetAmount: number
+  unitLabel: string
+  checkInId: string | null
+  version: number | null
+  updatedAt: string | null
+}
+
+function getRecordRevision(
+  item: TodayItemDTO,
+  date: string,
+  unitConfig: UnitConfig
+): RecordRevision {
+  const checkIn = item.todayCheckIn
+  return {
+    itemId: item.id,
+    date,
+    itemTitle: item.title,
+    unitType: unitConfig.unitType,
+    targetAmount: unitConfig.targetAmount,
+    unitLabel: unitConfig.unitLabel,
+    checkInId: checkIn?.id ?? null,
+    version: typeof checkIn?.version === "number" ? checkIn.version : null,
+    updatedAt: checkIn?.updatedAt ?? null,
+  }
+}
+
+function revisionsMatch(left: RecordRevision, right: RecordRevision): boolean {
+  return (
+    left.itemId === right.itemId &&
+    left.date === right.date &&
+    left.itemTitle === right.itemTitle &&
+    left.unitType === right.unitType &&
+    left.targetAmount === right.targetAmount &&
+    left.unitLabel === right.unitLabel &&
+    left.checkInId === right.checkInId &&
+    left.version === right.version &&
+    left.updatedAt === right.updatedAt
+  )
+}
+
+function recordContextMatches(
+  left: RecordRevision,
+  right: RecordRevision
+): boolean {
+  return (
+    left.itemId === right.itemId &&
+    left.itemTitle === right.itemTitle &&
+    left.unitType === right.unitType &&
+    left.targetAmount === right.targetAmount &&
+    left.unitLabel === right.unitLabel
+  )
 }
 
 function computeActionEnergy(
@@ -81,7 +164,7 @@ function buildShortcutAmounts(targetAmount: number): number[] {
       targetAmount >= 2 ? Math.round(targetAmount / 2) : targetAmount / 2,
       targetAmount,
       Math.min(
-        1_000_000,
+        MAX_HABIT_ACTUAL_AMOUNT,
         Math.max(targetAmount + 1, Math.round(targetAmount * 1.2))
       ),
     ])
@@ -134,27 +217,40 @@ function NumericalAmountPanel({
           )}
         </span>
       </div>
-      <div className="relative">
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(4rem,8rem)]">
         <Input
           id="actual-input"
           type="number"
           inputMode="decimal"
           step="any"
           min="0"
-          max="1000000"
+          max={MAX_HABIT_ACTUAL_AMOUNT}
           aria-invalid={isAmountInvalid || undefined}
-          aria-describedby={isAmountInvalid ? "actual-amount-error" : undefined}
+          aria-describedby={cn(
+            "actual-amount-unit",
+            isAmountInvalid && "actual-amount-error"
+          )}
           placeholder={dict.action.modal.amountPlaceholder}
           value={amountInput}
           onChange={(event) => onAmountInputChange(event.target.value)}
-          className="h-16 appearance-none rounded-xl pr-16 text-3xl font-semibold tabular-nums [appearance:textfield] placeholder:text-base placeholder:font-normal focus-visible:ring-1 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+          className="h-16 min-w-0 appearance-none rounded-r-none text-3xl font-semibold tabular-nums [appearance:textfield] placeholder:text-base placeholder:font-normal focus-visible:ring-1 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         />
-        <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
-          {formatLocalizedUnit(
+        <span
+          id="actual-amount-unit"
+          title={formatLocalizedUnit(
             actualAmount ?? unitConfig.targetAmount,
             unitConfig.unitLabel,
             locale
           )}
+          className="flex min-w-0 items-center justify-start overflow-hidden rounded-r-xl border border-l-0 border-input bg-muted/35 px-3 text-sm text-muted-foreground"
+        >
+          <span className="truncate">
+            {formatLocalizedUnit(
+              actualAmount ?? unitConfig.targetAmount,
+              unitConfig.unitLabel,
+              locale
+            )}
+          </span>
         </span>
       </div>
       {isAmountInvalid && (
@@ -227,6 +323,7 @@ function BinaryStatusPanel({
       {[true, false].map((done) => (
         <button
           key={String(done)}
+          id={done ? "binary-done-option" : "binary-rest-option"}
           type="button"
           aria-pressed={binaryDone === done}
           onClick={() => onBinaryDoneChange(done)}
@@ -280,6 +377,12 @@ function RecordActionExtras({
     dict.action.modal.restReason.presets.unexpectedEvent,
     dict.action.modal.restReason.presets.intentionalEmpty,
   ]
+  const hasCustomRestReason =
+    isRestMode &&
+    Boolean(restReason) &&
+    restReason !== dict.action.modal.restReason.presets.intentionalEmpty &&
+    restReason !== dict.action.modal.mapping.restTitle
+  const hasExtraDetails = Boolean(notes || nextIntent) || hasCustomRestReason
 
   return (
     <details
@@ -288,7 +391,7 @@ function RecordActionExtras({
       className="group border-t"
     >
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-md text-sm text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-        {notes || nextIntent || restReason
+        {hasExtraDetails
           ? dict.action.modal.extrasFilled
           : dict.action.modal.extras}
         <Icons.down
@@ -333,9 +436,21 @@ function RecordActionExtras({
             value={notes}
             onChange={(event) => onNotesChange(event.target.value)}
             placeholder={dict.action.modal.reflection.placeholder}
+            maxLength={MAX_NOTES_LENGTH}
+            aria-describedby={
+              notes.length >= 400 ? "action-notes-count" : undefined
+            }
             rows={2}
             className="rounded-xl text-base sm:text-sm"
           />
+          {notes.length >= 400 && (
+            <p
+              id="action-notes-count"
+              className="text-right text-xs text-muted-foreground"
+            >
+              {notes.length}/{MAX_NOTES_LENGTH}
+            </p>
+          )}
         </div>
         <div className="space-y-2">
           <Label htmlFor="next-intent" className="text-sm">
@@ -376,36 +491,131 @@ export function RecordActionModal({
   const [notes, setNotes] = React.useState<string>("")
   const [nextIntent, setNextIntent] = React.useState<string>("")
   const [isLoading, setIsLoading] = React.useState(false)
+  const [announcement, setAnnouncement] = React.useState("")
   const [extrasOpen, setExtrasOpen] = React.useState(false)
+  const [baselineRevision, setBaselineRevision] =
+    React.useState<RecordRevision | null>(null)
   const titleRef = React.useRef<HTMLHeadingElement>(null)
+  const mutationInFlightRef = React.useRef(false)
+  const postMutationKeyRef = React.useRef<ClientMutationKey | null>(null)
+  const deleteMutationKeyRef = React.useRef<ClientMutationKey | null>(null)
+  const currentItemIdRef = React.useRef(item?.id)
+  const openRef = React.useRef(open)
+  const previousOpenRef = React.useRef(false)
+  const hydratedItemIdRef = React.useRef<string | null>(null)
+  const intentionalRestReason =
+    dict.action.modal.restReason.presets.intentionalEmpty
+  const legacyDefaultRestReason = dict.action.modal.mapping.restTitle
+  const currentDate = dateStr || getBrowserToday()
+
+  currentItemIdRef.current = item?.id
+  openRef.current = open
+
+  const hydrateFromItem = React.useCallback(
+    (nextItem: TodayItemDTO, nextDate = currentDate) => {
+      const checkIn = nextItem.todayCheckIn
+      const isRest = checkIn?.status === "REST"
+      const legacyMeasuredAmount =
+        unitConfig.unitType !== "BINARY" &&
+        typeof checkIn?.completionRate === "number"
+          ? Math.min(
+              MAX_HABIT_ACTUAL_AMOUNT,
+              Math.max(
+                0,
+                (checkIn.completionRate / 100) * unitConfig.targetAmount
+              )
+            )
+          : null
+      setAmountInput(
+        isRest
+          ? "0"
+          : typeof checkIn?.actualAmount === "number"
+            ? String(checkIn.actualAmount)
+            : legacyMeasuredAmount !== null
+              ? String(Number(legacyMeasuredAmount.toFixed(2)))
+              : ""
+      )
+      setBinaryDone(!isRest)
+      const storedRestReason = checkIn?.restReasonTag
+        ? formatLocalizedRestReason(checkIn.restReasonTag, locale)
+        : ""
+      const normalizedRestReason =
+        storedRestReason === legacyDefaultRestReason
+          ? intentionalRestReason
+          : storedRestReason
+      setRestReason(normalizedRestReason)
+      const hasCustomRestReason =
+        isRest &&
+        Boolean(normalizedRestReason) &&
+        normalizedRestReason !== intentionalRestReason
+      setExtrasOpen(
+        Boolean(checkIn?.notes || checkIn?.nextIntent || hasCustomRestReason)
+      )
+      setNotes(checkIn?.notes || "")
+      setNextIntent(checkIn?.nextIntent || "")
+      setAnnouncement("")
+      setBaselineRevision(getRecordRevision(nextItem, nextDate, unitConfig))
+    },
+    [
+      currentDate,
+      intentionalRestReason,
+      legacyDefaultRestReason,
+      locale,
+      unitConfig,
+    ]
+  )
 
   React.useEffect(() => {
-    if (!item || !open) return
-    const checkIn = item.todayCheckIn
-    const isRest = checkIn?.status === "REST"
-    setAmountInput(isRest ? "0" : String(checkIn?.actualAmount ?? ""))
-    setBinaryDone(!isRest)
-    setRestReason(checkIn?.restReasonTag || "")
-    setExtrasOpen(
-      Boolean(
-        item.todayCheckIn?.notes ||
-          item.todayCheckIn?.nextIntent ||
-          item.todayCheckIn?.restReasonTag
-      )
+    const justOpened =
+      open &&
+      (!previousOpenRef.current || hydratedItemIdRef.current !== item?.id)
+    previousOpenRef.current = open
+    if (!item || !open || !justOpened) return
+    hydratedItemIdRef.current = item.id
+    hydrateFromItem(item, currentDate)
+  }, [currentDate, hydrateFromItem, item, open])
+
+  const nextRevision = item
+    ? getRecordRevision(item, currentDate, unitConfig)
+    : null
+  const isCompatibleNewDay =
+    nextRevision !== null &&
+    baselineRevision !== null &&
+    nextRevision.date !== baselineRevision.date &&
+    nextRevision.checkInId === null &&
+    recordContextMatches(nextRevision, baselineRevision)
+  React.useEffect(() => {
+    if (!open || !nextRevision || !isCompatibleNewDay) return
+    setBaselineRevision(nextRevision)
+    setAnnouncement(
+      locale === "zh"
+        ? "日期已切换到新的一天。你的输入仍保留，请确认后再次保存。"
+        : "The date changed to a new day. Your input is still here. Review it and save again."
     )
-    setNotes(item.todayCheckIn?.notes || "")
-    setNextIntent(item.todayCheckIn?.nextIntent || "")
-  }, [item, open])
+  }, [nextRevision, isCompatibleNewDay, locale, open])
 
   if (!item) return null
 
+  const currentRevision = getRecordRevision(item, currentDate, unitConfig)
+  const hasExternalUpdate =
+    open &&
+    baselineRevision !== null &&
+    baselineRevision.itemId === item.id &&
+    !revisionsMatch(baselineRevision, currentRevision) &&
+    !isCompatibleNewDay
+  const writeRevision =
+    !isCompatibleNewDay &&
+    baselineRevision !== null &&
+    baselineRevision.itemId === item.id
+      ? baselineRevision
+      : currentRevision
   const hasAmount = amountInput.trim() !== ""
   const numericAmount = Number(amountInput)
   const isAmountInvalid =
     hasAmount &&
     (!Number.isFinite(numericAmount) ||
       numericAmount < 0 ||
-      numericAmount > 1_000_000)
+      numericAmount > MAX_HABIT_ACTUAL_AMOUNT)
   const actualAmount =
     unitConfig.unitType === "BINARY"
       ? Number(binaryDone)
@@ -420,70 +630,246 @@ export function RecordActionModal({
   )
   const isRestMode = actualAmount === 0
 
-  const handleSave = async () => {
-    if (isLoading || actualAmount === null) return
+  const handleSave = async (event?: React.FormEvent<HTMLFormElement>) => {
+    event?.preventDefault()
+    if (mutationInFlightRef.current || actualAmount === null) return
+    if (notes.length > MAX_NOTES_LENGTH) {
+      toast({
+        title: dict.action.modal.reflection.tooLong,
+        variant: "destructive",
+      })
+      return
+    }
+    mutationInFlightRef.current = true
     setIsLoading(true)
+    setAnnouncement(dict.common.status.saving)
     try {
       const targetDate = dateStr || getBrowserToday()
       const input = {
+        date: targetDate,
+        expectedCheckInId: writeRevision.checkInId,
+        expectedVersion: writeRevision.version,
+        expectedUpdatedAt: writeRevision.updatedAt,
         actualAmount,
-        restReasonTag: isRestMode
-          ? restReason || dict.action.modal.mapping.restTitle
-          : null,
+        restReasonTag: isRestMode ? restReason || intentionalRestReason : null,
         notes: notes.trim() || undefined,
         nextIntent: nextIntent.trim() || undefined,
+        locale,
       }
-      const optimistic = deriveHabitCheckIn({ ...item, ...unitConfig }, input)
+      const mutation = getOrCreateClientMutation(
+        postMutationKeyRef.current,
+        JSON.stringify({ targetDate, itemId: item.id, input })
+      )
+      postMutationKeyRef.current = mutation
       const save = async () => {
-        const res = await fetch(`/api/items/${item.id}/checkin`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...input, date: targetDate }),
-        })
+        const res = await fetchWithNetworkRetry(
+          `/api/items/${item.id}/checkin`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Idempotency-Key": mutation.id,
+            },
+            body: JSON.stringify(input),
+            keepalive: true,
+          },
+          { timeoutMs: 5_000 }
+        )
+        await throwIfCheckInConflict(res)
         if (!res.ok) throw new Error(dict.common.notifications.saveFailed)
-        const { streaks, ...checkIn } = await res.json()
-        return checkInPatch(item, targetDate, checkIn, streaks)
+        const { streaks, date, ...checkIn } = await res.json()
+        return checkInPatch(item, date || targetDate, checkIn, streaks)
       }
 
       if (onMutate) {
-        await onMutate(
-          item,
-          checkInPatch(item, targetDate, {
-            id: `pending-${item.id}`,
-            ...optimistic,
-          }),
-          save
-        )
+        // The sheet can be dismissed during a slow request. Persistence keeps
+        // running, and the authoritative response still patches the row.
+        await onMutate(item, {}, save)
       } else {
         await save()
-        onSuccess()
+      }
+      postMutationKeyRef.current = null
+      triggerHaptic("success")
+      setAnnouncement(dict.action.modal.saved)
+      setIsLoading(false)
+      if (openRef.current && currentItemIdRef.current === item.id) {
+        onOpenChange(false)
       }
 
-      toast({ title: dict.action.modal.saved })
-      onOpenChange(false)
-    } catch (err: any) {
+      const successToast = toast({
+        title: dict.action.modal.saved,
+        duration: 6_000,
+      })
+      // The mutation response is authoritative. Refresh the rest of the
+      // dashboard after success so network latency cannot hold the sheet open.
+      void Promise.resolve()
+        .then(() => onSuccess())
+        .then((refreshed) => {
+          if (refreshed === false) {
+            successToast.update({
+              title: dict.action.modal.saved,
+              description: dict.common.notifications.networkError,
+              action: (
+                <ToastAction
+                  altText={dict.dashboard.habitItem.retryRefresh}
+                  onClick={() => {
+                    void onSuccess()
+                  }}
+                >
+                  {dict.dashboard.habitItem.retryRefresh}
+                </ToastAction>
+              ),
+            })
+          }
+        })
+        .catch(() => {
+          successToast.update({
+            title: dict.action.modal.saved,
+            description: dict.common.notifications.networkError,
+          })
+        })
+    } catch (error: unknown) {
+      if (
+        error instanceof CheckInMutationConflictError &&
+        error.code === "DATE_CHANGED"
+      ) {
+        postMutationKeyRef.current = null
+        const refreshed = await onSuccess()
+        await waitForDomCommit()
+        setAnnouncement(
+          locale === "zh"
+            ? "日期已切换到新的一天。你的输入仍保留，请确认后再次保存。"
+            : "The date changed to a new day. Your input is still here. Review it and save again."
+        )
+        toast({
+          title: dict.common.notifications.dateChangedTitle,
+          description:
+            refreshed === false
+              ? dict.common.notifications.dateChangedRefreshFailed
+              : dict.common.notifications.dateChangedDescription,
+          action:
+            refreshed === false ? (
+              <ToastAction
+                altText={dict.dashboard.habitItem.retryRefresh}
+                onClick={() => {
+                  void onSuccess()
+                }}
+              >
+                {dict.dashboard.habitItem.retryRefresh}
+              </ToastAction>
+            ) : undefined,
+        })
+        return
+      }
+      if (isStaleCheckInConflict(error)) {
+        postMutationKeyRef.current = null
+        const refreshed = await onSuccess()
+        await waitForDomCommit()
+        if (openRef.current && currentItemIdRef.current === item.id) {
+          onOpenChange(false)
+        }
+        setIsLoading(false)
+        toast({
+          title: dict.dashboard.habitItem.staleUpdateConflict,
+          description:
+            refreshed === false
+              ? dict.dashboard.habitItem.staleUpdateRefreshFailed
+              : dict.dashboard.habitItem.staleUpdateRefreshSucceeded,
+          variant: "destructive",
+          action:
+            refreshed === false ? (
+              <ToastAction
+                altText={dict.dashboard.habitItem.retryRefresh}
+                onClick={() => {
+                  void onSuccess()
+                }}
+              >
+                {dict.dashboard.habitItem.retryRefresh}
+              </ToastAction>
+            ) : undefined,
+        })
+        return
+      }
+
+      const description =
+        error instanceof CheckInMutationConflictError
+          ? error.code === "ITEM_NOT_EDITABLE"
+            ? locale === "zh"
+              ? "此事项目前无法新增或调整记录。"
+              : "This item cannot be edited right now."
+            : error.code === "IDEMPOTENCY_IN_PROGRESS"
+              ? locale === "zh"
+                ? "上一笔记录仍在处理中，请稍候再试。"
+                : "The previous save is still being processed. Try again shortly."
+              : locale === "zh"
+                ? "这次请求与先前的保存不一致，请关闭后重新打开再试。"
+                : "This request no longer matches the previous save. Close and reopen the record first."
+          : error instanceof NetworkRequestError
+            ? dict.common.notifications.networkError
+            : error instanceof Error
+              ? error.message
+              : dict.common.notifications.saveFailed
+      setAnnouncement(description)
       toast({
         title: dict.common.notifications.saveFailed,
-        description: err.message,
+        description,
         variant: "destructive",
       })
     } finally {
+      mutationInFlightRef.current = false
       setIsLoading(false)
     }
   }
 
   const handleRemoveTodayCheckIn = async () => {
+    if (mutationInFlightRef.current) return
+    mutationInFlightRef.current = true
     setIsLoading(true)
+    setAnnouncement(dict.common.status.saving)
     const targetDate = dateStr || getBrowserToday()
     try {
+      const mutation = getOrCreateClientMutation(
+        deleteMutationKeyRef.current,
+        JSON.stringify({
+          targetDate,
+          itemId: item.id,
+          operation: "DELETE",
+          expectedCheckInId: writeRevision.checkInId,
+          expectedVersion: writeRevision.version,
+          expectedUpdatedAt: writeRevision.updatedAt,
+        })
+      )
+      deleteMutationKeyRef.current = mutation
       const remove = async () => {
-        const res = await fetch(
-          `/api/items/${item.id}/checkin?date=${encodeURIComponent(targetDate)}`,
-          { method: "DELETE" }
+        const revisionQuery = [
+          writeRevision.checkInId
+            ? `expectedCheckInId=${encodeURIComponent(writeRevision.checkInId)}`
+            : null,
+          typeof writeRevision.version === "number"
+            ? `expectedVersion=${encodeURIComponent(String(writeRevision.version))}`
+            : `expectedUpdatedAt=${encodeURIComponent(
+                writeRevision.updatedAt ?? ""
+              )}`,
+        ]
+          .filter(Boolean)
+          .join("&")
+        const res = await fetchWithNetworkRetry(
+          `/api/items/${item.id}/checkin?date=${encodeURIComponent(
+            targetDate
+          )}&${revisionQuery}`,
+          {
+            method: "DELETE",
+            headers: {
+              "Idempotency-Key": mutation.id,
+            },
+            keepalive: true,
+          },
+          { timeoutMs: 5_000 }
         )
+        await throwIfCheckInConflict(res)
         if (!res.ok) throw new Error(dict.common.notifications.updateFailed)
-        const { streaks } = await res.json()
-        return clearCheckInPatch(item, targetDate, streaks)
+        const { streaks, updatedAt, date } = await res.json()
+        return clearCheckInPatch(item, date || targetDate, streaks, updatedAt)
       }
 
       if (onMutate) {
@@ -497,22 +883,153 @@ export function RecordActionModal({
         )
       } else {
         await remove()
-        onSuccess()
+      }
+      deleteMutationKeyRef.current = null
+      triggerHaptic("success")
+      setAnnouncement(
+        locale === "zh" ? "已撤销今日记录" : "Today's check-in removed"
+      )
+      setIsLoading(false)
+      if (openRef.current && currentItemIdRef.current === item.id) {
+        onOpenChange(false)
+      }
+      const successToast = toast({
+        title: locale === "zh" ? "已撤销今日记录" : "Today's check-in removed",
+        duration: 6_000,
+      })
+      void Promise.resolve()
+        .then(() => onSuccess())
+        .then((refreshed) => {
+          if (refreshed === false) {
+            successToast.update({
+              title:
+                locale === "zh" ? "已撤销今日记录" : "Today's check-in removed",
+              description: dict.common.notifications.networkError,
+              action: (
+                <ToastAction
+                  altText={dict.dashboard.habitItem.retryRefresh}
+                  onClick={() => {
+                    void onSuccess()
+                  }}
+                >
+                  {dict.dashboard.habitItem.retryRefresh}
+                </ToastAction>
+              ),
+            })
+          }
+        })
+        .catch(() => {
+          successToast.update({
+            title:
+              locale === "zh" ? "已撤销今日记录" : "Today's check-in removed",
+            description: dict.common.notifications.networkError,
+          })
+        })
+    } catch (error: unknown) {
+      if (
+        error instanceof CheckInMutationConflictError &&
+        error.code === "DATE_CHANGED"
+      ) {
+        deleteMutationKeyRef.current = null
+        const refreshed = await onSuccess()
+        await waitForDomCommit()
+        if (openRef.current && currentItemIdRef.current === item.id) {
+          onOpenChange(false)
+        }
+        toast({
+          title: dict.common.notifications.dateChangedTitle,
+          description:
+            refreshed === false
+              ? dict.common.notifications.dateChangedRefreshFailed
+              : dict.common.notifications.dateChangedDeleteDescription,
+          action:
+            refreshed === false ? (
+              <ToastAction
+                altText={dict.dashboard.habitItem.retryRefresh}
+                onClick={() => {
+                  void onSuccess()
+                }}
+              >
+                {dict.dashboard.habitItem.retryRefresh}
+              </ToastAction>
+            ) : undefined,
+        })
+        return
+      }
+      if (isStaleCheckInConflict(error)) {
+        deleteMutationKeyRef.current = null
+        const refreshed = await onSuccess()
+        await waitForDomCommit()
+        if (openRef.current && currentItemIdRef.current === item.id) {
+          onOpenChange(false)
+        }
+        setIsLoading(false)
+        toast({
+          title: dict.dashboard.habitItem.staleUpdateConflict,
+          description:
+            refreshed === false
+              ? dict.dashboard.habitItem.staleUpdateRefreshFailed
+              : dict.dashboard.habitItem.staleUpdateRefreshSucceeded,
+          variant: "destructive",
+          action:
+            refreshed === false ? (
+              <ToastAction
+                altText={dict.dashboard.habitItem.retryRefresh}
+                onClick={() => {
+                  void onSuccess()
+                }}
+              >
+                {dict.dashboard.habitItem.retryRefresh}
+              </ToastAction>
+            ) : undefined,
+        })
+        return
       }
 
-      toast({
-        title: locale === "zh" ? "已撤销今日记录" : "Today's check-in removed",
-      })
-      onOpenChange(false)
-    } catch (err: any) {
+      const description =
+        error instanceof CheckInMutationConflictError
+          ? error.code === "ITEM_NOT_EDITABLE"
+            ? locale === "zh"
+              ? "此事项目前无法调整记录。"
+              : "This item cannot be edited right now."
+            : error.code === "IDEMPOTENCY_IN_PROGRESS"
+              ? locale === "zh"
+                ? "上一笔变更仍在处理中，请稍候再试。"
+                : "The previous change is still being processed. Try again shortly."
+              : locale === "zh"
+                ? "这次请求与先前的保存不一致，请关闭后重新打开再试。"
+                : "This request no longer matches the previous change. Close and reopen the record first."
+          : error instanceof NetworkRequestError
+            ? dict.common.notifications.networkError
+            : error instanceof Error
+              ? error.message
+              : dict.common.notifications.updateFailed
+      setAnnouncement(description)
       toast({
         title: dict.common.notifications.updateFailed,
-        description: err.message,
+        description,
         variant: "destructive",
       })
     } finally {
+      mutationInFlightRef.current = false
       setIsLoading(false)
     }
+  }
+
+  const handleLoadLatest = () => {
+    hydrateFromItem(item, currentDate)
+    setAnnouncement(
+      locale === "zh"
+        ? "已载入最新记录，可以继续编辑。"
+        : "The latest record is loaded. You can continue editing."
+    )
+    window.requestAnimationFrame(() => {
+      const target =
+        unitConfig.unitType !== "BINARY"
+          ? document.getElementById("actual-input")
+          : document.getElementById("binary-done-option")
+      target?.focus({ preventScroll: true })
+    })
   }
 
   return (
@@ -521,108 +1038,134 @@ export function RecordActionModal({
         getReturnFocus={getReturnFocus}
         onOpenAutoFocus={(event) => {
           event.preventDefault()
-          titleRef.current?.focus()
+          titleRef.current?.focus({ preventScroll: true })
         }}
         className="bottom-0 top-auto flex max-h-[calc(100dvh-0.5rem)] w-full translate-y-0 flex-col overflow-hidden rounded-b-none rounded-t-2xl sm:bottom-auto sm:top-1/2 sm:w-[calc(100%-1rem)] sm:max-w-[420px] sm:-translate-y-1/2 sm:rounded-2xl"
       >
-        <DialogHeader className="shrink-0 pr-10 text-left">
-          <DialogTitle
-            ref={titleRef}
-            tabIndex={-1}
-            className="text-xl font-semibold leading-snug outline-none"
-          >
-            {item.title}
-          </DialogTitle>
-          <DialogDescription className="sr-only">
-            {dict.action.modal.description}
-          </DialogDescription>
-        </DialogHeader>
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain py-1">
-          {unitConfig.unitType !== "BINARY" ? (
-            <NumericalAmountPanel
-              unitConfig={unitConfig}
-              actualAmount={actualAmount}
-              amountInput={amountInput}
-              onAmountInputChange={setAmountInput}
-              computedEnergy={computedEnergy}
-              completionRatio={completionRatio}
-              isRestMode={isRestMode}
-              isAmountInvalid={isAmountInvalid}
-            />
-          ) : (
-            <BinaryStatusPanel
-              binaryDone={binaryDone}
-              onBinaryDoneChange={setBinaryDone}
-            />
-          )}
-
-          <RecordActionExtras
-            extrasOpen={extrasOpen}
-            onExtrasOpenChange={setExtrasOpen}
-            isRestMode={isRestMode}
-            restReason={restReason}
-            onRestReasonChange={setRestReason}
-            notes={notes}
-            onNotesChange={setNotes}
-            nextIntent={nextIntent}
-            onNextIntentChange={setNextIntent}
-          />
-
-          {item.toolLinks.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {item.toolLinks.map((tool) => {
-                const safeUrl = getSafeExternalUrl(tool.url)
-                if (!safeUrl) return null
-                return (
-                  <a
-                    key={tool.id}
-                    href={safeUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm text-muted-foreground hover:bg-muted"
-                  >
-                    <Icons.externalLink
-                      aria-hidden="true"
-                      className="h-4 w-4"
-                    />
-                    {tool.title}
-                  </a>
-                )
-              })}
+        <form onSubmit={handleSave} className="contents">
+          <DialogHeader className="shrink-0 pr-10 text-left">
+            <DialogTitle
+              ref={titleRef}
+              tabIndex={-1}
+              className="break-words text-xl font-semibold leading-snug outline-none [overflow-wrap:anywhere]"
+            >
+              {item.title}
+            </DialogTitle>
+            <DialogDescription className="sr-only">
+              {dict.action.modal.description}
+            </DialogDescription>
+          </DialogHeader>
+          {hasExternalUpdate && (
+            <div
+              role="alert"
+              className="shrink-0 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2.5 text-sm text-amber-900 dark:text-amber-200"
+            >
+              <p>{dict.action.modal.externalUpdate}</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleLoadLatest}
+                className="mt-2 min-h-11 border-amber-600/35 bg-background/70"
+              >
+                {dict.action.modal.loadLatest}
+              </Button>
             </div>
           )}
-        </div>
-        <DialogFooter className="shrink-0 flex-col gap-2 border-t pb-[env(safe-area-inset-bottom)] pt-3 sm:flex-col sm:space-x-0 sm:pb-0">
-          <Button
-            type="button"
-            onClick={handleSave}
-            disabled={isLoading || actualAmount === null}
-            className="h-12 w-full rounded-xl"
+          <p
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+            className="sr-only"
           >
-            {isLoading && (
-              <Icons.spinner
-                aria-hidden="true"
-                className="mr-2 h-4 w-4 animate-spin"
+            {announcement}
+          </p>
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain py-1">
+            {unitConfig.unitType !== "BINARY" ? (
+              <NumericalAmountPanel
+                unitConfig={unitConfig}
+                actualAmount={actualAmount}
+                amountInput={amountInput}
+                onAmountInputChange={setAmountInput}
+                computedEnergy={computedEnergy}
+                completionRatio={completionRatio}
+                isRestMode={isRestMode}
+                isAmountInvalid={isAmountInvalid}
+              />
+            ) : (
+              <BinaryStatusPanel
+                binaryDone={binaryDone}
+                onBinaryDoneChange={setBinaryDone}
               />
             )}
-            {isLoading
-              ? dict.common.status.saving
-              : isRestMode
-                ? dict.action.modal.saveRest
-                : dict.action.modal.confirmButton}
-          </Button>
-          {item.todayCheckIn && (
+
+            <RecordActionExtras
+              extrasOpen={extrasOpen}
+              onExtrasOpenChange={setExtrasOpen}
+              isRestMode={isRestMode}
+              restReason={restReason}
+              onRestReasonChange={setRestReason}
+              notes={notes}
+              onNotesChange={setNotes}
+              nextIntent={nextIntent}
+              onNextIntentChange={setNextIntent}
+            />
+
+            {item.toolLinks.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {item.toolLinks.map((tool) => {
+                  const safeUrl = getSafeExternalUrl(tool.url)
+                  if (!safeUrl) return null
+                  return (
+                    <a
+                      key={tool.id}
+                      href={safeUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm text-muted-foreground hover:bg-muted"
+                    >
+                      <Icons.externalLink
+                        aria-hidden="true"
+                        className="h-4 w-4"
+                      />
+                      {tool.title}
+                    </a>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+          <DialogFooter className="shrink-0 flex-col gap-2 border-t pb-[env(safe-area-inset-bottom)] pt-3 sm:flex-col sm:space-x-0 sm:pb-0">
             <Button
-              type="button"
-              variant="ghost"
-              onClick={handleRemoveTodayCheckIn}
-              disabled={isLoading}
-              className="min-h-11 w-full rounded-xl text-sm text-red-600 hover:bg-red-500/10 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
+              type="submit"
+              disabled={isLoading || actualAmount === null || hasExternalUpdate}
+              className="h-12 w-full rounded-xl"
             >
-              {locale === "zh" ? "撤销今日记录" : "Remove today's log"}
+              {isLoading && (
+                <Icons.spinner
+                  aria-hidden="true"
+                  className="mr-2 h-4 w-4 animate-spin"
+                />
+              )}
+              {isLoading
+                ? dict.common.status.saving
+                : isRestMode
+                  ? dict.action.modal.saveRest
+                  : dict.action.modal.confirmButton}
             </Button>
-          )}
-        </DialogFooter>
+            {item.todayCheckIn && (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={handleRemoveTodayCheckIn}
+                disabled={isLoading || hasExternalUpdate}
+                className="min-h-11 w-full rounded-xl text-sm text-red-600 hover:bg-red-500/10 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
+              >
+                {locale === "zh" ? "撤销今日记录" : "Remove today's log"}
+              </Button>
+            )}
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   )

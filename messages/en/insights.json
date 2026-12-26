@@ -14,7 +14,7 @@
       "subtitle": "Focus on what happened this week",
       "hint": "🌱 Every single action counts this week.",
       "recentTitle": "Recent Check-ins",
-      "recentSubtext": "Latest {count} events"
+      "recentSubtext": "Latest {count} event{s}"
     },
     "forming": {
       "title": "4-Week Rhythm Matrix",
@@ -29,7 +29,7 @@
       "legendRest": "Rest",
       "legendEmpty": "No record",
       "todayPending": "Today pending",
-      "actionsCount": "{count} actions",
+      "actionsCount": "{count} action{s}",
       "rangeLabel": "Heatmap time range",
       "range4": "4W",
       "range8": "8W",
@@ -65,7 +65,7 @@
       "traceNone": "No record",
       "streakLabel": "Current Streak",
       "longestLabel": "Best Streak",
-      "totalCompleted": "{count} total completions",
+      "totalCompleted": "{count} total completion{s}",
       "empty": "No routines added yet. Start with a simple action."
     },
     "completedTodos": {

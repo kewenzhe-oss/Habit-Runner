@@ -1,8 +1,8 @@
 import { render, screen } from "@testing-library/react"
 
 import { dashboardLinks } from "@/config/links"
-import { DashboardNav } from "@/components/pages/dashboard/dashboard-nav"
 import { getDictionary } from "@/lib/i18n"
+import { DashboardNav } from "@/components/pages/dashboard/dashboard-nav"
 
 describe("DashboardNav", () => {
   const dict = getDictionary("zh")

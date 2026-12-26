@@ -1,7 +1,15 @@
 import React from "react"
-import { render, screen, fireEvent, act } from "@testing-library/react"
+import { act, fireEvent, render, screen } from "@testing-library/react"
+
 import "@testing-library/jest-dom"
-import { I18nProvider, useI18n, LOCALE_STORAGE_KEY, getDictionary } from "@/lib/i18n"
+
+import {
+  getDictionary,
+  I18nProvider,
+  LOCALE_STORAGE_KEY,
+  useI18n,
+} from "@/lib/i18n"
+import { DailyFuel } from "@/components/dashboard/daily-fuel"
 import { LanguageForm } from "@/components/settings/language-form"
 import { UserAccountNav } from "@/components/user/user-account-nav"
 
@@ -70,6 +78,35 @@ describe("i18n locale switching and persistence", () => {
 
     expect(screen.getByTestId("current-locale")).toHaveTextContent("en")
     expect(screen.getByTestId("nav-dashboard")).toHaveTextContent("Dashboard")
+  })
+
+  test("Daily Fuel replaces a server quote when the runtime locale changes", async () => {
+    const { container } = render(
+      <I18nProvider initialLocale="en">
+        <DailyFuel
+          initialQuote={{
+            quote: "Keep going.",
+            author: "Habit Runner",
+          }}
+        />
+        <TestConsumer />
+      </I18nProvider>
+    )
+
+    expect(container.querySelector("blockquote")).toHaveTextContent(
+      "Keep going."
+    )
+
+    await act(async () => {
+      fireEvent.click(screen.getByText("Set ZH"))
+    })
+
+    expect(container.querySelector("blockquote")).toHaveTextContent(
+      /[\u4e00-\u9fff]/
+    )
+    expect(container.querySelector("blockquote")).not.toHaveTextContent(
+      "Keep going."
+    )
   })
 
   test("UserAccountNav renders correctly for both app and public environments", () => {

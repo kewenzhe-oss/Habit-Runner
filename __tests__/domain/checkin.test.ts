@@ -35,6 +35,21 @@ describe("habit check-in derivation", () => {
     )
   })
 
+  it("generates English action text for English clients", () => {
+    expect(
+      deriveHabitCheckIn(
+        {
+          title: "Read",
+          unitType: "COUNT",
+          targetAmount: 10,
+          unitLabel: "pages",
+        },
+        { actualAmount: 8 },
+        "en"
+      ).actionText
+    ).toBe("Completed 8 pages (80% · NORMAL)")
+  })
+
   it("resolves legacy metadata from the normal energy preset", () => {
     const legacyHabit = {
       title: "阅读",
@@ -106,6 +121,22 @@ describe("habit check-in derivation", () => {
       unitType: "COUNT",
       targetAmount: 500,
       unitLabel: "字",
+    })
+  })
+
+  it("preserves measured semantics from partial legacy target metadata", () => {
+    const partiallyMigratedHabit = {
+      title: "Reading",
+      unitType: null,
+      targetAmount: 10,
+      unitLabel: "pages",
+      actionPresets: [],
+    }
+
+    expect(getHabitRecordingUnit(partiallyMigratedHabit, "en")).toEqual({
+      unitType: "COUNT",
+      targetAmount: 10,
+      unitLabel: "pages",
     })
   })
 })

@@ -180,6 +180,7 @@ export function GlobalActivityHeatmap({
             : heatmapDict.legendNormal
       return `${energyLabel} · ${format(heatmapDict.actionsCount, {
         count: day.totalCount,
+        s: day.totalCount === 1 ? "" : "s",
       })}`
     }
     if (day.hasRest) return heatmapDict.legendRest

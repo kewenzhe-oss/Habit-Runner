@@ -1,5 +1,7 @@
 import type { ItemDetailDTO } from "@/types"
 
+import { fetchWithNetworkRetry } from "@/lib/api/fetch"
+import { MAX_HABIT_ACTUAL_AMOUNT } from "@/lib/config/habit"
 import type {
   QuickAddFrequency,
   QuickAddItemType,
@@ -88,7 +90,7 @@ export function validateItemFormFields(params: {
     (!targetAmount ||
       !Number.isFinite(Number(targetAmount)) ||
       Number(targetAmount) <= 0 ||
-      Number(targetAmount) > 1_000_000)
+      Number(targetAmount) > MAX_HABIT_ACTUAL_AMOUNT)
   ) {
     return {
       field: "targetAmount",
@@ -132,11 +134,15 @@ export async function ensureCustomCategoryId(
   if (!trimmed) return initialCategoryId
 
   try {
-    const res = await fetch("/api/categories", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: trimmed }),
-    })
+    const res = await fetchWithNetworkRetry(
+      "/api/categories",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: trimmed }),
+      },
+      { retryCount: 0 }
+    )
     if (res.ok) {
       const category = await res.json()
       return category.id

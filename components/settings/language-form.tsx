@@ -1,7 +1,7 @@
 "use client"
 
-import { useI18n } from "@/lib/i18n"
 import { triggerHaptic } from "@/lib/haptics"
+import { useI18n } from "@/lib/i18n"
 
 export function LanguageForm() {
   const { locale, setLocale, dict, format } = useI18n()

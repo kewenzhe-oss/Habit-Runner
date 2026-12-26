@@ -11,8 +11,8 @@ import {
 import { db } from "@/lib/db"
 import { BACKUP_LIMITS } from "@/lib/validations/data-sync"
 
-const ITEM_CREATE_CHUNK_SIZE = 10
-const BULK_INSERT_CHUNK_SIZE = 1000
+const ITEM_CREATE_CHUNK_SIZE = 50
+const BULK_INSERT_CHUNK_SIZE = 2000
 
 export interface UserBackupData {
   version: "1.0" | "1.1"
@@ -103,6 +103,24 @@ export class BackupImportError extends Error {
 }
 
 export async function exportUserData(userId: string): Promise<UserBackupData> {
+  const [itemCount, checkInCount, categoryCount, dailyEnergyCount] =
+    await Promise.all([
+      db.item.count({ where: { userId } }),
+      db.checkIn.count({ where: { userId } }),
+      db.category.count({ where: { userId } }),
+      db.dailyEnergyState.count({ where: { userId } }),
+    ])
+  if (
+    itemCount > BACKUP_LIMITS.items ||
+    checkInCount > BACKUP_LIMITS.checkIns ||
+    categoryCount > BACKUP_LIMITS.categories ||
+    dailyEnergyCount > BACKUP_LIMITS.dailyEnergyStates
+  ) {
+    throw new BackupTooLargeError(
+      "Backup exceeds the supported item or history limit"
+    )
+  }
+
   const user = await db.user.findUnique({
     where: { id: userId },
     include: {
@@ -126,17 +144,6 @@ export async function exportUserData(userId: string): Promise<UserBackupData> {
 
   if (!user) {
     throw new Error("User not found")
-  }
-
-  if (
-    user.items.length > BACKUP_LIMITS.items ||
-    user.checkIns.length > BACKUP_LIMITS.checkIns ||
-    user.categories.length > BACKUP_LIMITS.categories ||
-    user.dailyEnergyStates.length > BACKUP_LIMITS.dailyEnergyStates
-  ) {
-    throw new BackupTooLargeError(
-      "Backup exceeds the supported item or history limit"
-    )
   }
 
   const itemRefById = new Map(
@@ -541,6 +548,6 @@ export async function importUserData(
 
       return { itemsImported, checkInsImported }
     },
-    { timeout: 30_000 }
+    { maxWait: 10_000, timeout: 60_000 }
   )
 }

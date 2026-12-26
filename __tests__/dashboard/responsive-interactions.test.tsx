@@ -40,12 +40,11 @@ it("completes a task immediately without fetching the dashboard or categories ag
     />
   )
   fireEvent.click(screen.getByRole("button", { name: "完成“Test task”" }))
+  expect(screen.getByText(todo.title)).toBeInTheDocument()
   expect(
-    screen.queryByRole("button", { name: "完成“Test task”" })
-  ).not.toBeInTheDocument()
-  expect(screen.getByRole("button", { name: /最近已办结/ })).toHaveTextContent(
-    "1"
-  )
+    screen.getByRole("button", { name: "将“Test task”恢复为进行中" })
+  ).toBeInTheDocument()
+  expect(screen.queryByRole("button", { name: /最近已办结/ })).toBeNull()
   await act(async () => {
     resolve({
       ok: true,
@@ -55,11 +54,19 @@ it("completes a task immediately without fetching the dashboard or categories ag
       }),
     })
   })
+  expect(screen.getByRole("heading", { name: /待办任务/ })).toHaveTextContent(
+    "(1)"
+  )
   expect(global.fetch).toHaveBeenCalledTimes(1)
   expect(global.fetch).toHaveBeenCalledWith(
     "/api/items/todo/todo-status",
     expect.objectContaining({
-      body: JSON.stringify({ status: "COMPLETED", date: "2026-10-20" }),
+      body: expect.stringMatching(
+        /"status":"COMPLETED".*"date":"2026-10-20".*"locale":"zh"/
+      ),
+      headers: expect.objectContaining({
+        "Idempotency-Key": expect.stringMatching(/^[\w-]{16,128}$/),
+      }),
     })
   )
 })
@@ -164,12 +171,11 @@ it("keeps a recurring todo completed for today when its server status remains ac
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name: "完成“Test task”" }))
   })
+  expect(screen.getByText(todo.title)).toBeInTheDocument()
   expect(
-    screen.queryByRole("button", { name: "完成“Test task”" })
-  ).not.toBeInTheDocument()
-  expect(screen.getByRole("button", { name: /最近已办结/ })).toHaveTextContent(
-    "1"
-  )
+    screen.getByRole("button", { name: "将“Test task”恢复为进行中" })
+  ).toBeInTheDocument()
+  expect(screen.queryByRole("button", { name: /最近已办结/ })).toBeNull()
 })
 
 it("keeps NORMAL-priority habits visible with micro-action copy in LOW energy when no HIGH habits exist", () => {
@@ -205,6 +211,48 @@ it("keeps NORMAL-priority habits visible with micro-action copy in LOW energy wh
   )
 
   expect(screen.getByText("每日阅读")).toBeInTheDocument()
-  expect(screen.getByText("读 1 页即可")).toBeInTheDocument()
+  expect(screen.getByText(/读 1 页即可/)).toBeInTheDocument()
   expect(screen.queryByText(todo.title)).not.toBeInTheDocument()
+})
+
+it("announces both category-hidden and energy-hidden items without a negative count", () => {
+  const studyHabit: TodayItemDTO = {
+    id: "study-habit",
+    title: "每日阅读",
+    type: "HABIT",
+    layer: "SIGNAL",
+    customCategory: "学习与输入",
+    priority: "NORMAL",
+    status: "ACTIVE",
+    sortOrder: 0,
+    createdAt: "2026-10-01T00:00:00.000Z",
+    actionPresets: [],
+    toolLinks: [],
+    actionStreak: 1,
+    rhythmStreak: 1,
+  }
+  const healthHabit: TodayItemDTO = {
+    ...studyHabit,
+    id: "health-habit",
+    title: "散步",
+    customCategory: "身体健康",
+  }
+
+  render(
+    <HabitList
+      initialItems={[studyHabit, healthHabit, todo]}
+      initialCategories={[
+        { id: "study", name: "学习与输入" },
+        { id: "health", name: "身体健康" },
+      ]}
+      dailyEnergy="NORMAL"
+      dateStr="2026-10-20"
+    />
+  )
+
+  fireEvent.click(screen.getByRole("button", { name: "学习与输入" }))
+
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "分类“学习与输入”：当前显示 1 项；另有 2 项已收起。"
+  )
 })

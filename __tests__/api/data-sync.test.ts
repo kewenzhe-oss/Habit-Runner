@@ -323,4 +323,21 @@ describe("importUserData", () => {
 
     expect(result.success).toBe(false)
   })
+
+  it("accepts completion rates produced by the check-in domain", () => {
+    const result = backupImportSchema.safeParse({
+      items: [{ itemRef: "tiny-goal", title: "Tiny goal", type: "HABIT" }],
+      checkIns: [
+        {
+          itemRef: "tiny-goal",
+          date: "2026-10-20",
+          status: "COMPLETED",
+          actualAmount: 101,
+          completionRate: 10_100,
+        },
+      ],
+    })
+
+    expect(result.success).toBe(true)
+  })
 })

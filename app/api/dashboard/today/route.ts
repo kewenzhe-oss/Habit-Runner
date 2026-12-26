@@ -1,5 +1,5 @@
-import { getServerSession } from "next-auth/next"
 import { NextResponse } from "next/server"
+import { getServerSession } from "next-auth/next"
 
 import { getTodayDashboardData } from "@/lib/api/checkin"
 import { getUserTimeZone, getUserToday } from "@/lib/api/user-date"
@@ -30,7 +30,8 @@ export async function GET(req: Request) {
     }
 
     const timeZone = await getUserTimeZone(session.user.id)
-    const date = rawDate || (await getUserToday(session.user.id, new Date(), timeZone))
+    const date =
+      rawDate || (await getUserToday(session.user.id, new Date(), timeZone))
 
     const dashboard = await timing.measure("dashboard", () =>
       getTodayDashboardData(session.user.id, date, timeZone)

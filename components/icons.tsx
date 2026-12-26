@@ -21,8 +21,8 @@ import {
   RiBarChartLine, // statsBar
   RiBatteryChargeLine, // normalEnergy
   RiBatteryLowLine, // lowEnergy
-  RiBookOpenLine, // signal / reading
   RiBookmarkLine, // memory
+  RiBookOpenLine, // signal / reading
   RiCalendarLine, // calendar
   RiCheckboxCircleFill, // checkCircle (filled — confirmed state)
   RiCheckboxLine, // todo

@@ -103,7 +103,9 @@ await sendCDP("Emulation.setDeviceMetricsOverride", {
   screenOrientation: { angle: 0, type: "portraitPrimary" },
 })
 
-await sendCDP("Page.navigate", { url: "http://localhost:3000/items/local_perf_water" })
+await sendCDP("Page.navigate", {
+  url: "http://localhost:3000/items/local_perf_water",
+})
 await new Promise((resolve) => {
   const handler = (event) => {
     const data = JSON.parse(event.data)

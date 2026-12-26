@@ -180,15 +180,15 @@
     "quickSwitchLang": "切换语言",
     "autoSaveHint": "选择后自动保存",
     "backup": {
-      "title": "数据备份与恢复",
-      "description": "导出完整记录，或从备份文件恢复。",
+      "title": "数据备份、导出与合并",
+      "description": "导出完整记录，或将备份合并到当前账号。现有内容会保留。",
       "export": "导出备份",
-      "import": "导入备份",
+      "import": "导入并合并",
       "exportSuccess": "备份已导出",
       "exportError": "导出失败，请稍后重试。",
-      "importSuccess": "备份已导入",
-      "importSummary": "已导入 {items} 个事项、{checkIns} 条记录。",
-      "importError": "无法导入，请检查备份文件后重试。"
+      "importSuccess": "备份已合并",
+      "importSummary": "已新增 {items} 个事项、{checkIns} 条记录。",
+      "importError": "无法合并，请检查备份文件后重试。"
     },
     "preferencesTitle": "显示偏好",
     "switchTheme": "切换为{theme}",

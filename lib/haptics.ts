@@ -12,7 +12,10 @@ const HAPTIC_PATTERNS: Record<HapticFeedback, number | number[]> = {
  */
 export function triggerHaptic(feedback: HapticFeedback): boolean {
   try {
-    if (typeof navigator === "undefined" || typeof navigator.vibrate !== "function") {
+    if (
+      typeof navigator === "undefined" ||
+      typeof navigator.vibrate !== "function"
+    ) {
       return false
     }
 

@@ -1,4 +1,5 @@
 import { Layer, LayerInfo } from "@/types"
+
 import { getDictionary } from "@/lib/i18n"
 
 const layersDict = getDictionary("zh").form.layers

@@ -1,21 +1,24 @@
 import { Metadata } from "next"
 import { notFound, redirect } from "next/navigation"
-import { getCurrentUser } from "@/lib/session"
-import { authOptions } from "@/lib/auth"
+
 import { getUserItemById } from "@/lib/api/items"
+import { authOptions } from "@/lib/auth"
 import { getDictionary } from "@/lib/i18n"
-import { Shell } from "@/components/layout/shell"
+import { getRequestLocale } from "@/lib/i18n/server"
+import { getCurrentUser } from "@/lib/session"
 import { ItemForm } from "@/components/items/item-form"
+import { Shell } from "@/components/layout/shell"
 
 interface ItemEditPageProps {
   params: Promise<{ itemId: string }>
 }
 
-const dict = getDictionary("zh")
-
-export const metadata: Metadata = {
-  title: dict.item.editPage.title,
-  description: dict.item.editPage.description,
+export async function generateMetadata(): Promise<Metadata> {
+  const dict = getDictionary(await getRequestLocale())
+  return {
+    title: dict.item.editPage.title,
+    description: dict.item.editPage.description,
+  }
 }
 
 export default async function ItemEditPage({ params }: ItemEditPageProps) {

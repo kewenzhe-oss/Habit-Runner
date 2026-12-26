@@ -1,5 +1,5 @@
-import { getServerSession } from "next-auth/next"
 import { NextResponse } from "next/server"
+import { getServerSession } from "next-auth/next"
 
 import { getItemTrendData } from "@/lib/api/trends"
 import { authOptions } from "@/lib/auth"

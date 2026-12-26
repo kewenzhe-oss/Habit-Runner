@@ -110,6 +110,30 @@ const trendData: ItemTrendData = {
 }
 
 describe("ItemDetailView", () => {
+  it("counts tracking days in the same calendar time zone as the start date", () => {
+    render(
+      <I18nProvider initialLocale="en">
+        <ItemDetailView
+          item={{
+            ...item,
+            createdAt: new Date("2026-10-01T23:30:00.000Z"),
+          }}
+          streaks={{
+            actionStreak: 0,
+            rhythmStreak: 0,
+            longestActionStreak: 0,
+            maintainedDays: 0,
+          }}
+          initialTrendData={null}
+          todayStr="2026-10-02"
+          timeZone="Asia/Taipei"
+        />
+      </I18nProvider>
+    )
+
+    expect(screen.getByText("1 day tracking")).toBeInTheDocument()
+  })
+
   it("renders the complete detail and chart copy in English", async () => {
     const user = userEvent.setup()
     render(

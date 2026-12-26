@@ -1,5 +1,5 @@
 import * as React from "react"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
 import { QuickAddHabitModal } from "@/components/dashboard/quick-add-habit-modal"
@@ -126,5 +126,94 @@ describe("quick add usability", () => {
 
     await waitFor(() => expect(trigger).toHaveFocus())
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+  })
+
+  it("starts with the title field focused and restores focus without scrolling", async () => {
+    const user = userEvent.setup()
+    const focusSpy = jest.spyOn(HTMLElement.prototype, "focus")
+    render(<QuickAddFocusHarness />)
+
+    const trigger = screen.getByRole("button", { name: "開啟快速新增" })
+    await user.click(trigger)
+
+    const title = screen.getByLabelText("习惯名称 *")
+    await waitFor(() => expect(title).toHaveFocus())
+    expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true })
+
+    await user.keyboard("{Escape}")
+    await waitFor(() => expect(trigger).toHaveFocus())
+    expect(focusSpy).toHaveBeenLastCalledWith({ preventScroll: true })
+  })
+
+  it("uses localized validation instead of native required-field blocking", () => {
+    openQuickAdd()
+    const form = screen
+      .getByRole("button", { name: /登录并保存/ })
+      .closest("form")
+
+    expect(form).toHaveAttribute("novalidate")
+  })
+
+  it("clears the draft when the user cancels", async () => {
+    const user = userEvent.setup()
+    openQuickAdd()
+    const title = screen.getByLabelText("习惯名称 *")
+    await user.type(title, "取消前的草稿")
+    await user.click(screen.getByRole("button", { name: "取消" }))
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    )
+
+    await user.click(screen.getByRole("button", { name: "新增" }))
+    expect(await screen.findByLabelText("习惯名称 *")).toHaveValue("")
+  })
+
+  it("stays open while an authenticated save is pending", async () => {
+    const user = userEvent.setup()
+    const onOpenChange = jest.fn()
+    let finishSave!: (response: {
+      ok: boolean
+      status: number
+      json: () => Promise<unknown>
+    }) => void
+    global.fetch = jest.fn((url: RequestInfo | URL) => {
+      if (url === "/api/categories") {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => [],
+        })
+      }
+      return new Promise((resolve) => {
+        finishSave = resolve
+      })
+    }) as jest.Mock
+    render(
+      <QuickAddHabitModal
+        open
+        onOpenChange={onOpenChange}
+        isAuthenticated
+        onSuccess={jest.fn()}
+      />
+    )
+
+    await user.type(screen.getByLabelText("习惯名称 *"), "晚间拉伸")
+    await user.click(screen.getByRole("button", { name: "保存承诺" }))
+
+    const close = screen.getByRole("button", { name: "关闭" })
+    await waitFor(() => expect(close).toBeDisabled())
+    await user.keyboard("{Escape}")
+
+    expect(onOpenChange).not.toHaveBeenCalledWith(false)
+    expect(screen.getByRole("dialog")).toBeInTheDocument()
+
+    await act(async () => {
+      finishSave({
+        ok: true,
+        status: 201,
+        json: async () => ({}),
+      })
+    })
+    expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 })

@@ -2,6 +2,7 @@
 
 import * as React from "react"
 
+import { fetchWithNetworkRetry } from "@/lib/api/fetch"
 import { MAX_BACKUP_FILE_BYTES } from "@/lib/config/backup"
 import { useI18n } from "@/lib/i18n"
 import { Button } from "@/components/ui/button"
@@ -23,9 +24,13 @@ export function DataBackupCard() {
   const fileInputRef = React.useRef<HTMLInputElement | null>(null)
 
   const handleExport = async () => {
+    if (isExporting || isImporting) return
     setIsExporting(true)
     try {
-      const res = await fetch("/api/data/export")
+      const res = await fetchWithNetworkRetry("/api/data/export", undefined, {
+        retryCount: 0,
+        timeoutMs: 30_000,
+      })
       if (!res.ok) throw new Error("导出失败")
       const data = await res.json()
 
@@ -87,14 +92,18 @@ export function DataBackupCard() {
   }
 
   const handleConfirmImport = async () => {
-    if (!pendingImport) return
+    if (!pendingImport || isImporting || isExporting) return
     setIsImporting(true)
     try {
-      const res = await fetch("/api/data/import", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(pendingImport.data),
-      })
+      const res = await fetchWithNetworkRetry(
+        "/api/data/import",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(pendingImport.data),
+        },
+        { retryCount: 0, timeoutMs: 75_000 }
+      )
 
       if (!res.ok) throw new Error("导入失败")
       const result = await res.json()

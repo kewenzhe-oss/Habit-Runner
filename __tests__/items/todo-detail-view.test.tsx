@@ -65,4 +65,37 @@ describe("TodoDetailView", () => {
     expect(screen.queryByText(/节律连续/)).toBeNull()
     expect(screen.queryByText(/统计区间/)).toBeNull()
   })
+
+  test("keeps a completed recurring task completed after a fresh render", () => {
+    const recurringTodo: ItemDetailDTO = {
+      ...mockTodo,
+      status: "ACTIVE",
+      todoRecurrence: "WEEKLY",
+      checkIns: [
+        {
+          id: "checkin_1",
+          userId: "user_1",
+          itemId: "todo_1",
+          date: "2026-08-27",
+          version: 1,
+          status: "COMPLETED",
+          plannedEnergy: null,
+          actualEnergy: "NORMAL",
+          actionText: null,
+          actualAmount: null,
+          completionRate: 100,
+          restReasonTag: null,
+          notes: null,
+          nextIntent: null,
+          createdAt: new Date("2026-08-27T12:00:00Z"),
+          updatedAt: new Date("2026-08-27T12:00:00Z"),
+        },
+      ],
+    }
+
+    render(<TodoDetailView item={recurringTodo} todayStr="2026-08-28" />)
+
+    expect(screen.getByText("已办结")).toBeInTheDocument()
+    expect(screen.getByText("重新设为待办")).toBeInTheDocument()
+  })
 })

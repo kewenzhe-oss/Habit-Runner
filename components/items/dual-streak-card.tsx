@@ -2,9 +2,9 @@
 
 import * as React from "react"
 
+import { formatLocalizedDays, useI18n } from "@/lib/i18n"
 import { Card } from "@/components/ui/card"
 import { Icons } from "@/components/icons"
-import { useI18n, formatLocalizedDays } from "@/lib/i18n"
 
 interface DualStreakCardProps {
   actionStreak: number
@@ -43,7 +43,9 @@ export function DualStreakCard({
               {getDaysLabel(currentKept)}
             </span>
           </div>
-          <p className="text-[11px] leading-relaxed text-muted-foreground">{dict.currentKeptSub}</p>
+          <p className="text-[11px] leading-relaxed text-muted-foreground">
+            {dict.currentKeptSub}
+          </p>
         </Card>
 
         <Card className="space-y-1 p-4">

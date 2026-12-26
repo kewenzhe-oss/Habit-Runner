@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react"
 
-import { DualStreakCard } from "@/components/items/dual-streak-card"
 import { getDictionary } from "@/lib/i18n"
+import { DualStreakCard } from "@/components/items/dual-streak-card"
 
 describe("DualStreakCard", () => {
   const dict = getDictionary("zh").item.streaks

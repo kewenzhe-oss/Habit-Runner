@@ -4,6 +4,7 @@ import * as React from "react"
 import { useRouter } from "next/navigation"
 import { ItemDetailDTO, ItemPriority, Layer } from "@/types"
 
+import { MAX_HABIT_ACTUAL_AMOUNT } from "@/lib/config/habit"
 import { getDefaultDomainExample } from "@/lib/defaultDomainExamples"
 import {
   ensureCustomCategoryId,
@@ -424,7 +425,7 @@ export function ItemForm({
                         id="form-target-amount"
                         type="number"
                         min="0.01"
-                        max="1000000"
+                        max={MAX_HABIT_ACTUAL_AMOUNT}
                         step="any"
                         required
                         value={targetAmount}

@@ -41,6 +41,8 @@ export default async function ItemDetailPage({ params }: ItemDetailPageProps) {
     notFound()
   }
 
+  const todayStr = await getUserToday(user.id, new Date(), user.timezone)
+
   if (item.type === "TODO") {
     return (
       <Shell>
@@ -53,12 +55,13 @@ export default async function ItemDetailPage({ params }: ItemDetailPageProps) {
             maintainedDays: 0,
           }}
           initialTrendData={null}
+          todayStr={todayStr}
+          timeZone={user.timezone}
         />
       </Shell>
     )
   }
 
-  const todayStr = await getUserToday(user.id, new Date(), user.timezone)
   const [streaks, initialTrendData] = await Promise.all([
     calculateItemStreaks(item.id, todayStr, {
       item,
@@ -73,6 +76,8 @@ export default async function ItemDetailPage({ params }: ItemDetailPageProps) {
         item={{ ...item, checkIns: item.checkIns?.slice(0, 30) }}
         streaks={streaks}
         initialTrendData={initialTrendData}
+        todayStr={todayStr}
+        timeZone={user.timezone}
       />
     </Shell>
   )

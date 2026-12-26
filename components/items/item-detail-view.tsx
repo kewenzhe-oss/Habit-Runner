@@ -8,7 +8,16 @@ import { ItemDetailDTO, Layer } from "@/types"
 import { LAYERS } from "@/config/layers"
 import { ItemTrendData } from "@/lib/api/trends"
 import { categoryLabel as localizeCategory } from "@/lib/category-label"
-import { formatLocalizedDate, useI18n } from "@/lib/i18n"
+import {
+  calendarDaysInclusive,
+  createdAtCalendarDate,
+  formatDateInTimeZone,
+} from "@/lib/domain/date"
+import {
+  formatLocalizedDate,
+  formatStructuredCheckInAction,
+  useI18n,
+} from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 import { getSafeExternalUrl } from "@/lib/validations/common"
 import { buttonVariants } from "@/components/ui/button"
@@ -77,19 +86,25 @@ interface ItemDetailViewProps {
     maintainedDays: number
   }
   initialTrendData: ItemTrendData | null
+  todayStr?: string
+  timeZone?: string
 }
 
 export function ItemDetailView({
   item,
   streaks,
   initialTrendData,
+  todayStr,
+  timeZone = "UTC",
 }: ItemDetailViewProps) {
   const { dict, locale, format } = useI18n()
   const detailDict = dict.item.detail
 
   // 1. Branch: If TODO, render dedicated TodoDetailView
   if (item.type === "TODO") {
-    return <TodoDetailView item={item} />
+    return (
+      <TodoDetailView item={item} todayStr={todayStr} timeZone={timeZone} />
+    )
   }
 
   const layerInfo = LAYERS[item.layer as Layer] || LAYERS.BODY
@@ -105,11 +120,12 @@ export function ItemDetailView({
         c.status === "COMPLETED" || c.status === "KEPT" || c.status === "REST"
     ).length ??
     0
+  const trackingToday = todayStr || formatDateInTimeZone(new Date(), timeZone)
   const daysSinceCreation = Math.max(
     1,
-    Math.ceil(
-      (new Date().getTime() - new Date(item.createdAt).getTime()) /
-        (1000 * 60 * 60 * 24)
+    calendarDaysInclusive(
+      createdAtCalendarDate(item.createdAt, timeZone),
+      trackingToday
     )
   )
 
@@ -162,7 +178,7 @@ export function ItemDetailView({
           <span className="text-muted-foreground">
             {format(detailDict.started, {
               date: formatLocalizedDate(
-                item.createdAt.toISOString().split("T")[0],
+                formatDateInTimeZone(item.createdAt, timeZone),
                 locale
               ),
             })}
@@ -171,11 +187,17 @@ export function ItemDetailView({
 
         <div className="flex items-center gap-3 font-semibold text-foreground">
           <span>
-            {format(detailDict.trackingDays, { count: daysSinceCreation })}
+            {format(detailDict.trackingDays, {
+              count: daysSinceCreation,
+              s: daysSinceCreation === 1 ? "" : "s",
+            })}
           </span>
           <span className="text-muted-foreground">·</span>
           <span>
-            {format(detailDict.totalCheckIns, { count: totalCheckInsCount })}
+            {format(detailDict.totalCheckIns, {
+              count: totalCheckInsCount,
+              s: totalCheckInsCount === 1 ? "" : "s",
+            })}
           </span>
         </div>
       </div>
@@ -332,6 +354,10 @@ export function ItemDetailView({
               <span className="shrink-0 whitespace-nowrap rounded-full border bg-muted/40 px-2.5 py-0.5 text-xs font-bold text-muted-foreground">
                 {format(detailDict.recordCount, {
                   count: item._count?.checkIns ?? item.checkIns?.length ?? 0,
+                  s:
+                    (item._count?.checkIns ?? item.checkIns?.length ?? 0) === 1
+                      ? ""
+                      : "s",
                 })}
               </span>
             </div>
@@ -413,9 +439,19 @@ export function ItemDetailView({
                                 : detailDict.energyNormal}
                         </span>
                       </div>
-                      {c.actionText && (
+                      {formatStructuredCheckInAction(
+                        c,
+                        item.unitLabel,
+                        locale,
+                        c.actionText
+                      ) && (
                         <span className="font-medium text-foreground">
-                          {c.actionText}
+                          {formatStructuredCheckInAction(
+                            c,
+                            item.unitLabel,
+                            locale,
+                            c.actionText
+                          )}
                         </span>
                       )}
                     </div>

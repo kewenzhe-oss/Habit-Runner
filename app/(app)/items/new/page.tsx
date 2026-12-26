@@ -3,15 +3,17 @@ import { redirect } from "next/navigation"
 
 import { buildSignInUrl } from "@/lib/auth-redirect"
 import { getDictionary } from "@/lib/i18n"
+import { getRequestLocale } from "@/lib/i18n/server"
 import { getCurrentUser } from "@/lib/session"
 import { RestorableNewItemForm } from "@/components/items/restorable-new-item-form"
 import { Shell } from "@/components/layout/shell"
 
-const dict = getDictionary("zh")
-
-export const metadata: Metadata = {
-  title: dict.item.newPage.title,
-  description: dict.item.newPage.description,
+export async function generateMetadata(): Promise<Metadata> {
+  const dict = getDictionary(await getRequestLocale())
+  return {
+    title: dict.item.newPage.title,
+    description: dict.item.newPage.description,
+  }
 }
 
 interface NewItemPageProps {

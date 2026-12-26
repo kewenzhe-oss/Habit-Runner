@@ -2,7 +2,7 @@
 
 import * as React from "react"
 
-import { useI18n } from "@/lib/i18n"
+import { formatLocalizedUnit, useI18n } from "@/lib/i18n"
 import { Icons } from "@/components/icons"
 
 interface ActivityOverviewStatsProps {
@@ -17,7 +17,7 @@ interface ActivityOverviewStatsProps {
 export function ActivityOverviewStats({
   overview,
 }: ActivityOverviewStatsProps) {
-  const { dict } = useI18n()
+  const { dict, locale } = useI18n()
   const statsDict = dict.insights.activityHistory.stats
 
   return (
@@ -34,7 +34,7 @@ export function ActivityOverviewStats({
               {overview.totalCheckIns}
             </span>
             <span className="text-xs font-normal text-muted-foreground">
-              {statsDict.timesUnit}
+              {formatLocalizedUnit(overview.totalCheckIns, "次", locale)}
             </span>
           </div>
         </div>
@@ -52,7 +52,7 @@ export function ActivityOverviewStats({
               {overview.activeDaysCount}
             </span>
             <span className="text-xs font-normal text-muted-foreground">
-              {statsDict.daysUnit}
+              {formatLocalizedUnit(overview.activeDaysCount, "天", locale)}
             </span>
           </div>
         </div>
@@ -70,7 +70,7 @@ export function ActivityOverviewStats({
               {overview.maxCurrentStreak}
             </span>
             <span className="text-xs font-normal text-muted-foreground">
-              {statsDict.daysUnit}
+              {formatLocalizedUnit(overview.maxCurrentStreak, "天", locale)}
             </span>
           </div>
         </div>

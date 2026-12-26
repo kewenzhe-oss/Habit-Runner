@@ -24,6 +24,7 @@ interface ConfirmDialogProps {
   variant?: "default" | "destructive"
   isLoading?: boolean
   onConfirm: () => void | Promise<void>
+  getReturnFocus?: () => HTMLElement | null | undefined
 }
 
 export function ConfirmDialog({
@@ -36,12 +37,23 @@ export function ConfirmDialog({
   variant = "default",
   isLoading = false,
   onConfirm,
+  getReturnFocus,
 }: ConfirmDialogProps) {
   const { dict, locale } = useI18n()
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="bottom-0 top-auto w-full translate-y-0 rounded-b-none rounded-t-2xl pb-[calc(1rem+env(safe-area-inset-bottom))] sm:bottom-auto sm:top-1/2 sm:w-[calc(100%-1rem)] sm:max-w-[400px] sm:-translate-y-1/2 sm:rounded-2xl sm:pb-6">
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen && isLoading) return
+        onOpenChange(nextOpen)
+      }}
+    >
+      <DialogContent
+        getReturnFocus={getReturnFocus}
+        closeDisabled={isLoading}
+        className="bottom-0 top-auto w-full translate-y-0 rounded-b-none rounded-t-2xl pb-[calc(1rem+env(safe-area-inset-bottom))] sm:bottom-auto sm:top-1/2 sm:w-[calc(100%-1rem)] sm:max-w-[400px] sm:-translate-y-1/2 sm:rounded-2xl sm:pb-6"
+      >
         <DialogHeader className="text-left">
           <DialogTitle className="text-lg font-semibold">{title}</DialogTitle>
           {description && (

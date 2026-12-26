@@ -7,7 +7,7 @@ import {
   HistoryItemSummary,
   RecentActionRecord,
 } from "@/lib/api/history"
-import { getDictionary } from "@/lib/i18n"
+import { getDictionary, I18nProvider } from "@/lib/i18n"
 import { ActiveHabitsConsistencyList } from "@/components/history/active-habits-consistency-list"
 import { ActivityOverviewStats } from "@/components/history/activity-overview-stats"
 import { Compact4WeekMatrix } from "@/components/history/compact-4week-matrix"
@@ -37,6 +37,25 @@ describe("Activity History Components", () => {
     expect(screen.getByText(historyDict.stats.activeDays)).toBeInTheDocument()
     expect(screen.getByText("18")).toBeInTheDocument()
     expect(screen.getByText(historyDict.stats.bestStreak)).toBeInTheDocument()
+  })
+
+  test("uses singular English units for one check-in and one active day", () => {
+    render(
+      <I18nProvider initialLocale="en">
+        <ActivityOverviewStats
+          overview={{
+            totalCheckIns: 1,
+            activeDaysCount: 1,
+            maxCurrentStreak: 1,
+          }}
+        />
+      </I18nProvider>
+    )
+
+    expect(screen.getByText("time")).toBeInTheDocument()
+    expect(screen.getAllByText("day")).toHaveLength(2)
+    expect(screen.queryByText("times")).not.toBeInTheDocument()
+    expect(screen.queryByText("days")).not.toBeInTheDocument()
   })
 
   test("renders StarterWeeklyCard with 7-day capsule bar and recent action records", () => {
@@ -396,6 +415,52 @@ describe("Activity History Components", () => {
     expect(screen.getByRole("img", { name: /本周节奏/ })).toHaveAccessibleName(
       /8月22日.*充沛完成.*8月24日.*主动休整.*8月26日.*未记录.*8月27日.*已完成.*8月28日.*尚未到来/
     )
+  })
+
+  test("uses singular English copy for one completion and one action", () => {
+    const oneItem: HistoryItemSummary = {
+      id: "item_1",
+      title: "Morning walk",
+      type: "HABIT",
+      layer: "BODY",
+      customCategory: "Health",
+      colorCode: "#10B981",
+      actionStreak: 1,
+      rhythmStreak: 1,
+      longestActionStreak: 1,
+      maintainedDays: 0,
+      totalCompletedCount: 1,
+      recent7Days: [],
+    }
+    const oneActionDay: GlobalHeatmapDay[] = [
+      {
+        dateStr: "2026-08-24",
+        dayOfWeek: 1,
+        isToday: true,
+        isFuture: false,
+        totalCount: 1,
+        hasRest: false,
+        primaryEnergy: "NORMAL",
+        statusSummary: "COMPLETED",
+        actions: [
+          { title: "Morning walk", type: "HABIT", status: "COMPLETED" },
+        ],
+      },
+    ]
+
+    render(
+      <I18nProvider initialLocale="en">
+        <ActiveHabitsConsistencyList items={[oneItem]} />
+        <GlobalActivityHeatmap days={oneActionDay} />
+      </I18nProvider>
+    )
+
+    expect(screen.getByText("1 total completion")).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", {
+        name: /2026-08-24 · Completed · 1 action · Morning walk/,
+      })
+    ).toBeInTheDocument()
   })
 
   test("renders CompletedTodosCard with completed tasks", () => {

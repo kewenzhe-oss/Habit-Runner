@@ -1,12 +1,13 @@
 import { spawn } from "node:child_process"
-import { writeFileSync, existsSync, mkdirSync } from "node:fs"
+import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import { PrismaClient } from "@prisma/client"
 
 const require = createRequire(import.meta.url)
 const { encode } = require("next-auth/jwt")
 
-const screenshotDir = "/Users/grangerfdad/.codex/visualizations/2026/10/21/01a15c20-129c-7f30-8094-0f78e9efe790"
+const screenshotDir =
+  "/Users/grangerfdad/.codex/visualizations/2026/10/21/01a15c20-129c-7f30-8094-0f78e9efe790"
 if (!existsSync(screenshotDir)) {
   mkdirSync(screenshotDir, { recursive: true })
 }
@@ -180,7 +181,6 @@ try {
     };
   })()`)
   console.log("Page info:", pageInfo)
-
 } finally {
   cleanup()
 }

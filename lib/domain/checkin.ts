@@ -1,5 +1,10 @@
 import type { EnergyLevel } from "@/types"
 
+import {
+  MAX_HABIT_ACTUAL_AMOUNT,
+  MAX_HABIT_COMPLETION_RATE,
+} from "@/lib/config/habit"
+
 export type HabitUnitType = "TIME" | "COUNT" | "BINARY"
 
 export function isRhythmCheckInStatus(status?: string | null): boolean {
@@ -37,6 +42,32 @@ export function normalizeUnitType(unitType?: string | null): HabitUnitType {
     : "BINARY"
 }
 
+function isHabitUnitType(unitType?: string | null): unitType is HabitUnitType {
+  return unitType === "TIME" || unitType === "COUNT" || unitType === "BINARY"
+}
+
+function inferMeasuredUnitType(
+  item: HabitMetricConfig | null | undefined,
+  presetText?: string
+): HabitUnitType {
+  const metricText = [item?.unitLabel, presetText, item?.title]
+    .filter(Boolean)
+    .join(" ")
+
+  if (/分钟|小时|\bmin(?:ute)?s?\b|\bhours?\b/i.test(metricText)) {
+    return "TIME"
+  }
+
+  if (
+    item?.unitLabel?.trim() ||
+    (typeof item?.targetAmount === "number" && item.targetAmount > 0)
+  ) {
+    return "COUNT"
+  }
+
+  return "BINARY"
+}
+
 export function getHabitRecordingUnit(
   item:
     | (HabitMetricConfig & {
@@ -72,18 +103,33 @@ export function getHabitRecordingUnit(
     }
   }
 
-  if (item?.unitType || presetConfig) {
-    const unitType = normalizeUnitType(item?.unitType || presetConfig?.unitType)
+  const explicitUnitType = isHabitUnitType(item?.unitType)
+    ? item.unitType
+    : undefined
+  const hasStructuredMetadata =
+    explicitUnitType !== undefined ||
+    Boolean(item?.unitLabel?.trim()) ||
+    (typeof item?.targetAmount === "number" && item.targetAmount > 0)
+  const unitType =
+    explicitUnitType ||
+    presetConfig?.unitType ||
+    (hasStructuredMetadata
+      ? inferMeasuredUnitType(item, normalPreset?.actionText)
+      : undefined)
+
+  if (unitType) {
     const compatiblePreset =
       presetConfig?.unitType === unitType ? presetConfig : undefined
     return {
       unitType,
       targetAmount:
-        item?.targetAmount ||
+        (typeof item?.targetAmount === "number" && item.targetAmount > 0
+          ? item.targetAmount
+          : undefined) ||
         compatiblePreset?.targetAmount ||
         (unitType === "BINARY" ? 1 : 20),
       unitLabel:
-        item?.unitLabel ||
+        item?.unitLabel?.trim() ||
         compatiblePreset?.unitLabel ||
         (unitType === "TIME"
           ? defaultUnitLabel
@@ -124,9 +170,13 @@ export function getHabitRecordingUnit(
 }
 
 function validateActualAmount(rawAmount: number): number {
-  if (!Number.isFinite(rawAmount) || rawAmount < 0 || rawAmount > 1_000_000) {
+  if (
+    !Number.isFinite(rawAmount) ||
+    rawAmount < 0 ||
+    rawAmount > MAX_HABIT_ACTUAL_AMOUNT
+  ) {
     throw new Error(
-      "Actual amount must be a finite number between 0 and 1,000,000"
+      `Actual amount must be a finite number between 0 and ${MAX_HABIT_ACTUAL_AMOUNT.toLocaleString("en-US")}`
     )
   }
   return rawAmount
@@ -151,20 +201,26 @@ function formatHabitActionText(
   actualAmount: number,
   completionRate: number,
   unitLabel: string,
-  restReasonTag: string | null
+  restReasonTag: string | null,
+  locale: "zh" | "en"
 ): string {
   if (actualEnergy === "REST") {
-    return `今日休整：${restReasonTag}`
+    return locale === "zh"
+      ? `今日休整：${restReasonTag}`
+      : `Rest day: ${restReasonTag}`
   }
   if (unitType === "BINARY") {
-    return `已完成：${title}`
+    return locale === "zh" ? `已完成：${title}` : `Completed: ${title}`
   }
-  return `完成 ${actualAmount} ${unitLabel} (${completionRate}% ${actualEnergy})`
+  return locale === "zh"
+    ? `完成 ${actualAmount} ${unitLabel} (${completionRate}% ${actualEnergy})`
+    : `Completed ${actualAmount} ${unitLabel} (${completionRate}% · ${actualEnergy})`
 }
 
 export function deriveHabitCheckIn(
   item: HabitMetricConfig,
-  input: HabitCheckInInput
+  input: HabitCheckInInput,
+  locale: "zh" | "en" = "zh"
 ): DerivedHabitCheckIn {
   const unitType = normalizeUnitType(item.unitType)
   const targetAmount =
@@ -180,8 +236,11 @@ export function deriveHabitCheckIn(
   const rawCompletionRate =
     actualAmount === 0 ? 0 : (actualAmount / targetAmount) * 100
   const completionRate = Number.isFinite(rawCompletionRate)
-    ? Math.min(2_000_000_000, Math.max(0, Math.round(rawCompletionRate)))
-    : 2_000_000_000
+    ? Math.min(
+        MAX_HABIT_COMPLETION_RATE,
+        Math.max(0, Math.round(rawCompletionRate))
+      )
+    : MAX_HABIT_COMPLETION_RATE
   const actualEnergy = resolveActualEnergy(
     unitType,
     actualAmount,
@@ -190,10 +249,18 @@ export function deriveHabitCheckIn(
 
   const isRest = actualEnergy === "REST"
   const restReasonTag = isRest
-    ? input.restReasonTag?.trim() || "有意识休整恢复"
+    ? input.restReasonTag?.trim() ||
+      (locale === "zh" ? "有意识休整恢复" : "Intentional rest and recovery")
     : null
   const unitLabel =
-    item.unitLabel?.trim() || (unitType === "TIME" ? "分钟" : "次")
+    item.unitLabel?.trim() ||
+    (unitType === "TIME"
+      ? locale === "zh"
+        ? "分钟"
+        : "minutes"
+      : locale === "zh"
+        ? "次"
+        : "times")
 
   return {
     status: isRest ? "REST" : "COMPLETED",
@@ -205,7 +272,8 @@ export function deriveHabitCheckIn(
       actualAmount,
       completionRate,
       unitLabel,
-      restReasonTag
+      restReasonTag,
+      locale
     ),
     actualAmount,
     completionRate,

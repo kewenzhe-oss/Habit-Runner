@@ -4,7 +4,10 @@ import {
   TodayDashboardData,
   TodayItemDTO,
 } from "@/types"
+import { Prisma } from "@prisma/client"
+import type { CheckIn, CheckInMutation } from "@prisma/client"
 
+import { CheckInMutationConflictError } from "@/lib/api/checkin-error"
 import { getUserItems } from "@/lib/api/items"
 import { db } from "@/lib/db"
 import {
@@ -45,6 +48,16 @@ const EMPTY_STREAKS: StreakSummary = {
   rhythmStreak: 0,
   longestActionStreak: 0,
   maintainedDays: 0,
+}
+
+const CHECK_IN_MUTATION_RETENTION_MS = 24 * 60 * 60 * 1000
+
+type CheckInMutationOperation = "UPSERT" | "DELETE"
+
+type DeleteCheckInResult = {
+  deleted: true
+  date: string
+  updatedAt: string
 }
 
 export function computeMaintainedDays(
@@ -267,68 +280,490 @@ export async function setDailyEnergy(
 /**
  * Record or update CheckIn for an item (Dual-writing structured metrics & text fields)
  */
+type CheckInRecordData = {
+  status: CheckInStatus
+  plannedEnergy?: EnergyLevel
+  actualEnergy?: EnergyLevel
+  actionText?: string
+  actualAmount?: number | null
+  completionRate?: number | null
+  restReasonTag?: string | null
+  notes?: string | null
+  nextIntent?: string | null
+}
+
+type CheckInDbClient = Prisma.TransactionClient | typeof db
+
+function createRequestFingerprint(
+  date: string,
+  data: CheckInRecordData,
+  expectedCheckInId?: string | null,
+  expectedVersion?: number | null,
+  expectedUpdatedAt?: string | null
+) {
+  return JSON.stringify({
+    date,
+    expectedCheckInId: expectedCheckInId ?? null,
+    expectedVersion: expectedVersion ?? null,
+    expectedUpdatedAt: expectedUpdatedAt ?? null,
+    status: data.status,
+    plannedEnergy: data.plannedEnergy ?? null,
+    actualEnergy: data.actualEnergy ?? null,
+    actionText: data.actionText ?? null,
+    actualAmount: data.actualAmount ?? null,
+    completionRate: data.completionRate ?? null,
+    restReasonTag: data.restReasonTag ?? null,
+    notes: data.notes ?? null,
+    nextIntent: data.nextIntent ?? null,
+  })
+}
+
+function getCheckInUpdateData(data: CheckInRecordData) {
+  return {
+    status: data.status,
+    plannedEnergy: data.plannedEnergy ?? null,
+    actualEnergy: data.actualEnergy ?? null,
+    actionText: data.actionText ?? null,
+    actualAmount: data.actualAmount ?? null,
+    completionRate: data.completionRate ?? null,
+    restReasonTag: data.restReasonTag ?? null,
+    notes: data.notes ?? null,
+    nextIntent: data.nextIntent ?? null,
+    version: { increment: 1 },
+    updatedAt: new Date(),
+  }
+}
+
+function getCheckInCreateData(
+  userId: string,
+  itemId: string,
+  date: string,
+  data: CheckInRecordData
+) {
+  return {
+    userId,
+    itemId,
+    date,
+    version: 1,
+    status: data.status,
+    plannedEnergy: data.plannedEnergy,
+    actualEnergy: data.actualEnergy,
+    actionText: data.actionText,
+    actualAmount: data.actualAmount,
+    completionRate: data.completionRate,
+    restReasonTag: data.restReasonTag,
+    notes: data.notes,
+    nextIntent: data.nextIntent,
+  }
+}
+
+async function replaceCheckInIfUnchanged(
+  client: CheckInDbClient,
+  userId: string,
+  itemId: string,
+  date: string,
+  data: CheckInRecordData,
+  expectedUpdatedAt: string | null,
+  expectedVersion?: number | null,
+  expectedCheckInId?: string | null
+): Promise<CheckIn> {
+  const current = await client.checkIn.findUnique({
+    where: { itemId_date: { itemId, date } },
+  })
+
+  const expectsNewRecord =
+    expectedCheckInId === null ||
+    (expectedCheckInId === undefined &&
+      (expectedVersion === null ||
+        (expectedVersion === undefined && expectedUpdatedAt === null)))
+  if (expectsNewRecord) {
+    if (current) throw new CheckInMutationConflictError()
+
+    try {
+      return await client.checkIn.create({
+        data: getCheckInCreateData(userId, itemId, date, data),
+      })
+    } catch (error: unknown) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2002"
+      ) {
+        throw new CheckInMutationConflictError()
+      }
+      throw error
+    }
+  }
+
+  if (
+    expectedCheckInId === undefined &&
+    typeof expectedUpdatedAt !== "string"
+  ) {
+    throw new CheckInMutationConflictError()
+  }
+
+  if (expectedVersion !== undefined) {
+    if (
+      !current ||
+      (expectedCheckInId !== undefined && current.id !== expectedCheckInId) ||
+      current.version !== expectedVersion
+    ) {
+      throw new CheckInMutationConflictError()
+    }
+  } else if (
+    !current ||
+    (expectedCheckInId !== undefined && current.id !== expectedCheckInId) ||
+    expectedUpdatedAt === null ||
+    current.updatedAt.toISOString() !==
+      new Date(expectedUpdatedAt).toISOString()
+  ) {
+    throw new CheckInMutationConflictError()
+  }
+
+  const result = await client.checkIn.updateMany({
+    where: {
+      itemId,
+      date,
+      ...(expectedCheckInId !== undefined ? { id: expectedCheckInId } : {}),
+      ...(expectedVersion !== undefined
+        ? { version: expectedVersion }
+        : { updatedAt: current.updatedAt }),
+    },
+    data: getCheckInUpdateData(data),
+  })
+  if (result.count !== 1) {
+    throw new CheckInMutationConflictError()
+  }
+
+  const updated = await client.checkIn.findUnique({
+    where: { itemId_date: { itemId, date } },
+  })
+  if (!updated) throw new CheckInMutationConflictError()
+  return updated
+}
+
+function createDeleteRequestFingerprint(
+  date: string,
+  expectedCheckInId?: string | null,
+  expectedVersion?: number | null,
+  expectedUpdatedAt?: string | null
+) {
+  return JSON.stringify({
+    operation: "DELETE",
+    date,
+    expectedCheckInId: expectedCheckInId ?? null,
+    expectedVersion: expectedVersion ?? null,
+    expectedUpdatedAt: expectedUpdatedAt ?? null,
+  })
+}
+
+function serializeCheckIn(checkIn: CheckIn): string {
+  return JSON.stringify(checkIn)
+}
+
+function hydrateCheckIn(value: string): CheckIn {
+  const parsed: unknown = JSON.parse(value)
+  if (!parsed || typeof parsed !== "object") {
+    throw new CheckInMutationConflictError(
+      "Stored check-in result is invalid",
+      "IDEMPOTENCY_CONFLICT"
+    )
+  }
+
+  const record = parsed as Record<string, unknown>
+  if (
+    typeof record.id !== "string" ||
+    typeof record.updatedAt !== "string" ||
+    typeof record.createdAt !== "string"
+  ) {
+    throw new CheckInMutationConflictError(
+      "Stored check-in result is invalid",
+      "IDEMPOTENCY_CONFLICT"
+    )
+  }
+
+  const updatedAt = new Date(record.updatedAt)
+  const createdAt = new Date(record.createdAt)
+  if (Number.isNaN(updatedAt.getTime()) || Number.isNaN(createdAt.getTime())) {
+    throw new CheckInMutationConflictError(
+      "Stored check-in result is invalid",
+      "IDEMPOTENCY_CONFLICT"
+    )
+  }
+
+  return { ...record, createdAt, updatedAt } as unknown as CheckIn
+}
+
+function hydrateDeleteResult(value: string): DeleteCheckInResult {
+  const parsed: unknown = JSON.parse(value)
+  if (!parsed || typeof parsed !== "object") {
+    throw new CheckInMutationConflictError(
+      "Stored deletion result is invalid",
+      "IDEMPOTENCY_CONFLICT"
+    )
+  }
+
+  const record = parsed as Record<string, unknown>
+  if (
+    record.deleted !== true ||
+    typeof record.date !== "string" ||
+    typeof record.updatedAt !== "string" ||
+    Number.isNaN(new Date(record.updatedAt).getTime())
+  ) {
+    throw new CheckInMutationConflictError(
+      "Stored deletion result is invalid",
+      "IDEMPOTENCY_CONFLICT"
+    )
+  }
+
+  return {
+    deleted: true,
+    date: record.date,
+    updatedAt: record.updatedAt,
+  }
+}
+
+async function readCheckInMutationReceipt(
+  client: CheckInDbClient,
+  userId: string,
+  itemId: string,
+  date: string,
+  mutationId: string,
+  operation: CheckInMutationOperation,
+  requestFingerprint: string
+): Promise<CheckInMutation | null> {
+  const receipt = await client.checkInMutation.findUnique({
+    where: { id: mutationId },
+  })
+  if (!receipt) return null
+
+  if (
+    receipt.userId !== userId ||
+    receipt.itemId !== itemId ||
+    receipt.date !== date ||
+    receipt.operation !== operation ||
+    receipt.requestFingerprint !== requestFingerprint
+  ) {
+    throw new CheckInMutationConflictError(
+      "Idempotency key was already used for a different check-in write",
+      "IDEMPOTENCY_CONFLICT"
+    )
+  }
+
+  if (
+    Date.now() - receipt.createdAt.getTime() >
+    CHECK_IN_MUTATION_RETENTION_MS
+  ) {
+    throw new CheckInMutationConflictError(
+      "Idempotency key has expired",
+      "IDEMPOTENCY_CONFLICT"
+    )
+  }
+  if (!receipt.resultJson || !receipt.resultUpdatedAt) {
+    throw new CheckInMutationConflictError(
+      "A previous check-in write did not finish",
+      "IDEMPOTENCY_IN_PROGRESS"
+    )
+  }
+
+  return receipt
+}
+
+async function replayCheckInMutation(
+  client: CheckInDbClient,
+  itemId: string,
+  date: string,
+  receipt: CheckInMutation
+): Promise<CheckIn> {
+  const checkIn = await client.checkIn.findUnique({
+    where: { itemId_date: { itemId, date } },
+  })
+  const stored = receipt.resultJson ? hydrateCheckIn(receipt.resultJson) : null
+  if (!checkIn || !stored || checkIn.id !== stored.id) {
+    throw new CheckInMutationConflictError()
+  }
+  if (checkIn.version !== stored.version) {
+    throw new CheckInMutationConflictError()
+  }
+  return stored
+}
+
+async function replayDeleteMutation(
+  client: CheckInDbClient,
+  itemId: string,
+  receipt: CheckInMutation
+): Promise<DeleteCheckInResult> {
+  const checkIn = await client.checkIn.findUnique({
+    where: { itemId_date: { itemId, date: receipt.date } },
+    select: { id: true },
+  })
+  if (checkIn) {
+    throw new CheckInMutationConflictError()
+  }
+  return hydrateDeleteResult(receipt.resultJson!)
+}
+
+async function removeExpiredMutationReceipts(client: CheckInDbClient) {
+  await client.checkInMutation.deleteMany({
+    where: {
+      createdAt: {
+        lt: new Date(Date.now() - CHECK_IN_MUTATION_RETENTION_MS),
+      },
+    },
+  })
+}
+
+async function saveMutationReceiptResult(
+  client: CheckInDbClient,
+  mutationId: string,
+  resultJson: string,
+  resultUpdatedAt: Date
+) {
+  await client.checkInMutation.update({
+    where: { id: mutationId },
+    data: {
+      resultJson,
+      resultUpdatedAt,
+    },
+  })
+}
+
 async function recordCheckIn(
   userId: string,
   itemId: string,
   date: string,
-  data: {
-    status: CheckInStatus
-    plannedEnergy?: EnergyLevel
-    actualEnergy?: EnergyLevel
-    actionText?: string
-    actualAmount?: number | null
-    completionRate?: number | null
-    restReasonTag?: string | null
-    notes?: string | null
-    nextIntent?: string | null
-  }
+  data: CheckInRecordData,
+  options: {
+    mutationId?: string
+    expectedCheckInId?: string | null
+    expectedVersion?: number | null
+    expectedUpdatedAt?: string | null
+  } = {}
 ) {
-  return await db.checkIn.upsert({
-    where: {
-      itemId_date: {
-        itemId,
-        date,
-      },
-    },
-    update: {
-      status: data.status,
-      plannedEnergy: data.plannedEnergy ?? null,
-      actualEnergy: data.actualEnergy ?? null,
-      actionText: data.actionText ?? null,
-      actualAmount: data.actualAmount ?? null,
-      completionRate: data.completionRate ?? null,
-      restReasonTag: data.restReasonTag ?? null,
-      notes: data.notes ?? null,
-      nextIntent: data.nextIntent ?? null,
-      updatedAt: new Date(),
-    },
-    create: {
+  const { mutationId, expectedCheckInId, expectedVersion, expectedUpdatedAt } =
+    options
+  if (!mutationId) {
+    return await replaceCheckInIfUnchanged(
+      db,
       userId,
       itemId,
       date,
-      status: data.status,
-      plannedEnergy: data.plannedEnergy,
-      actualEnergy: data.actualEnergy,
-      actionText: data.actionText,
-      actualAmount: data.actualAmount,
-      completionRate: data.completionRate,
-      restReasonTag: data.restReasonTag,
-      notes: data.notes,
-      nextIntent: data.nextIntent,
-    },
-  })
+      data,
+      expectedUpdatedAt ?? null,
+      expectedVersion,
+      expectedCheckInId
+    )
+  }
+
+  const requestFingerprint = createRequestFingerprint(
+    date,
+    data,
+    expectedCheckInId,
+    expectedVersion,
+    expectedUpdatedAt
+  )
+  const write = async (client: CheckInDbClient) => {
+    const receipt = await readCheckInMutationReceipt(
+      client,
+      userId,
+      itemId,
+      date,
+      mutationId,
+      "UPSERT",
+      requestFingerprint
+    )
+    if (receipt) {
+      return replayCheckInMutation(client, itemId, date, receipt)
+    }
+
+    await removeExpiredMutationReceipts(client)
+    await client.checkInMutation.create({
+      data: {
+        id: mutationId,
+        userId,
+        itemId,
+        date,
+        operation: "UPSERT",
+        requestFingerprint,
+      },
+    })
+    const checkIn = await replaceCheckInIfUnchanged(
+      client,
+      userId,
+      itemId,
+      date,
+      data,
+      expectedUpdatedAt ?? null,
+      expectedVersion,
+      expectedCheckInId
+    )
+    await saveMutationReceiptResult(
+      client,
+      mutationId,
+      serializeCheckIn(checkIn),
+      checkIn.updatedAt
+    )
+    return checkIn
+  }
+
+  try {
+    return await db.$transaction(write)
+  } catch (error: unknown) {
+    if (error instanceof CheckInMutationConflictError) throw error
+
+    // A concurrent replay can lose the unique-key insert race after the other
+    // transaction commits. Resolve that request from the committed result.
+    const receipt = await readCheckInMutationReceipt(
+      db,
+      userId,
+      itemId,
+      date,
+      mutationId,
+      "UPSERT",
+      requestFingerprint
+    ).catch(() => null)
+    if (receipt) {
+      return replayCheckInMutation(db, itemId, date, receipt)
+    }
+    throw error
+  }
+}
+
+const ARCHIVED_ITEM_ERROR = "Archived items cannot record check-ins"
+const PRECREATION_CHECKIN_ERROR = "Check-in date cannot be before item creation"
+
+function assertHabitCheckInDate(
+  item: { createdAt: Date; status: string },
+  date: string,
+  timeZone: string
+) {
+  if (item.status === "ARCHIVED") {
+    throw new Error(ARCHIVED_ITEM_ERROR)
+  }
+  if (date < createdAtCalendarDate(item.createdAt, timeZone)) {
+    throw new Error(PRECREATION_CHECKIN_ERROR)
+  }
 }
 
 export async function recordHabitCheckIn(
   userId: string,
   itemId: string,
   date: string,
-  input: HabitCheckInInput
+  input: HabitCheckInInput,
+  options: {
+    timeZone?: string
+    streakAsOfDate?: string
+    mutationId?: string
+    expectedCheckInId?: string | null
+    expectedVersion?: number | null
+    expectedUpdatedAt?: string | null
+    locale?: "zh" | "en"
+  } = {}
 ) {
   const item = await db.item.findFirst({ where: { id: itemId, userId } })
   if (!item) throw new Error("Item not found or unauthorized")
   if (item.type !== "HABIT")
     throw new Error("Item type does not support habit check-ins")
+  assertHabitCheckInDate(item, date, options.timeZone || "UTC")
 
   const needsMetricFallback =
     !item.unitType || !item.targetAmount || !item.unitLabel
@@ -348,7 +783,7 @@ export async function recordHabitCheckIn(
               },
             }),
           },
-          "zh"
+          options.locale || "zh"
         ),
       }
     : item
@@ -362,13 +797,26 @@ export async function recordHabitCheckIn(
     userId,
     itemId,
     date,
-    deriveHabitCheckIn(metric, input)
+    deriveHabitCheckIn(metric, input, options.locale || "zh"),
+    {
+      mutationId: options.mutationId,
+      expectedCheckInId: options.expectedCheckInId,
+      expectedVersion: options.expectedVersion,
+      expectedUpdatedAt: options.expectedUpdatedAt,
+    }
   )
   // The write has succeeded. Optional display metrics must not turn a saved
   // record into a failed response if the follow-up read is unavailable.
-  const streaks = await calculateItemStreaks(itemId, date, { item }).catch(
-    () => undefined
-  )
+  const streaks = await calculateItemStreaks(
+    itemId,
+    options.streakAsOfDate || date,
+    { item }
+  ).catch(() => undefined)
+  const current = await db.checkIn.findUnique({
+    where: { itemId_date: { itemId, date } },
+    select: { version: true },
+  })
+  if (current?.version !== checkIn.version) return { ...checkIn }
   return { ...checkIn, streaks }
 }
 
@@ -377,24 +825,58 @@ export async function recordQuitStatus(
   itemId: string,
   date: string,
   status: "KEPT" | "LAPSED",
-  notes?: string
+  notes?: string,
+  options: {
+    timeZone?: string
+    streakAsOfDate?: string
+    mutationId?: string
+    expectedCheckInId?: string | null
+    expectedVersion?: number | null
+    expectedUpdatedAt?: string | null
+  } = {}
 ) {
   const item = await db.item.findFirst({ where: { id: itemId, userId } })
   if (!item) throw new Error("Item not found or unauthorized")
   if (item.type !== "QUIT_HABIT") {
     throw new Error("Item type does not support quit-habit check-ins")
   }
-  const checkIn = await recordCheckIn(userId, itemId, date, { status, notes })
-  const streaks = await calculateItemStreaks(itemId, date, { item }).catch(
-    () => undefined
+  assertHabitCheckInDate(item, date, options.timeZone || "UTC")
+  const checkIn = await recordCheckIn(
+    userId,
+    itemId,
+    date,
+    { status, notes },
+    {
+      mutationId: options.mutationId,
+      expectedCheckInId: options.expectedCheckInId,
+      expectedVersion: options.expectedVersion,
+      expectedUpdatedAt: options.expectedUpdatedAt,
+    }
   )
+  const streaks = await calculateItemStreaks(
+    itemId,
+    options.streakAsOfDate || date,
+    { item }
+  ).catch(() => undefined)
+  const current = await db.checkIn.findUnique({
+    where: { itemId_date: { itemId, date } },
+    select: { version: true },
+  })
+  if (current?.version !== checkIn.version) return { ...checkIn }
   return { ...checkIn, streaks }
 }
 
 export async function deleteHabitCheckIn(
   userId: string,
   itemId: string,
-  date: string
+  date: string,
+  options: {
+    streakAsOfDate?: string
+    mutationId?: string
+    expectedCheckInId?: string | null
+    expectedVersion?: number | null
+    expectedUpdatedAt?: string | null
+  } = {}
 ) {
   const item = await db.item.findFirst({ where: { id: itemId, userId } })
   if (!item) throw new Error("Item not found or unauthorized")
@@ -402,20 +884,137 @@ export async function deleteHabitCheckIn(
     throw new Error("Item type does not support habit check-ins")
   }
 
-  await db.$transaction([
-    db.checkIn.deleteMany({
-      where: { itemId, userId, date },
-    }),
-    db.item.update({
+  const requestFingerprint = options.mutationId
+    ? createDeleteRequestFingerprint(
+        date,
+        options.expectedCheckInId,
+        options.expectedVersion,
+        options.expectedUpdatedAt
+      )
+    : null
+  const write = async (tx: CheckInDbClient) => {
+    if (options.mutationId && requestFingerprint) {
+      const receipt = await readCheckInMutationReceipt(
+        tx,
+        userId,
+        itemId,
+        date,
+        options.mutationId,
+        "DELETE",
+        requestFingerprint
+      )
+      if (receipt) {
+        return replayDeleteMutation(tx, itemId, receipt)
+      }
+
+      await removeExpiredMutationReceipts(tx)
+      await tx.checkInMutation.create({
+        data: {
+          id: options.mutationId,
+          userId,
+          itemId,
+          date,
+          operation: "DELETE",
+          requestFingerprint,
+        },
+      })
+    }
+
+    const hasExpectedRecord =
+      typeof options.expectedCheckInId === "string" ||
+      typeof options.expectedVersion === "number" ||
+      typeof options.expectedUpdatedAt === "string"
+    const hasRevision =
+      typeof options.expectedVersion === "number" ||
+      typeof options.expectedUpdatedAt === "string"
+    const hasRecordIdentity =
+      typeof options.expectedCheckInId === "string" ||
+      typeof options.expectedUpdatedAt === "string"
+    const current = await tx.checkIn.findUnique({
+      where: { itemId_date: { itemId, date } },
+      select: { id: true },
+    })
+    if (current && (!hasExpectedRecord || !hasRevision || !hasRecordIdentity)) {
+      throw new CheckInMutationConflictError()
+    }
+
+    const deleted = await tx.checkIn.deleteMany({
+      where: {
+        itemId,
+        userId,
+        date,
+        ...(typeof options.expectedCheckInId === "string"
+          ? { id: options.expectedCheckInId }
+          : {}),
+        ...(typeof options.expectedVersion === "number"
+          ? { version: options.expectedVersion }
+          : typeof options.expectedUpdatedAt === "string"
+            ? { updatedAt: new Date(options.expectedUpdatedAt) }
+            : {}),
+      },
+    })
+    if (hasExpectedRecord && deleted.count !== 1) {
+      throw new CheckInMutationConflictError()
+    }
+
+    const updatedItem = await tx.item.update({
       where: { id: itemId },
       data: { updatedAt: new Date() },
-    }),
-  ])
+    })
+    const result: DeleteCheckInResult = {
+      deleted: true,
+      date,
+      updatedAt: updatedItem.updatedAt.toISOString(),
+    }
 
-  const streaks = await calculateItemStreaks(itemId, date, { item }).catch(
-    () => undefined
-  )
-  return { deleted: true, date, streaks }
+    if (options.mutationId) {
+      await saveMutationReceiptResult(
+        tx,
+        options.mutationId,
+        JSON.stringify(result),
+        updatedItem.updatedAt
+      )
+    }
+    return result
+  }
+
+  let result: DeleteCheckInResult
+  try {
+    result = await db.$transaction(write)
+  } catch (error: unknown) {
+    if (error instanceof CheckInMutationConflictError) throw error
+    if (!options.mutationId || !requestFingerprint) throw error
+
+    const receipt = await readCheckInMutationReceipt(
+      db,
+      userId,
+      itemId,
+      date,
+      options.mutationId,
+      "DELETE",
+      requestFingerprint
+    ).catch(() => null)
+    if (receipt) {
+      result = await replayDeleteMutation(db, itemId, receipt)
+    } else {
+      throw error
+    }
+  }
+
+  const streaks = await calculateItemStreaks(
+    itemId,
+    options.streakAsOfDate || date,
+    { item }
+  ).catch(() => undefined)
+  const concurrentlyRecreated = await db.checkIn.findUnique({
+    where: { itemId_date: { itemId, date } },
+    select: { id: true },
+  })
+  if (concurrentlyRecreated) return result
+  return {
+    ...result,
+    streaks,
+  }
 }
 
 type DashboardCheckInRow = {
@@ -431,6 +1030,7 @@ type DashboardCheckInRow = {
   restReasonTag: string | null
   notes: string | null
   nextIntent: string | null
+  version: number
 }
 
 function indexDashboardCheckIns(
@@ -547,8 +1147,9 @@ function buildTodayItemDTO(
         if (monthlySlice) {
           checkIn = {
             id: `monthly-${item.id}-${monthlySlice.date}`,
-            itemId: item.id,
             date: monthlySlice.date,
+            itemId: item.id,
+            version: 0,
             updatedAt: item.updatedAt,
             status: "COMPLETED",
             actualEnergy: "NORMAL",
@@ -647,6 +1248,8 @@ function buildTodayItemDTO(
     todayCheckIn: checkIn
       ? {
           id: checkIn.id,
+          date: checkIn.date,
+          version: checkIn.version,
           updatedAt: checkIn.updatedAt.toISOString(),
           status: checkIn.status as CheckInStatus,
           actualEnergy: checkIn.actualEnergy as EnergyLevel,

@@ -8,7 +8,7 @@ import {
   readJsonRequest,
   responseForHttpRequestError,
 } from "@/lib/api/request"
-import { getUserToday } from "@/lib/api/user-date"
+import { getUserTimeZone, getUserToday } from "@/lib/api/user-date"
 import { authOptions } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { dailyEnergySchema } from "@/lib/validations/checkin"
@@ -69,7 +69,9 @@ export async function PUT(req: Request) {
 
     const json = await readJsonRequest(req)
     const body = dailyEnergySchema.parse(json)
-    assertDateNotInFuture(body.date, await getUserToday(session.user.id))
+    const timeZone = await getUserTimeZone(session.user.id)
+    const today = await getUserToday(session.user.id, new Date(), timeZone)
+    assertDateNotInFuture(body.date, today)
 
     const updated = await setDailyEnergy(
       session.user.id,

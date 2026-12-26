@@ -13,7 +13,11 @@ describe("categoryLabel", () => {
   })
 
   it("preserves custom categories and renamed presets", () => {
-    expect(categoryLabel({ name: "身体与健康", icon: null }, "en")).toBe("身体与健康")
-    expect(categoryLabel({ name: "我的健康", icon: "body" }, "en")).toBe("我的健康")
+    expect(categoryLabel({ name: "身体与健康", icon: null }, "en")).toBe(
+      "身体与健康"
+    )
+    expect(categoryLabel({ name: "我的健康", icon: "body" }, "en")).toBe(
+      "我的健康"
+    )
   })
 })

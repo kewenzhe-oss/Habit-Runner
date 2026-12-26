@@ -1,7 +1,14 @@
 "use client"
 
 import * as React from "react"
-import { dictionaries, Dictionaries, formatString, getDictionary, Locale } from "./index"
+
+import {
+  dictionaries,
+  Dictionaries,
+  formatString,
+  getDictionary,
+  Locale,
+} from "./index"
 
 interface I18nContextValue {
   locale: Locale
@@ -16,7 +23,9 @@ export const LOCALE_STORAGE_KEY = "habit_runner_locale"
 
 function getCookieLocale(): Locale | null {
   if (typeof document === "undefined") return null
-  const match = document.cookie.match(new RegExp(`(^| )${LOCALE_STORAGE_KEY}=([^;]+)`))
+  const match = document.cookie.match(
+    new RegExp(`(^| )${LOCALE_STORAGE_KEY}=([^;]+)`)
+  )
   const val = match ? match[2] : null
   if (val === "zh" || val === "en") return val
   return null

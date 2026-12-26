@@ -107,7 +107,7 @@ export function AccountProfileCard({
         <CardDescription>{copy.description}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <dl className="grid gap-3 text-sm min-[380px]:grid-cols-2">
+        <dl className="grid gap-3 text-sm sm:grid-cols-2">
           <div className="min-w-0 rounded-lg border bg-muted/20 px-3 py-2.5">
             <dt className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
               {copy.email}
@@ -126,7 +126,7 @@ export function AccountProfileCard({
                 : copy.notAvailable}
             </dd>
           </div>
-          <div className="min-w-0 rounded-lg border bg-muted/20 px-3 py-2.5 min-[380px]:col-span-2">
+          <div className="min-w-0 rounded-lg border bg-muted/20 px-3 py-2.5 sm:col-span-2">
             <dt className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
               {copy.timezone}
             </dt>

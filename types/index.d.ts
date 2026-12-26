@@ -108,6 +108,8 @@ export type TodayItemDTO = {
   // Today checkin status
   todayCheckIn?: {
     id: string
+    date?: string
+    version?: number
     updatedAt?: string
     status: CheckInStatus
     actualEnergy?: EnergyLevel | null

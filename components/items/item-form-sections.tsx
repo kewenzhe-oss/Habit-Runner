@@ -182,7 +182,9 @@ export function HabitUnitTypeButtons({
   ]
 
   return (
-    <div className={cn("grid grid-cols-3", showSubtitles ? "gap-2" : "gap-1.5")}>
+    <div
+      className={cn("grid grid-cols-3", showSubtitles ? "gap-2" : "gap-1.5")}
+    >
       {units.map((u) => (
         <button
           key={u.id}
@@ -193,7 +195,7 @@ export function HabitUnitTypeButtons({
             "min-h-11 border p-2 text-center text-sm font-medium transition-all",
             showSubtitles ? "rounded-lg" : "rounded-md py-2",
             value === u.id
-              ? "shadow-sm border-emerald-600 bg-emerald-600 font-semibold text-white"
+              ? "border-emerald-600 bg-emerald-600 font-semibold text-white shadow-sm"
               : "border-border bg-background text-muted-foreground hover:bg-muted"
           )}
         >
@@ -256,7 +258,7 @@ export function HabitFrequencySelector({
               "min-h-11 rounded-md border px-2 py-2 text-center text-sm font-medium transition-all",
               value === f.id
                 ? isEmerald
-                  ? "shadow-sm border-emerald-600 bg-emerald-600 font-semibold text-white"
+                  ? "border-emerald-600 bg-emerald-600 font-semibold text-white shadow-sm"
                   : "border-primary bg-primary font-semibold text-primary-foreground"
                 : "border-border bg-background text-muted-foreground hover:bg-muted"
             )}
@@ -308,7 +310,7 @@ export function TodoRecurrenceSelector({
               "min-h-11 rounded-md border px-2 py-2 text-center text-sm font-medium transition-all",
               value === r.id
                 ? isBlue
-                  ? "shadow-sm border-blue-600 bg-blue-600 font-semibold text-white"
+                  ? "border-blue-600 bg-blue-600 font-semibold text-white shadow-sm"
                   : "border-primary bg-primary font-semibold text-primary-foreground"
                 : "border-border bg-background text-muted-foreground hover:bg-muted"
             )}
@@ -353,7 +355,9 @@ export function LayerSelector({
         role="group"
         aria-label={dict.form.fields.layerTitle}
         className={
-          isGrid ? "grid grid-cols-2 gap-2 sm:grid-cols-4" : "flex flex-wrap gap-1"
+          isGrid
+            ? "grid grid-cols-2 gap-2 sm:grid-cols-4"
+            : "flex flex-wrap gap-1"
         }
       >
         {LAYER_LIST.map((l) => {
@@ -384,7 +388,9 @@ export function LayerSelector({
                 )}
                 style={{ backgroundColor: l.color }}
               />
-              <span className={isGrid ? "w-full break-words font-semibold" : ""}>
+              <span
+                className={isGrid ? "w-full break-words font-semibold" : ""}
+              >
                 {locale === "zh" ? l.zhLabel : l.label}
               </span>
             </button>
@@ -462,7 +468,9 @@ export function CategoryPickerField({
         value={customCatInput}
         onChange={(e) => onCustomCatChange(e.target.value)}
         placeholder={dict.form.fields.customCategoryPlaceholder}
-        className={isFull ? "text-base sm:text-sm" : "h-11 text-base sm:text-sm"}
+        className={
+          isFull ? "text-base sm:text-sm" : "h-11 text-base sm:text-sm"
+        }
       />
     </div>
   )

@@ -1,9 +1,9 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
+import { MigrationPlan } from "@/lib/migration/conflict-resolver"
 import { LocalMigrationBanner } from "@/components/migration/local-migration-banner"
 import { LocalMigrationDialog } from "@/components/migration/local-migration-dialog"
-import { MigrationPlan } from "@/lib/migration/conflict-resolver"
 
 describe("LocalMigrationBanner", () => {
   it("renders count, email, and triggers action callbacks", async () => {
@@ -162,7 +162,9 @@ describe("LocalMigrationDialog", () => {
     )
 
     expect(screen.getByText("数据合并成功")).toBeInTheDocument()
-    expect(screen.getByText(/已合并 2 条，覆盖 1 条，跳过 0 条重复项/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/已合并 2 条，覆盖 1 条，跳过 0 条重复项/)
+    ).toBeInTheDocument()
 
     const cleanBtn = screen.getByRole("button", { name: /清理本地数据/ })
     await user.click(cleanBtn)

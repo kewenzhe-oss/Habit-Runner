@@ -18,7 +18,9 @@ describe("validation primitives & item update schema", () => {
     expect(ianaTimeZoneSchema.safeParse("UTC").success).toBe(true)
     expect(ianaTimeZoneSchema.safeParse("Asia/Shanghai").success).toBe(true)
     expect(ianaTimeZoneSchema.safeParse("America/New_York").success).toBe(true)
-    expect(ianaTimeZoneSchema.safeParse("Mars/Olympus_Mons").success).toBe(false)
+    expect(ianaTimeZoneSchema.safeParse("Mars/Olympus_Mons").success).toBe(
+      false
+    )
   })
 
   it("allows only https external URLs in getSafeExternalUrl", () => {

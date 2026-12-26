@@ -80,6 +80,7 @@ async function createCheckInsBatch(tx: DbClient, rows: CheckInBatchRow[]) {
         userId,
         itemId,
         date: checkIn.date,
+        version: 1,
         status: checkIn.status,
         plannedEnergy: checkIn.plannedEnergy ?? null,
         actualEnergy: checkIn.actualEnergy ?? null,
@@ -113,6 +114,7 @@ async function upsertCheckInsBatch(tx: DbClient, rows: CheckInBatchRow[]) {
             userId,
             itemId,
             date: checkIn.date,
+            version: 1,
             status: checkIn.status,
             plannedEnergy: checkIn.plannedEnergy ?? null,
             actualEnergy: checkIn.actualEnergy ?? null,
@@ -124,6 +126,7 @@ async function upsertCheckInsBatch(tx: DbClient, rows: CheckInBatchRow[]) {
             nextIntent: checkIn.nextIntent ?? null,
           },
           update: {
+            version: { increment: 1 },
             status: checkIn.status,
             plannedEnergy: checkIn.plannedEnergy ?? null,
             actualEnergy: checkIn.actualEnergy ?? null,

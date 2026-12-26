@@ -1,8 +1,8 @@
 import { Navigation } from "@/types"
+
 import { getDictionary } from "@/lib/i18n"
 
 const dict = getDictionary("zh")
-
 
 export const dashboardLinks: Navigation = {
   data: [

@@ -1,6 +1,6 @@
 import * as React from "react"
 import type { TodayItemDTO } from "@/types"
-import { act, fireEvent, render, screen } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 
 import { useDashboardItems } from "@/hooks/use-dashboard-items"
 import { HabitItem } from "@/components/dashboard/habit-item"
@@ -72,9 +72,9 @@ it("changes a recorded KEPT choice to LAPSED through quit-status", async () => {
     />
   )
 
-  const kept = screen.getByRole("button", { name: "做到了" })
-  const lapsed = screen.getByRole("button", { name: "没做到" })
-  expect(screen.getByText("今天做到了吗？")).toBeInTheDocument()
+  const kept = screen.getByRole("button", { name: /：今天达成目标/ })
+  const lapsed = screen.getByRole("button", { name: /：今天未达成目标/ })
+  expect(screen.getByText(/今天做到了吗？/)).toBeInTheDocument()
   expect(screen.getByRole("status")).toHaveTextContent("已记录：做到了")
   expect(kept).toHaveAttribute("aria-pressed", "true")
   expect(lapsed).toHaveAttribute("aria-pressed", "false")
@@ -89,7 +89,14 @@ it("changes a recorded KEPT choice to LAPSED through quit-status", async () => {
     "/api/items/quit_habit_1/quit-status",
     expect.objectContaining({
       method: "POST",
-      body: JSON.stringify({ status: "LAPSED", date: "2026-10-21" }),
+      body: JSON.stringify({
+        date: "2026-10-21",
+        expectedCheckInId: "kept",
+        expectedVersion: null,
+        expectedUpdatedAt: null,
+        status: "LAPSED",
+        locale: "zh",
+      }),
     })
   )
   expect(onOpenRecord).not.toHaveBeenCalled()
@@ -128,8 +135,8 @@ it("changes a recorded LAPSED choice to KEPT through quit-status", async () => {
     />
   )
 
-  const kept = screen.getByRole("button", { name: "做到了" })
-  const lapsed = screen.getByRole("button", { name: "没做到" })
+  const kept = screen.getByRole("button", { name: /：今天达成目标/ })
+  const lapsed = screen.getByRole("button", { name: /：今天未达成目标/ })
   expect(kept).toHaveAttribute("aria-pressed", "false")
   expect(lapsed).toHaveAttribute("aria-pressed", "true")
   expect(screen.getByRole("status")).toHaveTextContent("已记录：没做到")
@@ -144,7 +151,14 @@ it("changes a recorded LAPSED choice to KEPT through quit-status", async () => {
   expect(global.fetch).toHaveBeenCalledWith(
     "/api/items/quit_habit_1/quit-status",
     expect.objectContaining({
-      body: JSON.stringify({ status: "KEPT", date: "2026-10-21" }),
+      body: JSON.stringify({
+        date: "2026-10-21",
+        expectedCheckInId: "lapsed",
+        expectedVersion: null,
+        expectedUpdatedAt: null,
+        status: "KEPT",
+        locale: "zh",
+      }),
     })
   )
 })
@@ -161,12 +175,12 @@ it("does not request the selected choice or repeat a pending choice", async () =
     />
   )
 
-  fireEvent.click(screen.getByRole("button", { name: "做到了" }))
+  fireEvent.click(screen.getByRole("button", { name: /：今天达成目标/ }))
   expect(global.fetch).not.toHaveBeenCalled()
 
-  fireEvent.click(screen.getByRole("button", { name: "没做到" }))
-  fireEvent.click(screen.getByRole("button", { name: "没做到" }))
-  fireEvent.click(screen.getByRole("button", { name: "做到了" }))
+  fireEvent.click(screen.getByRole("button", { name: /：今天未达成目标/ }))
+  fireEvent.click(screen.getByRole("button", { name: /：今天未达成目标/ }))
+  fireEvent.click(screen.getByRole("button", { name: /：今天达成目标/ }))
   expect(global.fetch).toHaveBeenCalledTimes(1)
 
   await act(async () => {
@@ -195,18 +209,16 @@ it("keeps the original recorded choice when saving fails", async () => {
   )
 
   await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: "没做到" }))
+    fireEvent.click(screen.getByRole("button", { name: /：今天未达成目标/ }))
   })
 
-  expect(screen.getByRole("button", { name: "做到了" })).toHaveAttribute(
-    "aria-pressed",
-    "true"
-  )
-  expect(screen.getByRole("button", { name: "没做到" })).toHaveAttribute(
-    "aria-pressed",
-    "false"
-  )
-  expect(screen.getByRole("button", { name: "做到了" })).toBeEnabled()
+  expect(
+    screen.getByRole("button", { name: /：今天达成目标/ })
+  ).toHaveAttribute("aria-pressed", "true")
+  expect(
+    screen.getByRole("button", { name: /：今天未达成目标/ })
+  ).toHaveAttribute("aria-pressed", "false")
+  expect(screen.getByRole("button", { name: /：今天达成目标/ })).toBeEnabled()
   expect(global.fetch).toHaveBeenCalledTimes(1)
 })
 
@@ -222,19 +234,19 @@ it("restores the original choice when fetch rejects", async () => {
   )
 
   await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: "没做到" }))
+    fireEvent.click(screen.getByRole("button", { name: /：今天未达成目标/ }))
   })
 
-  expect(screen.getByRole("button", { name: "做到了" })).toHaveAttribute(
-    "aria-pressed",
-    "true"
+  await waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: /：今天达成目标/ })
+    ).toHaveAttribute("aria-pressed", "true")
   )
-  expect(screen.getByRole("button", { name: "做到了" })).toBeEnabled()
-  expect(screen.getByRole("button", { name: "没做到" })).toHaveAttribute(
-    "aria-pressed",
-    "false"
-  )
-  expect(global.fetch).toHaveBeenCalledTimes(1)
+  expect(screen.getByRole("button", { name: /：今天达成目标/ })).toBeEnabled()
+  expect(
+    screen.getByRole("button", { name: /：今天未达成目标/ })
+  ).toHaveAttribute("aria-pressed", "false")
+  expect(global.fetch).toHaveBeenCalledTimes(2)
 })
 
 it("restores the original choice when a successful response cannot be parsed", async () => {
@@ -252,22 +264,20 @@ it("restores the original choice when a successful response cannot be parsed", a
   )
 
   await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: "没做到" }))
+    fireEvent.click(screen.getByRole("button", { name: /：今天未达成目标/ }))
   })
 
-  expect(screen.getByRole("button", { name: "做到了" })).toHaveAttribute(
-    "aria-pressed",
-    "true"
-  )
-  expect(screen.getByRole("button", { name: "做到了" })).toBeEnabled()
-  expect(screen.getByRole("button", { name: "没做到" })).toHaveAttribute(
-    "aria-pressed",
-    "false"
-  )
+  expect(
+    screen.getByRole("button", { name: /：今天达成目标/ })
+  ).toHaveAttribute("aria-pressed", "true")
+  expect(screen.getByRole("button", { name: /：今天达成目标/ })).toBeEnabled()
+  expect(
+    screen.getByRole("button", { name: /：今天未达成目标/ })
+  ).toHaveAttribute("aria-pressed", "false")
   expect(global.fetch).toHaveBeenCalledTimes(1)
 })
 
-it("allows a failed choice to be retried successfully", async () => {
+it("retries a dropped transport before surfacing a save failure", async () => {
   const fetchMock = jest
     .fn()
     .mockRejectedValueOnce(new Error("Network unavailable"))
@@ -291,27 +301,17 @@ it("allows a failed choice to be retried successfully", async () => {
   )
 
   await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: "没做到" }))
+    fireEvent.click(screen.getByRole("button", { name: /：今天未达成目标/ }))
   })
 
-  expect(screen.getByRole("button", { name: "做到了" })).toHaveAttribute(
-    "aria-pressed",
-    "true"
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+  await waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: /：今天未达成目标/ })
+    ).toHaveAttribute("aria-pressed", "true")
   )
-  expect(screen.getByRole("button", { name: "做到了" })).toBeEnabled()
-
-  await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: "没做到" }))
-  })
-
-  expect(fetchMock).toHaveBeenCalledTimes(2)
-  expect(screen.getByRole("button", { name: "没做到" })).toHaveAttribute(
-    "aria-pressed",
-    "true"
-  )
-  expect(screen.getByRole("button", { name: "做到了" })).toHaveAttribute(
-    "aria-pressed",
-    "false"
-  )
-  expect(screen.getByRole("button", { name: "没做到" })).toBeEnabled()
+  expect(
+    screen.getByRole("button", { name: /：今天达成目标/ })
+  ).toHaveAttribute("aria-pressed", "false")
+  expect(screen.getByRole("button", { name: /：今天未达成目标/ })).toBeEnabled()
 })

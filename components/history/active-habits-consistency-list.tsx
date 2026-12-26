@@ -178,6 +178,7 @@ export function ActiveHabitsConsistencyList({
                     <p className="text-xs text-muted-foreground">
                       {format(listDict.totalCompleted, {
                         count: item.totalCompletedCount,
+                        s: item.totalCompletedCount === 1 ? "" : "s",
                       })}
                     </p>
                   </div>

@@ -1,39 +1,61 @@
 import { spawn } from "node:child_process"
-import { writeFileSync, existsSync, mkdirSync } from "node:fs"
+import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import { PrismaClient } from "@prisma/client"
 
 const require = createRequire(import.meta.url)
 const { encode } = require("next-auth/jwt")
 
-const screenshotDir = "/Users/grangerfdad/.codex/visualizations/2026/10/21/01a15c20-129c-7f30-8094-0f78e9efe790"
+const screenshotDir =
+  "/Users/grangerfdad/.codex/visualizations/2026/10/21/01a15c20-129c-7f30-8094-0f78e9efe790"
 if (!existsSync(screenshotDir)) mkdirSync(screenshotDir, { recursive: true })
 
 const db = new PrismaClient()
-const user = await db.user.findUniqueOrThrow({ where: { email: "demo@habitrunner.dev" } })
+const user = await db.user.findUniqueOrThrow({
+  where: { email: "demo@habitrunner.dev" },
+})
 const token = await encode({
   secret: process.env.NEXTAUTH_SECRET,
   maxAge: 3600,
-  token: { id: user.id, name: user.name, email: user.email, picture: user.image },
+  token: {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    picture: user.image,
+  },
 })
 await db.$disconnect()
 
-const chromeProc = spawn("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", [
-  "--headless=new", "--disable-gpu", "--remote-debugging-port=9230",
-  "--user-data-dir=/tmp/qa-perf-dialog-" + Date.now(), "about:blank"
-], { stdio: "ignore" })
+const chromeProc = spawn(
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  [
+    "--headless=new",
+    "--disable-gpu",
+    "--remote-debugging-port=9230",
+    "--user-data-dir=/tmp/qa-perf-dialog-" + Date.now(),
+    "about:blank",
+  ],
+  { stdio: "ignore" }
+)
 
-const cleanup = () => { try { chromeProc.kill() } catch {} }
+const cleanup = () => {
+  try {
+    chromeProc.kill()
+  } catch {}
+}
 process.on("exit", cleanup)
 process.on("SIGINT", cleanup)
 
-await new Promise(r => setTimeout(r, 1500))
+await new Promise((r) => setTimeout(r, 1500))
 
 const versionRes = await fetch("http://127.0.0.1:9230/json/list")
 const targets = await versionRes.json()
-const pageTarget = targets.find(t => t.type === "page") || targets[0]
+const pageTarget = targets.find((t) => t.type === "page") || targets[0]
 const ws = new WebSocket(pageTarget.webSocketDebuggerUrl)
-await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej })
+await new Promise((res, rej) => {
+  ws.onopen = res
+  ws.onerror = rej
+})
 
 let msgId = 1
 const callbacks = new Map()
@@ -77,11 +99,17 @@ await sendCDP("Emulation.setDeviceMetricsOverride", {
   mobile: true,
 })
 
-await sendCDP("Page.navigate", { url: "http://localhost:3000/items/local_perf_water" })
-await new Promise(r => setTimeout(r, 2000))
+await sendCDP("Page.navigate", {
+  url: "http://localhost:3000/items/local_perf_water",
+})
+await new Promise((r) => setTimeout(r, 2000))
 
 async function evaluate(expression) {
-  const res = await sendCDP("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })
+  const res = await sendCDP("Runtime.evaluate", {
+    expression,
+    returnByValue: true,
+    awaitPromise: true,
+  })
   return res.result.value
 }
 
@@ -108,7 +136,7 @@ const triggerAudit = await evaluate(`(() => {
 })()`)
 console.log("Trigger audit:", triggerAudit)
 
-await new Promise(r => setTimeout(r, 400))
+await new Promise((r) => setTimeout(r, 400))
 await takeScreenshot(`${screenshotDir}/item-detail-compact-trigger-375px.png`)
 
 // 2. Click trigger: Dialog inspection
@@ -116,7 +144,7 @@ await evaluate(`(() => {
   const btn = Array.from(document.querySelectorAll("button")).find(b => b.textContent.includes("每周统计"));
   if (btn) btn.click();
 })()`)
-await new Promise(r => setTimeout(r, 600))
+await new Promise((r) => setTimeout(r, 600))
 
 const dialogAudit = await evaluate(`(() => {
   const dialog = document.querySelector('[role="dialog"]');
@@ -147,7 +175,7 @@ await evaluate(`(() => {
   const closeBtn = document.querySelector('[role="dialog"] button');
   if (closeBtn) closeBtn.click();
 })()`)
-await new Promise(r => setTimeout(r, 500))
+await new Promise((r) => setTimeout(r, 500))
 
 const afterCloseAudit = await evaluate(`(() => {
   const dialog = document.querySelector('[role="dialog"]');

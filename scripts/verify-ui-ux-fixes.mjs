@@ -1,12 +1,13 @@
 import { spawn } from "node:child_process"
-import { writeFileSync, existsSync, mkdirSync } from "node:fs"
+import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import { PrismaClient } from "@prisma/client"
 
 const require = createRequire(import.meta.url)
 const { encode } = require("next-auth/jwt")
 
-const screenshotDir = "/Users/grangerfdad/.codex/visualizations/2026/10/21/01a15c20-129c-7f30-8094-0f78e9efe790"
+const screenshotDir =
+  "/Users/grangerfdad/.codex/visualizations/2026/10/21/01a15c20-129c-7f30-8094-0f78e9efe790"
 if (!existsSync(screenshotDir)) {
   mkdirSync(screenshotDir, { recursive: true })
 }
@@ -131,7 +132,7 @@ try {
   // 1. Dashboard: Daily Wisdom check
   console.log("\n=== Verifying Dashboard Daily Wisdom ===")
   await navigate("http://localhost:3000/dashboard")
-  
+
   // Scroll to Daily Wisdom
   await evaluate(`(() => {
     const el = document.getElementById("today-wisdom-title");
@@ -164,7 +165,7 @@ try {
   // 2. Insights: GlobalActivityHeatmap check
   console.log("\n=== Verifying GlobalActivityHeatmap Mobile ===")
   await navigate("http://localhost:3000/insights")
-  
+
   // Click "近 16 周" button
   await evaluate(`(() => {
     const buttons = Array.from(document.querySelectorAll("button"));

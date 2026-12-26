@@ -31,7 +31,8 @@ export function partitionDashboardItems(
   items: TodayItemDTO[],
   selectedCategory: string,
   isLowEnergyMode: boolean,
-  showAllEnergy: boolean
+  showAllEnergy: boolean,
+  recentlyCompletedTodoIds: ReadonlySet<string> = new Set()
 ) {
   const hasHabits = items.some(
     (item) => item.type === "HABIT" || item.type === "QUIT_HABIT"
@@ -75,13 +76,20 @@ export function partitionDashboardItems(
     categoryFiltered.filter(
       (i) =>
         i.type === "TODO" &&
-        !isTodoCompleted(i) &&
-        (!shouldFilterLowEnergy || i.priority === "HIGH")
+        (!isTodoCompleted(i) || recentlyCompletedTodoIds.has(i.id)) &&
+        (!shouldFilterLowEnergy ||
+          i.priority === "HIGH" ||
+          recentlyCompletedTodoIds.has(i.id))
     )
   )
 
   const completedTodos = categoryFiltered
-    .filter((i) => i.type === "TODO" && isTodoCompleted(i))
+    .filter(
+      (i) =>
+        i.type === "TODO" &&
+        isTodoCompleted(i) &&
+        !recentlyCompletedTodoIds.has(i.id)
+    )
     .sort((a, b) => {
       const timeA = new Date(a.updatedAt || a.createdAt).getTime()
       const timeB = new Date(b.updatedAt || b.createdAt).getTime()
@@ -130,9 +138,11 @@ export function LowEnergyBanner({
     : energy === "REST"
       ? format(dict.dashboard.actions.restEnergyNote, {
           count: hiddenHabitsCount,
+          s: hiddenHabitsCount === 1 ? "" : "s",
         })
       : format(dict.dashboard.actions.lowEnergyNote, {
           count: hiddenHabitsCount,
+          s: hiddenHabitsCount === 1 ? "" : "s",
         })
 
   return (
@@ -232,14 +242,16 @@ export function CompletedTodosSection({
   onOpenRecord,
   onRefresh,
   onMutate,
+  getRemoveFocusFallback,
   pendingIds,
   dateStr,
 }: {
   completedTodos: TodayItemDTO[]
   isLowEnergyMode: boolean
-  onOpenRecord: (item: TodayItemDTO) => void
+  onOpenRecord: (item: TodayItemDTO, source?: HTMLElement | null) => void
   onRefresh: () => void
   onMutate: MutateDashboardItem
+  getRemoveFocusFallback: () => HTMLElement | null
   pendingIds: Set<string>
   dateStr?: string
 }) {
@@ -297,6 +309,7 @@ export function CompletedTodosSection({
                 onOpenRecord={onOpenRecord}
                 onRefresh={onRefresh}
                 onMutate={onMutate}
+                getRemoveFocusFallback={getRemoveFocusFallback}
                 isPending={pendingIds.has(item.id)}
                 dateStr={dateStr}
               />
