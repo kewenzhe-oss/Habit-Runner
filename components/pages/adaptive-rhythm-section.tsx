@@ -34,16 +34,16 @@ export default function AdaptiveRhythmSection() {
     >
       <div className="mx-auto grid max-w-5xl gap-8 lg:grid-cols-[1fr_1.2fr] lg:items-start lg:gap-16">
         <header className="min-w-0 lg:pt-2">
-          <p className="text-xs font-medium tracking-[0.14em] text-muted-foreground">
+          <p className="text-ui-meta font-medium text-muted-foreground">
             {dict.sectionBadge}
           </p>
           <h2
-            className="mt-4 text-balance text-2xl font-semibold leading-snug tracking-tight text-foreground sm:text-3xl"
+            className="mt-4 text-display-section font-semibold tracking-tight text-foreground"
             id="adaptive-rhythm-heading"
           >
             {dict.sectionTitle}
           </h2>
-          <p className="mt-5 max-w-lg text-sm leading-7 text-muted-foreground sm:text-base">
+          <p className="mt-5 max-w-[32ic] text-pretty text-ui-body text-muted-foreground">
             {dict.sectionSubtext}
           </p>
         </header>

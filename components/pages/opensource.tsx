@@ -13,10 +13,13 @@ export default function OpenSource() {
     >
       <div className="mx-auto flex max-w-5xl flex-col justify-between gap-5 sm:flex-row sm:items-center">
         <div className="space-y-2">
-          <h2 id="opensource-title" className="text-lg font-semibold">
+          <h2
+            id="opensource-title"
+            className="text-display-section font-semibold tracking-tight"
+          >
             {dict.title}
           </h2>
-          <p className="text-sm leading-6 text-muted-foreground">
+          <p className="max-w-[32ic] text-pretty text-ui-body text-muted-foreground">
             {dict.subtext}
           </p>
         </div>

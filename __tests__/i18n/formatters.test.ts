@@ -76,6 +76,8 @@ describe("Locale-aware Formatters", () => {
 
       expect(formatLocalizedUnit(10, "页", "en")).toBe("pages")
       expect(formatLocalizedUnit(1, "页", "en")).toBe("page")
+      expect(formatLocalizedUnit(8, "杯", "en")).toBe("cups")
+      expect(formatLocalizedUnit(1, "cups", "zh")).toBe("杯")
     })
   })
 

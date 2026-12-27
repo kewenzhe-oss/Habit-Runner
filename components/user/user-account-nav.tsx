@@ -56,7 +56,7 @@ export function UserAccountNav({
             name: user.name || null,
             image: user.image || null,
           }}
-          className="h-8 w-8"
+          className="h-[32px] w-[32px] [&_svg]:max-h-[20px] [&_svg]:max-w-[20px]"
         />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">

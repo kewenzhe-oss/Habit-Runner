@@ -4,8 +4,14 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
 import type { MutateDashboardItem } from "@/lib/domain/dashboard"
+import { toast } from "@/components/ui/use-toast"
 import { HabitItem } from "@/components/dashboard/habit-item"
 import { RecordActionModal } from "@/components/dashboard/record-action-modal"
+
+jest.mock("@/components/ui/use-toast", () => {
+  const actual = jest.requireActual("@/components/ui/use-toast")
+  return { ...actual, toast: jest.fn(actual.toast) }
+})
 
 describe("HabitItem", () => {
   const mockHabit: TodayItemDTO = {
@@ -222,8 +228,8 @@ describe("HabitItem", () => {
 
     expect(
       screen.getByRole("button", { name: "记录“每日深度阅读”" })
-    ).toHaveClass("hidden")
-    expect(screen.getByText(/阅读20分钟 · 连续 5 天/)).toHaveClass("truncate")
+    ).toHaveClass("habit-row-tool")
+    expect(screen.getByText("阅读20分钟")).toBeInTheDocument()
 
     rerender(
       <HabitItem
@@ -233,101 +239,57 @@ describe("HabitItem", () => {
       />
     )
 
-    expect(screen.getByText("连续 4 天")).toHaveClass("truncate")
+    expect(screen.getByText("已完成")).toBeInTheDocument()
     expect(screen.queryByText(/阅读20分钟/)).not.toBeInTheDocument()
   })
 
-  test("keeps one contextual hint line before and after recording", () => {
-    const beforeRecording: TodayItemDTO = {
-      ...binaryHabit,
+  test("keeps the saved amount in the row and the full next intent in the record", () => {
+    const recorded: TodayItemDTO = {
+      ...mockHabit,
       tomorrowHint: "先读一章",
-    }
-    const afterRecording: TodayItemDTO = {
-      ...beforeRecording,
       todayCheckIn: {
-        id: "c_binary",
+        id: "saved",
+        version: 2,
         status: "COMPLETED",
         actualEnergy: "NORMAL",
-        actionText: "已完成",
-        notes: null,
-        updatedAt: "2026-08-28T08:00:00.000Z",
+        actualAmount: 9,
+        nextIntent: "明天先准备两分钟",
       },
-    }
-
-    const { rerender } = render(
-      <HabitItem
-        item={beforeRecording}
-        onOpenRecord={jest.fn()}
-        onRefresh={jest.fn()}
-      />
-    )
-
-    expect(screen.getByText(/今日方向：先读一章/)).toBeInTheDocument()
-
-    rerender(
-      <HabitItem
-        item={afterRecording}
-        onOpenRecord={jest.fn()}
-        onRefresh={jest.fn()}
-      />
-    )
-
-    expect(screen.getByText(/今日方向：先读一章/)).toBeInTheDocument()
-
-    rerender(
-      <HabitItem
-        item={{
-          ...afterRecording,
-          todayCheckIn: {
-            ...afterRecording.todayCheckIn!,
-            nextIntent: "明天继续第二章",
-          },
-        }}
-        onOpenRecord={jest.fn()}
-        onRefresh={jest.fn()}
-      />
-    )
-
-    expect(screen.getByText(/明日预演：明天继续第二章/)).toBeInTheDocument()
-    expect(screen.queryByText(/今日方向：先读一章/)).not.toBeInTheDocument()
-  })
-
-  test("keeps a single detail line when the first next intent is added", () => {
-    const withoutHint: TodayItemDTO = {
-      ...binaryHabit,
-      tomorrowHint: null,
     }
     const { container, rerender } = render(
       <HabitItem
-        item={withoutHint}
+        item={mockHabit}
         onOpenRecord={jest.fn()}
         onRefresh={jest.fn()}
       />
     )
-
-    expect(container.querySelectorAll("[data-habit-detail]")).toHaveLength(1)
-
+    const summary = container.querySelector("[data-habit-detail]")
     rerender(
       <HabitItem
-        item={{
-          ...withoutHint,
-          todayCheckIn: {
-            id: "saved",
-            version: 2,
-            status: "COMPLETED",
-            actualEnergy: "NORMAL",
-            nextIntent: "明天先准备两分钟",
-          },
-        }}
+        item={recorded}
         onOpenRecord={jest.fn()}
         onRefresh={jest.fn()}
       />
     )
+    expect(container.querySelector("[data-habit-detail]")).toBe(summary)
+    expect(summary).toHaveTextContent("9 分钟")
+    expect(summary).not.toHaveTextContent(/连续|明天先准备两分钟/)
+    expect(screen.getByText("9 分钟")).not.toHaveClass("truncate")
+    expect(
+      screen.getByRole("button", { name: "调整“每日深度阅读”的记录" })
+    ).toHaveAccessibleDescription("9 分钟")
 
-    expect(container.querySelectorAll("[data-habit-detail]")).toHaveLength(1)
-    expect(container.querySelector("[data-habit-detail]")).toHaveTextContent(
-      "明日预演：明天先准备两分钟"
+    render(
+      <RecordActionModal
+        item={recorded}
+        open
+        onOpenChange={jest.fn()}
+        onSuccess={jest.fn()}
+      />
     )
+    expect(screen.getByText("连续 5 天")).toBeVisible()
+    expect(screen.getByText("先读一章")).toBeVisible()
+    expect(screen.getByDisplayValue("明天先准备两分钟")).toBeVisible()
   })
 
   test("returns focus to the record trigger without changing scroll", async () => {
@@ -560,7 +522,7 @@ describe("HabitItem", () => {
     )
   })
 
-  test("renders Rest state with explicit rest tooltip and streak label", () => {
+  test("keeps a rest result short and shows the full reason in the log", () => {
     const restMock: TodayItemDTO = {
       ...mockHabit,
       actionStreak: 12,
@@ -586,7 +548,19 @@ describe("HabitItem", () => {
     expect(
       screen.getByRole("button", { name: "调整“每日深度阅读”的记录" })
     ).toBeInTheDocument()
-    expect(screen.getByText(/身体疲惫 · 连续 12 天/)).toBeInTheDocument()
+    expect(screen.getByText("已休整")).toBeVisible()
+    expect(screen.queryByText("身体疲惫")).not.toBeInTheDocument()
+
+    render(
+      <RecordActionModal
+        item={restMock}
+        open
+        onOpenChange={jest.fn()}
+        onSuccess={jest.fn()}
+      />
+    )
+    expect(screen.getByText("身体疲惫")).toBeVisible()
+    expect(screen.getByText("连续 12 天")).toBeVisible()
   })
 
   test("saves only the actual amount chosen, and clearing it disables saving", async () => {
@@ -938,8 +912,9 @@ describe("HabitItem", () => {
     })
   })
 
-  test("closes immediately after persistence while dashboard refresh continues", async () => {
+  test("closes quietly after persistence and offers a retry if refresh fails", async () => {
     const onOpenChange = jest.fn()
+    const notify = jest.mocked(toast).mockClear()
     let resolveRefresh!: (value: boolean) => void
     const onSuccess = jest.fn(
       () =>
@@ -978,10 +953,17 @@ describe("HabitItem", () => {
 
     expect(onOpenChange).toHaveBeenCalledWith(false)
     expect(onSuccess).toHaveBeenCalledTimes(1)
+    expect(notify).not.toHaveBeenCalled()
 
     await act(async () => {
-      resolveRefresh(true)
+      resolveRefresh(false)
     })
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "已记录",
+        action: expect.anything(),
+      })
+    )
   })
 
   test("keeps the sheet open for a terminal 409 conflict", async () => {
@@ -1085,7 +1067,9 @@ describe("HabitItem", () => {
     )
 
     expect(document.querySelector("details")).not.toHaveAttribute("open")
-    expect(document.querySelector("summary")).toHaveTextContent("补充记录")
+    expect(document.querySelector("summary")).toHaveTextContent(
+      "记录详情与笔记"
+    )
     expect(document.querySelector("summary")).not.toHaveTextContent("已填写")
     expect(screen.getByText("主动休息").closest("button")).toHaveAttribute(
       "aria-pressed",
@@ -1235,7 +1219,7 @@ describe("HabitItem", () => {
       />
     )
 
-    fireEvent.click(screen.getByText("补充记录"))
+    fireEvent.click(screen.getByText("记录详情与笔记"))
     expect(screen.getByRole("textbox", { name: "今天的感想" })).toHaveAttribute(
       "maxlength",
       "500"

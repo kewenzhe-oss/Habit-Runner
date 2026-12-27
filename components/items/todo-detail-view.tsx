@@ -24,7 +24,7 @@ import { formatLocalizedDate, useI18n } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 import { getSafeExternalUrl } from "@/lib/validations/common"
 import { buttonVariants } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { toast } from "@/components/ui/use-toast"
 import { Icons } from "@/components/icons"
 import { DashboardHeader } from "@/components/pages/dashboard/dashboard-header"
@@ -241,7 +241,7 @@ export function TodoDetailView({
             </div>
 
             {/* Dates info */}
-            <div className="space-y-1 text-xs text-muted-foreground">
+            <div className="space-y-1 text-ui-meta text-muted-foreground">
               {item.dueDate && (
                 <p>
                   <span className="font-medium text-foreground">
@@ -300,9 +300,9 @@ export function TodoDetailView({
       {item.toolLinks.length > 0 && (
         <Card className="p-4">
           <CardHeader className="p-0 pb-3">
-            <CardTitle className="text-sm font-semibold tracking-tight">
+            <h2 className="text-ui-section font-semibold">
               {dict.item.detail.connectedToolsTitle}
-            </CardTitle>
+            </h2>
           </CardHeader>
           <CardContent className="p-0">
             <div className="flex flex-wrap gap-2.5">
@@ -331,26 +331,26 @@ export function TodoDetailView({
       {item.checkIns && item.checkIns.length > 0 && (
         <Card className="p-4">
           <CardHeader className="p-0 pb-3">
-            <CardTitle className="text-sm font-semibold tracking-tight">
+            <h2 className="text-ui-section font-semibold">
               {dict.item.detail.historyTitle}
-            </CardTitle>
+            </h2>
           </CardHeader>
           <CardContent className="p-0">
             <div className="divide-y divide-border/60 rounded-lg border">
               {item.checkIns.map((c) => (
                 <div
                   key={c.id}
-                  className="flex items-center justify-between p-3 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-2 p-3 text-ui-body"
                 >
                   <div className="space-y-0.5">
                     <span className="font-medium text-foreground">
                       {formatLocalizedDate(c.date, locale)}
                     </span>
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-ui-meta text-muted-foreground">
                       {locale === "zh" ? "已完成" : "Completed"}
                     </p>
                   </div>
-                  <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                  <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                     {locale === "zh" ? "办结" : "Completed"}
                   </span>
                 </div>

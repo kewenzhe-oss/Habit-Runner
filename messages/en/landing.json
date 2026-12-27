@@ -1,7 +1,7 @@
 {
   "hero": {
     "eyebrow": "Personal Action & Rhythm System",
-    "title": "A little every day, magnified over time.",
+    "titleClauses": ["A little every day, ", "magnified over time."],
     "subtitle": "Record your daily actions, see what time brings.",
     "ctaPrimary": "Enter My Actions",
     "ctaSecondary": "Sign In",

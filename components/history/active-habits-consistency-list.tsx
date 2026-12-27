@@ -100,7 +100,7 @@ function ThisWeekTraceBar({
           >
             <span
               className={cn(
-                "text-[11px] leading-none",
+                "text-xs leading-tight",
                 isToday ? "font-bold text-primary" : "text-muted-foreground"
               )}
             >
@@ -131,15 +131,17 @@ export function ActiveHabitsConsistencyList({
       <div className="space-y-0.5">
         <div className="flex items-center gap-2">
           <Icons.fire className="h-4 w-4 text-amber-500/80" />
-          <h2 className="text-sm font-semibold text-foreground">
+          <h2 className="text-ui-section font-semibold text-foreground">
             {listDict.title}
           </h2>
         </div>
-        <p className="text-xs text-muted-foreground">{listDict.description}</p>
+        <p className="text-ui-body text-muted-foreground">
+          {listDict.description}
+        </p>
       </div>
 
       {items.length === 0 ? (
-        <div className="rounded-xl border border-dashed py-8 text-center text-xs text-muted-foreground">
+        <div className="rounded-xl border border-dashed py-8 text-center text-ui-body text-muted-foreground">
           <p>{listDict.empty}</p>
         </div>
       ) : (
@@ -164,18 +166,18 @@ export function ActiveHabitsConsistencyList({
                   />
 
                   <div className="min-w-0 space-y-0.5">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium text-foreground transition-colors group-hover:text-primary">
+                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                      <span className="text-ui-body font-medium text-foreground transition-colors [overflow-wrap:anywhere] group-hover:text-primary">
                         {item.title}
                       </span>
                       {item.type !== "TODO" && streakCount > 0 && (
-                        <span className="text-xs text-muted-foreground">
+                        <span className="text-ui-meta tabular-nums text-muted-foreground">
                           {streakCount}
                           {locale === "zh" ? "天" : "d"}
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-ui-meta tabular-nums text-muted-foreground">
                       {format(listDict.totalCompleted, {
                         count: item.totalCompletedCount,
                         s: item.totalCompletedCount === 1 ? "" : "s",

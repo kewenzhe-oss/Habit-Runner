@@ -10,7 +10,6 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card"
 import {
   Popover,
@@ -240,11 +239,11 @@ export function GlobalActivityHeatmap({
         <div className="space-y-0.5">
           <div className="flex items-center gap-2">
             <Icons.calendar className="h-4 w-4 text-muted-foreground" />
-            <CardTitle className="text-base font-bold tracking-tight text-foreground">
+            <h2 className="text-ui-section font-semibold text-foreground">
               {heatmapDict.title}
-            </CardTitle>
+            </h2>
           </div>
-          <CardDescription className="text-xs text-muted-foreground">
+          <CardDescription className="text-ui-body text-muted-foreground">
             {heatmapDict.description}
           </CardDescription>
         </div>
@@ -261,7 +260,7 @@ export function GlobalActivityHeatmap({
               onClick={() => setWindowWeeks(weeks)}
               aria-pressed={windowWeeks === weeks}
               className={cn(
-                "min-h-11 min-w-11 rounded-md px-2.5 py-1 text-xs font-semibold transition-[background-color,color,transform] duration-150 active:scale-95 motion-reduce:transform-none",
+                "min-h-11 min-w-11 rounded-md px-2.5 py-1 text-ui-meta font-semibold tabular-nums transition-[background-color,color,transform] duration-150 active:scale-95 motion-reduce:transform-none",
                 windowWeeks === weeks
                   ? "bg-background text-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground"
@@ -278,7 +277,7 @@ export function GlobalActivityHeatmap({
       </CardHeader>
 
       <CardContent className="min-w-0 max-w-full space-y-3 p-0">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2 text-ui-meta text-muted-foreground">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             {(
               [
@@ -315,7 +314,7 @@ export function GlobalActivityHeatmap({
             ))}
           </div>
 
-          <span className="text-xs text-muted-foreground">
+          <span className="text-ui-meta text-muted-foreground">
             {heatmapDict.calendarWeeks}
           </span>
         </div>
@@ -397,7 +396,7 @@ export function GlobalActivityHeatmap({
                         </button>
                       </PopoverTrigger>
                       <PopoverContent
-                        className="w-72 max-w-[calc(100vw-2rem)] space-y-3 text-xs"
+                        className="w-72 max-w-[calc(100vw-2rem)] space-y-3 text-ui-body"
                         side="top"
                         align="center"
                         aria-label={ariaLabel}
@@ -423,7 +422,7 @@ export function GlobalActivityHeatmap({
                         </div>
 
                         <div>
-                          <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                          <p className="mb-1.5 text-ui-meta font-semibold text-muted-foreground">
                             {heatmapDict.actionsLabel}
                           </p>
                           {day.actions.length > 0 ? (
@@ -431,12 +430,12 @@ export function GlobalActivityHeatmap({
                               {day.actions.map((action, actionIndex) => (
                                 <li
                                   key={`${action.title}-${actionIndex}`}
-                                  className="flex items-start justify-between gap-3 rounded-md bg-muted/40 px-2 py-1.5"
+                                  className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 rounded-md bg-muted/40 px-2 py-1.5"
                                 >
-                                  <span className="min-w-0 break-words font-medium text-foreground">
+                                  <span className="min-w-0 font-medium text-foreground [overflow-wrap:anywhere]">
                                     {action.title}
                                   </span>
-                                  <span className="shrink-0 text-[10px] text-muted-foreground">
+                                  <span className="text-ui-meta text-muted-foreground">
                                     {getActionStatus(action.status)}
                                   </span>
                                 </li>
@@ -466,7 +465,7 @@ export function GlobalActivityHeatmap({
         </div>
 
         {effectiveSpanDays <= 7 && (
-          <div className="flex items-center justify-center gap-2 rounded-lg bg-muted/30 p-2.5 text-center text-xs text-muted-foreground">
+          <div className="flex items-center justify-center gap-2 rounded-lg bg-muted/30 p-2.5 text-center text-ui-body text-muted-foreground">
             <Icons.sparkles
               aria-hidden="true"
               className="h-3.5 w-3.5 shrink-0"

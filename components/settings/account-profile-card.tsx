@@ -109,7 +109,7 @@ export function AccountProfileCard({
       <CardContent className="space-y-4">
         <dl className="grid gap-3 text-sm sm:grid-cols-2">
           <div className="min-w-0 rounded-lg border bg-muted/20 px-3 py-2.5">
-            <dt className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+            <dt className="text-ui-meta font-medium text-muted-foreground">
               {copy.email}
             </dt>
             <dd className="mt-1 break-all font-medium text-foreground">
@@ -117,7 +117,7 @@ export function AccountProfileCard({
             </dd>
           </div>
           <div className="min-w-0 rounded-lg border bg-muted/20 px-3 py-2.5">
-            <dt className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+            <dt className="text-ui-meta font-medium text-muted-foreground">
               {copy.joined}
             </dt>
             <dd className="mt-1 font-medium text-foreground">
@@ -127,7 +127,7 @@ export function AccountProfileCard({
             </dd>
           </div>
           <div className="min-w-0 rounded-lg border bg-muted/20 px-3 py-2.5 sm:col-span-2">
-            <dt className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+            <dt className="text-ui-meta font-medium text-muted-foreground">
               {copy.timezone}
             </dt>
             <dd className="mt-1 flex flex-col gap-2 font-medium text-foreground sm:flex-row sm:items-center sm:justify-between">

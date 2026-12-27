@@ -25,12 +25,7 @@ import {
 } from "@/lib/domain/dashboard"
 import { addCalendarDays, getBrowserToday } from "@/lib/domain/date"
 import { triggerHaptic } from "@/lib/haptics"
-import {
-  formatLocalizedDate,
-  formatLocalizedUnit,
-  formatStructuredCheckInAction,
-  useI18n,
-} from "@/lib/i18n"
+import { formatLocalizedDate, formatLocalizedUnit, useI18n } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 import { getSafeExternalUrl } from "@/lib/validations/common"
 import { buttonVariants } from "@/components/ui/button"
@@ -168,6 +163,7 @@ export const HabitItem = React.memo(function HabitItem({
   getRemoveFocusFallback,
 }: HabitItemProps) {
   const { dict, format, locale } = useI18n()
+  const detailId = React.useId()
   const [isSaving, setIsLoading] = React.useState(false)
   const [isCheckHovered, setIsCheckHovered] = React.useState(false)
   const [deleteDialogOpen, setDeleteDialogOpen] = React.useState(false)
@@ -219,11 +215,6 @@ export const HabitItem = React.memo(function HabitItem({
         domain: toolDomain,
       })
     : ""
-
-  const streakCount =
-    item.type === "QUIT_HABIT"
-      ? item.maintainedDays ?? item.actionStreak ?? 0
-      : item.rhythmStreak ?? item.actionStreak ?? 0
 
   const notifyDateChanged = async () => {
     const refreshed = await onRefresh()
@@ -1012,65 +1003,31 @@ export const HabitItem = React.memo(function HabitItem({
           })
         : item.recommendedAction
 
-  const recordedSummary =
-    item.type === "HABIT" && isCheckedIn
-      ? isRestChecked
-        ? item.todayCheckIn
-          ? formatStructuredCheckInAction(
-              item.todayCheckIn,
-              recordingUnit?.unitLabel,
-              locale
-            ) || itemCopy.restButton
-          : itemCopy.restButton
-        : isQuantifiedHabit &&
-            item.todayCheckIn?.actualAmount !== null &&
-            item.todayCheckIn?.actualAmount !== undefined
-          ? `${item.todayCheckIn.actualAmount} ${formatLocalizedUnit(
-              item.todayCheckIn.actualAmount,
-              recordingUnit.unitLabel,
-              locale
-            )}`
-          : null
-      : goal
+  const actualAmount = item.todayCheckIn?.actualAmount
   const detailText =
     item.type === "TODO"
       ? item.dueDate
         ? `${itemCopy.duePrefix}${formatLocalizedDate(item.dueDate, locale)}`
         : null
       : item.type === "QUIT_HABIT"
-        ? [
-            itemCopy.quitQuestion,
-            streakCount > 0
-              ? format(itemCopy.streakLabel, { count: streakCount })
-              : null,
-          ]
-            .filter(Boolean)
-            .join(" · ")
-        : [
-            recordedSummary,
-            streakCount > 0
-              ? format(itemCopy.streakLabel, { count: streakCount })
-              : null,
-          ]
-            .filter(Boolean)
-            .join(" · ")
-  const contextHint = item.todayCheckIn?.nextIntent
-    ? {
-        label: locale === "zh" ? "明日预演：" : "Tomorrow: ",
-        text: item.todayCheckIn.nextIntent,
-      }
-    : item.tomorrowHint
-      ? {
-          label: locale === "zh" ? "今日方向：" : "Today: ",
-          text: item.tomorrowHint,
-        }
-      : null
-  const detailLine = [
-    detailText,
-    contextHint ? `${contextHint.label}${contextHint.text}` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ")
+        ? itemCopy.quitQuestion
+        : !isCheckedIn
+          ? goal
+          : isRestChecked
+            ? itemCopy.restButton
+            : isQuantifiedHabit && typeof actualAmount === "number"
+              ? `${actualAmount} ${formatLocalizedUnit(
+                  actualAmount,
+                  recordingUnit.unitLabel,
+                  locale
+                )}`
+              : completedItem
+                ? itemCopy.doneButton
+                : itemCopy.loggedButton
+  const isRecommendation = item.type === "HABIT" && !isCheckedIn
+  const isOptionalPreview =
+    isRecommendation &&
+    (!isQuantifiedHabit || (isLowEnergyMode && !!item.recommendedAction))
 
   return (
     <>
@@ -1081,8 +1038,8 @@ export const HabitItem = React.memo(function HabitItem({
         aria-busy={isLoading}
         data-completed={completedItem || undefined}
         className={cn(
-          "group relative flex items-center gap-2.5 rounded-2xl px-1 py-2.5 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 sm:gap-3.5 sm:px-2.5",
-          item.type === "QUIT_HABIT" && "flex-wrap sm:flex-nowrap",
+          "habit-row group relative rounded-2xl px-1 py-2.5 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 sm:px-2.5",
+          item.type === "QUIT_HABIT" && "habit-row-quit",
           item.type === "HABIT" && "hover:bg-muted/40",
           highlightP0 && "bg-amber-500/[0.06]"
         )}
@@ -1092,7 +1049,7 @@ export const HabitItem = React.memo(function HabitItem({
           ref={iconBadgeRef}
           aria-hidden="true"
           className={cn(
-            "flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-all duration-200 sm:h-10 sm:w-10",
+            "habit-row-icon flex h-9 w-9 items-center justify-center rounded-full transition-colors duration-200 sm:h-10 sm:w-10",
             !isCheckedIn && !todoCompleted && isCheckHovered
               ? "scale-105 bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
               : completedItem
@@ -1108,69 +1065,75 @@ export const HabitItem = React.memo(function HabitItem({
         </div>
 
         {/* Center text block */}
-        <div className="min-w-0 flex-1 space-y-0.5">
-          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-            <Link
-              href={`/items/${item.id}`}
-              onClick={(e) => e.stopPropagation()}
+        <div className="habit-row-title flex min-w-0 flex-wrap items-center gap-x-1.5">
+          <Link
+            href={`/items/${item.id}`}
+            onClick={(e) => e.stopPropagation()}
+            className={cn(
+              "flex min-h-11 min-w-0 items-center text-ui-body font-medium transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              completedItem || isRestChecked
+                ? "text-muted-foreground"
+                : "text-foreground"
+            )}
+          >
+            <span className="[overflow-wrap:anywhere]">{item.title}</span>
+          </Link>
+          {item.priority && item.priority !== "NORMAL" && (
+            <span
               className={cn(
-                "flex min-h-11 min-w-0 items-center text-[15px] font-medium leading-snug transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                completedItem || isRestChecked
-                  ? "text-muted-foreground"
-                  : "text-foreground"
+                "habit-row-priority max-w-full rounded-md px-1.5 py-0.5 text-xs font-medium leading-tight",
+                isP0
+                  ? "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200"
+                  : "bg-muted text-muted-foreground"
               )}
             >
-              <span className="line-clamp-2 sm:block sm:truncate sm:whitespace-nowrap">
-                {item.title}
-              </span>
-            </Link>
-            {item.priority && item.priority !== "NORMAL" && (
-              <span
-                className={cn(
-                  "hidden shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-medium leading-none sm:inline-flex",
-                  isP0
-                    ? "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200"
-                    : "bg-muted text-muted-foreground"
-                )}
-              >
-                {isP0 ? itemCopy.priorityHigh : itemCopy.priorityLow}
-              </span>
-            )}
-          </div>
+              {isP0 ? itemCopy.priorityHigh : itemCopy.priorityLow}
+            </span>
+          )}
+        </div>
 
-          <div
-            data-habit-detail=""
-            className="flex min-h-[1.125rem] min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap text-[13px] leading-snug text-muted-foreground"
-            title={!isLoading ? detailLine || undefined : undefined}
-          >
-            {isLoading && item.type !== "QUIT_HABIT" && (
-              <span
-                role="status"
-                aria-live="polite"
-                className="inline-flex min-w-0 items-center gap-1.5 font-medium text-foreground"
-              >
-                <Icons.spinner
-                  aria-hidden="true"
-                  className="h-3.5 w-3.5 animate-spin"
-                />
-                {dict.dashboard.energySelector.saving}
-              </span>
-            )}
-            {!isLoading && detailLine && (
-              <span className="min-w-0 truncate tabular-nums">
-                {detailLine}
-              </span>
-            )}
-          </div>
+        <div
+          id={detailId}
+          data-habit-detail=""
+          className="habit-row-detail grid min-h-[1.375rem] min-w-0 text-ui-meta text-muted-foreground"
+          title={
+            isOptionalPreview && !isLoading
+              ? detailText || undefined
+              : undefined
+          }
+        >
+          {isLoading && item.type !== "QUIT_HABIT" && (
+            <span
+              role="status"
+              aria-live="polite"
+              className="col-start-1 row-start-1 inline-flex min-w-0 items-center gap-1.5 font-medium text-foreground"
+            >
+              <Icons.spinner
+                aria-hidden="true"
+                className="h-3.5 w-3.5 animate-spin"
+              />
+              {dict.dashboard.energySelector.saving}
+            </span>
+          )}
+          {detailText && (
+            <span
+              className={cn(
+                "col-start-1 row-start-1 block tabular-nums [overflow-wrap:anywhere]",
+                isLoading && item.type !== "QUIT_HABIT" && "invisible",
+                isOptionalPreview && "truncate",
+                item.type === "HABIT" &&
+                  isCheckedIn &&
+                  "font-medium text-foreground"
+              )}
+            >
+              {detailText}
+            </span>
+          )}
         </div>
 
         {/* Right controls */}
         <div
-          className={cn(
-            item.type === "QUIT_HABIT"
-              ? "contents sm:flex sm:shrink-0 sm:items-center sm:gap-1"
-              : "flex shrink-0 items-center gap-0.5 sm:gap-1"
-          )}
+          className="habit-row-actions flex min-w-0 flex-wrap items-center gap-0.5"
           onClick={(e) => e.stopPropagation()}
         >
           {safePrimaryToolUrl && (
@@ -1185,7 +1148,7 @@ export const HabitItem = React.memo(function HabitItem({
                   : `Open linked tool: ${toolDomain}`)
               }
               title={toolTooltip}
-              className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
+              className="habit-row-tool h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Icons.externalLink aria-hidden="true" className="h-4 w-4" />
             </a>
@@ -1203,13 +1166,18 @@ export const HabitItem = React.memo(function HabitItem({
                   onOpenRecord(item, event.currentTarget)
                 }}
                 aria-label={recordLabel}
+                aria-describedby={
+                  isCheckedIn && detailText ? detailId : undefined
+                }
                 aria-haspopup="dialog"
                 aria-disabled={isLoading || undefined}
                 title={recordLabel}
                 data-record-trigger=""
                 className={cn(
                   "min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-disabled:opacity-60",
-                  isQuantifiedHabit ? "inline-flex" : "hidden sm:inline-flex",
+                  isQuantifiedHabit
+                    ? "habit-row-card-record inline-flex"
+                    : "habit-row-tool",
                   isQuantifiedHabit
                     ? "bg-muted px-2.5 text-foreground hover:bg-accent"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -1219,9 +1187,9 @@ export const HabitItem = React.memo(function HabitItem({
                   <>
                     <Icons.mixer
                       aria-hidden="true"
-                      className="h-4 w-4 sm:hidden"
+                      className="habit-row-record-icon h-4 w-4"
                     />
-                    <span className="hidden sm:inline">
+                    <span className="habit-row-record-text">
                       {isCheckedIn
                         ? itemCopy.adjustButton
                         : itemCopy.recordButton}
@@ -1292,9 +1260,9 @@ export const HabitItem = React.memo(function HabitItem({
                 title: item.title,
               })}
               onClick={(e) => e.stopPropagation()}
-              className="order-last flex w-full flex-col items-stretch gap-1 pt-1 sm:order-none sm:w-auto sm:items-end sm:pt-0"
+              className="habit-row-choices flex min-w-0 flex-col items-stretch gap-1"
             >
-              <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-1.5">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={(e) => handleQuitStatus("KEPT", e)}
@@ -1339,7 +1307,7 @@ export const HabitItem = React.memo(function HabitItem({
               <p
                 role="status"
                 aria-live="polite"
-                className="min-h-4 text-[11px] text-muted-foreground sm:text-right"
+                className="min-h-[1.375rem] text-ui-meta text-muted-foreground"
               >
                 {isLoading
                   ? dict.dashboard.energySelector.saving
@@ -1399,7 +1367,7 @@ export const HabitItem = React.memo(function HabitItem({
               })}
               className={cn(
                 buttonVariants({ variant: "ghost", size: "sm" }),
-                "h-11 w-11 rounded-full p-0 text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                "habit-row-menu h-11 w-11 rounded-full p-0 text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
               )}
             >
               <Icons.ellipsis className="h-4 w-4" />

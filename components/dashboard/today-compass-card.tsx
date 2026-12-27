@@ -175,6 +175,14 @@ export function TodayCompassCard({
           total: totalHabitsCount,
         })
       : compassDict.badgeEmpty
+  const fullProgressLabel =
+    totalHabitsCount > 0
+      ? format(compassDict.doneRatio, {
+          checked: totalHabitsCount,
+          total: totalHabitsCount,
+        })
+      : progressRatioLabel
+  const Heading = embedded ? "h1" : "h2"
 
   const weekCountdownLabel =
     daysLeftInWeek > 0
@@ -184,59 +192,48 @@ export function TodayCompassCard({
   const content = (
     <div
       data-completion-state={state.toLowerCase()}
-      className="relative space-y-3 sm:space-y-4"
+      className="relative space-y-3 [container:today-compass/inline-size] sm:space-y-4"
     >
       {/* Top Header: Today / All done + Date/Progress + Streak */}
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 space-y-1">
-          {embedded ? (
-            <h1
-              key={headerTitle}
-              className="animate-row-settle text-xl font-semibold leading-tight tracking-tight text-foreground sm:text-[26px]"
-            >
-              {headerTitle}
-            </h1>
-          ) : (
-            <h2
-              key={headerTitle}
-              className="animate-row-settle text-xl font-semibold leading-tight tracking-tight text-foreground sm:text-[26px]"
-            >
-              {headerTitle}
-            </h2>
-          )}
-          <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm tabular-nums text-muted-foreground">
-            <span>{formattedTodayLabel}</span>
-            <span aria-hidden="true">·</span>
-            <span aria-live="polite">{progressRatioLabel}</span>
-          </p>
-        </div>
-
-        {(totalHabitsCount > 0 || displayedStreak > 0) && (
-          <div className="shrink-0 text-right">
-            <div className="inline-flex items-center gap-1.5">
+      <div className="space-y-1">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <Heading className="text-ui-title font-semibold text-foreground sm:text-ui-page sm:tracking-tight">
+            {headerTitle}
+          </Heading>
+          {(totalHabitsCount > 0 || displayedStreak > 0) && (
+            <div className="inline-flex flex-wrap items-baseline gap-x-1.5">
               {effectiveFused ? (
                 <Icons.fireFill
                   aria-hidden="true"
-                  className="animate-flame-ignite h-4 w-4 text-orange-500"
+                  className="animate-flame-ignite h-4 w-4 self-center text-orange-500"
                 />
               ) : (
                 <Icons.fire
                   aria-hidden="true"
-                  className="h-4 w-4 text-muted-foreground/70"
+                  className="h-4 w-4 self-center text-muted-foreground/70"
                 />
               )}
-              <span
-                key={displayedStreak}
-                className="animate-streak-tick-up text-lg font-semibold tabular-nums leading-none text-foreground"
-              >
+              <span className="text-ui-section font-semibold tabular-nums text-foreground">
                 {formatLocalizedDays(displayedStreak, locale)}
               </span>
+              <span className="text-ui-meta text-muted-foreground">
+                {compassDict.streakUnit}
+              </span>
             </div>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {compassDict.streakUnit || (locale === "zh" ? "连续" : "Streak")}
-            </p>
-          </div>
-        )}
+          )}
+        </div>
+        <p className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-ui-meta tabular-nums text-muted-foreground">
+          <span>{formattedTodayLabel}</span>
+          {/* Reserve the width of the full count before the last save. */}
+          <span
+            className="inline-grid min-w-0 after:invisible after:col-start-1 after:row-start-1 after:content-[attr(data-full-count)]"
+            data-full-count={fullProgressLabel}
+          >
+            <span aria-live="polite" className="col-start-1 row-start-1">
+              {progressRatioLabel}
+            </span>
+          </span>
+        </p>
       </div>
 
       {/* 7-Day Weekly Strip with segmented Today circle */}
@@ -311,7 +308,7 @@ export function TodayCompassCard({
         <div
           role="group"
           aria-labelledby="today-energy-label"
-          className="grid grid-cols-2 gap-1 rounded-xl bg-muted/60 p-1 min-[320px]:grid-cols-4"
+          className="today-energy-options grid gap-1 rounded-xl bg-muted/60 p-1"
         >
           {(["HIGH", "NORMAL", "LOW", "REST"] as EnergyLevel[]).map((level) => (
             <button
@@ -321,7 +318,7 @@ export function TodayCompassCard({
               disabled={isSavingEnergy}
               onClick={() => saveEnergy(level)}
               className={cn(
-                "min-h-11 rounded-lg px-1.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
+                "min-h-11 min-w-0 rounded-lg px-1 py-2 text-ui-meta font-medium transition-colors [overflow-wrap:anywhere] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
                 energy === level
                   ? "bg-card text-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground"

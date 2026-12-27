@@ -200,6 +200,11 @@ function NumericalAmountPanel({
     | "normal"
     | "low"
     | "rest"
+  const displayUnit = formatLocalizedUnit(
+    actualAmount ?? unitConfig.targetAmount,
+    unitConfig.unitLabel,
+    locale
+  )
 
   return (
     <div className="space-y-3">
@@ -207,7 +212,7 @@ function NumericalAmountPanel({
         <Label htmlFor="actual-input" className="text-sm font-medium">
           {dict.action.modal.actualAmountLabel}
         </Label>
-        <span className="text-sm text-muted-foreground">
+        <span className="min-w-0 text-sm tabular-nums text-muted-foreground [overflow-wrap:anywhere]">
           {dict.action.modal.targetBaselinePrefix}
           {unitConfig.targetAmount}{" "}
           {formatLocalizedUnit(
@@ -217,7 +222,7 @@ function NumericalAmountPanel({
           )}
         </span>
       </div>
-      <div className="grid grid-cols-[minmax(0,1fr)_minmax(4rem,8rem)]">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <Input
           id="actual-input"
           type="number"
@@ -230,27 +235,15 @@ function NumericalAmountPanel({
             "actual-amount-unit",
             isAmountInvalid && "actual-amount-error"
           )}
-          placeholder={dict.action.modal.amountPlaceholder}
           value={amountInput}
           onChange={(event) => onAmountInputChange(event.target.value)}
-          className="h-16 min-w-0 appearance-none rounded-r-none text-3xl font-semibold tabular-nums [appearance:textfield] placeholder:text-base placeholder:font-normal focus-visible:ring-1 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+          className="h-16 min-w-[min(100%,10rem)] flex-1 appearance-none rounded-xl text-3xl font-semibold tabular-nums [appearance:textfield] focus-visible:ring-1 sm:text-3xl [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         />
         <span
           id="actual-amount-unit"
-          title={formatLocalizedUnit(
-            actualAmount ?? unitConfig.targetAmount,
-            unitConfig.unitLabel,
-            locale
-          )}
-          className="flex min-w-0 items-center justify-start overflow-hidden rounded-r-xl border border-l-0 border-input bg-muted/35 px-3 text-sm text-muted-foreground"
+          className="max-w-full text-sm text-muted-foreground [overflow-wrap:anywhere]"
         >
-          <span className="truncate">
-            {formatLocalizedUnit(
-              actualAmount ?? unitConfig.targetAmount,
-              unitConfig.unitLabel,
-              locale
-            )}
-          </span>
+          {displayUnit}
         </span>
       </div>
       {isAmountInvalid && (
@@ -266,16 +259,17 @@ function NumericalAmountPanel({
           <button
             key={amount}
             type="button"
+            aria-label={`${amount} ${formatLocalizedUnit(amount, unitConfig.unitLabel, locale)}`}
             aria-pressed={actualAmount === amount}
             onClick={() => onAmountInputChange(String(amount))}
             className={cn(
-              "min-h-11 rounded-xl border px-2 py-2 text-sm tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "min-h-11 min-w-0 rounded-xl border px-2 py-2 text-sm tabular-nums transition-colors [overflow-wrap:anywhere] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               actualAmount === amount
                 ? "border-foreground bg-foreground font-medium text-background"
                 : "border-input text-muted-foreground hover:bg-muted"
             )}
           >
-            {amount} {formatLocalizedUnit(amount, unitConfig.unitLabel, locale)}
+            {amount}
           </button>
         ))}
       </div>
@@ -358,6 +352,8 @@ function RecordActionExtras({
   onNotesChange,
   nextIntent,
   onNextIntentChange,
+  streakCount,
+  todayPlan,
 }: {
   extrasOpen: boolean
   onExtrasOpenChange: (open: boolean) => void
@@ -368,8 +364,10 @@ function RecordActionExtras({
   onNotesChange: (notes: string) => void
   nextIntent: string
   onNextIntentChange: (intent: string) => void
+  streakCount: number
+  todayPlan?: string | null
 }) {
-  const { dict } = useI18n()
+  const { dict, format } = useI18n()
   const presets = [
     dict.action.modal.restReason.presets.sickness,
     dict.action.modal.restReason.presets.timeConflict,
@@ -393,18 +391,40 @@ function RecordActionExtras({
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-md text-sm text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
         {hasExtraDetails
           ? dict.action.modal.extrasFilled
-          : dict.action.modal.extras}
+          : streakCount > 0 || todayPlan
+            ? dict.action.modal.recordDetails
+            : dict.action.modal.extras}
         <Icons.down
           aria-hidden="true"
           className="h-4 w-4 transition-transform group-open:rotate-180"
         />
       </summary>
       <div className="space-y-4 pb-2 pt-2">
+        {streakCount > 0 && (
+          <p className="text-sm tabular-nums text-muted-foreground">
+            {format(dict.dashboard.habitItem.streakLabel, {
+              count: streakCount,
+            })}
+          </p>
+        )}
+        {todayPlan && (
+          <div className="space-y-1">
+            <p className="text-sm font-medium">{dict.action.modal.todayPlan}</p>
+            <p className="text-base leading-[1.5] [overflow-wrap:anywhere]">
+              {todayPlan}
+            </p>
+          </div>
+        )}
         {isRestMode && (
           <div className="space-y-2">
             <Label className="text-sm">
               {dict.action.modal.restReason.label}
             </Label>
+            {restReason && !presets.includes(restReason) && (
+              <p className="text-base leading-[1.5] [overflow-wrap:anywhere]">
+                {restReason}
+              </p>
+            )}
             <div className="flex flex-wrap gap-2">
               {presets.map((reason) => (
                 <button
@@ -696,38 +716,27 @@ export function RecordActionModal({
         onOpenChange(false)
       }
 
-      const successToast = toast({
-        title: dict.action.modal.saved,
-        duration: 6_000,
-      })
       // The mutation response is authoritative. Refresh the rest of the
       // dashboard after success so network latency cannot hold the sheet open.
-      void Promise.resolve()
-        .then(() => onSuccess())
-        .then((refreshed) => {
-          if (refreshed === false) {
-            successToast.update({
-              title: dict.action.modal.saved,
-              description: dict.common.notifications.networkError,
-              action: (
-                <ToastAction
-                  altText={dict.dashboard.habitItem.retryRefresh}
-                  onClick={() => {
-                    void onSuccess()
-                  }}
-                >
-                  {dict.dashboard.habitItem.retryRefresh}
-                </ToastAction>
-              ),
-            })
-          }
+      const refreshDashboard = async () => {
+        const refreshed = await Promise.resolve()
+          .then(() => onSuccess())
+          .catch(() => false)
+        if (refreshed !== false) return
+        toast({
+          title: dict.action.modal.saved,
+          description: dict.common.notifications.networkError,
+          action: (
+            <ToastAction
+              altText={dict.dashboard.habitItem.retryRefresh}
+              onClick={() => void refreshDashboard()}
+            >
+              {dict.dashboard.habitItem.retryRefresh}
+            </ToastAction>
+          ),
         })
-        .catch(() => {
-          successToast.update({
-            title: dict.action.modal.saved,
-            description: dict.common.notifications.networkError,
-          })
-        })
+      }
+      void refreshDashboard()
     } catch (error: unknown) {
       if (
         error instanceof CheckInMutationConflictError &&
@@ -1047,7 +1056,7 @@ export function RecordActionModal({
             <DialogTitle
               ref={titleRef}
               tabIndex={-1}
-              className="break-words text-xl font-semibold leading-snug outline-none [overflow-wrap:anywhere]"
+              className="text-ui-title font-semibold outline-none [overflow-wrap:anywhere]"
             >
               {item.title}
             </DialogTitle>
@@ -1109,6 +1118,11 @@ export function RecordActionModal({
               onNotesChange={setNotes}
               nextIntent={nextIntent}
               onNextIntentChange={setNextIntent}
+              streakCount={item.rhythmStreak ?? item.actionStreak ?? 0}
+              todayPlan={
+                item.tomorrowHint ||
+                (!item.todayCheckIn ? item.recommendedAction : null)
+              }
             />
 
             {item.toolLinks.length > 0 && (

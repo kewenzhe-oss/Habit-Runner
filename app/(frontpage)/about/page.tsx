@@ -91,13 +91,13 @@ export default function AboutPage() {
       </nav>
 
       <section className="max-w-3xl space-y-5">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
+        <p className="text-xs font-semibold uppercase tracking-[0.04em] text-primary">
           Mission, method, and boundaries
         </p>
-        <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl">
+        <h1 className="text-balance text-display-heading font-bold tracking-[-0.02em]">
           Growth that stays connected to real life.
         </h1>
-        <p className="text-lg leading-8 text-muted-foreground">
+        <p className="max-w-[65ch] text-pretty text-ui-section leading-[1.55] text-muted-foreground">
           Habit Runner is built around a simple premise: use the energy you
           genuinely have today to keep running the person you want to become.
           The product turns recorded behavior into a view of rhythm over time,

@@ -26,7 +26,7 @@ export function CompletedTodosCard({
     <section className="space-y-3">
       <div className="flex items-center gap-2">
         <Icons.check className="h-4 w-4 text-muted-foreground/50" />
-        <h2 className="text-sm font-semibold text-foreground">
+        <h2 className="text-ui-section font-semibold text-foreground">
           {todoDict.title}
         </h2>
       </div>
@@ -40,11 +40,11 @@ export function CompletedTodosCard({
           >
             <div className="flex min-w-0 items-center gap-2.5">
               <Icons.check className="h-3.5 w-3.5 shrink-0 text-muted-foreground/40" />
-              <span className="truncate text-sm font-medium text-muted-foreground line-through decoration-muted-foreground/30 transition-colors group-hover:text-foreground">
+              <span className="min-w-0 text-ui-body font-medium text-muted-foreground line-through decoration-muted-foreground/30 transition-colors [overflow-wrap:anywhere] group-hover:text-foreground">
                 {todo.title}
               </span>
               {todo.customCategory && (
-                <span className="text-xs text-muted-foreground">
+                <span className="text-ui-meta text-muted-foreground">
                   {categoryLabel(
                     { name: todo.customCategory, icon: todo.categoryIcon },
                     locale
@@ -54,7 +54,7 @@ export function CompletedTodosCard({
             </div>
 
             {todo.completedDate && (
-              <div className="shrink-0 text-xs text-muted-foreground">
+              <div className="shrink-0 text-ui-meta text-muted-foreground">
                 {format(todoDict.completedOn, {
                   date: formatLocalizedDate(todo.completedDate, locale),
                 })}

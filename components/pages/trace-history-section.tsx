@@ -25,11 +25,11 @@ export default function TraceHistorySection() {
           </p>
           <h2
             id="trace-title"
-            className="text-2xl font-semibold leading-snug tracking-tight sm:text-3xl"
+            className="text-display-section font-semibold tracking-tight"
           >
             {dict.sectionTitle}
           </h2>
-          <p className="max-w-md text-base leading-7 text-muted-foreground">
+          <p className="max-w-[32ic] text-pretty text-ui-body text-muted-foreground">
             {dict.sectionSubtext}
           </p>
         </div>

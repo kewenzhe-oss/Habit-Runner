@@ -8,10 +8,10 @@ export function HistoryPageHeader() {
 
   return (
     <div className="space-y-1">
-      <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+      <h1 className="text-ui-page font-bold tracking-tight text-foreground">
         {historyDict.headerTitle}
       </h1>
-      <p className="text-xs text-muted-foreground sm:text-sm">
+      <p className="text-ui-body text-muted-foreground">
         {historyDict.headerSubtitle}
       </p>
     </div>

@@ -79,7 +79,7 @@ describe("TodayCompassCard", () => {
     expect(screen.queryByText("每天晨跑 20 分钟")).not.toBeInTheDocument()
   })
 
-  test("renders All done state and increments streak when all habits are checked in", () => {
+  test("updates the heading and streak in place on the final check-in", () => {
     const completedHabit1 = {
       ...mockHabit1,
       todayCheckIn: {
@@ -89,7 +89,17 @@ describe("TodayCompassCard", () => {
       },
     }
 
-    render(
+    const { rerender } = render(
+      <TodayCompassCard
+        items={[mockHabit1, mockHabit2]}
+        dailyEnergy="HIGH"
+        dateStr="2026-08-28"
+        streakBeforeToday={12}
+      />
+    )
+    const heading = screen.getByRole("heading", { name: "今日" })
+    const streak = screen.getByText("12 天")
+    rerender(
       <TodayCompassCard
         items={[completedHabit1, mockHabit2]}
         dailyEnergy="HIGH"
@@ -98,11 +108,9 @@ describe("TodayCompassCard", () => {
       />
     )
 
-    expect(
-      screen.getByRole("heading", { name: "全部完成" })
-    ).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "全部完成" })).toBe(heading)
     expect(screen.getByText(/已记录 2\/2/)).toBeInTheDocument()
-    expect(screen.getByText("13 天")).toBeInTheDocument()
+    expect(screen.getByText("13 天")).toBe(streak)
   })
 
   test("counts a lapsed quit habit as recorded without calling it completed", () => {
@@ -137,7 +145,7 @@ describe("TodayCompassCard", () => {
       />
     )
     expect(
-      screen.getByRole("heading", { name: "今天的日常已全部记录" })
+      screen.getByRole("heading", { name: "已全部记录" })
     ).toBeInTheDocument()
     expect(screen.getByRole("progressbar")).toHaveAttribute(
       "aria-valuenow",

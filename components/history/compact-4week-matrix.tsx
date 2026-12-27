@@ -5,7 +5,7 @@ import * as React from "react"
 import type { GlobalHeatmapDay } from "@/lib/api/history"
 import { useI18n } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
-import { Card, CardDescription, CardTitle } from "@/components/ui/card"
+import { Card, CardDescription } from "@/components/ui/card"
 import {
   Popover,
   PopoverContent,
@@ -131,12 +131,12 @@ export function Compact4WeekMatrix({ days }: Compact4WeekMatrixProps) {
         <div className="space-y-0.5">
           <div className="flex items-center gap-2">
             <Icons.calendar className="h-4 w-4 text-muted-foreground/60" />
-            <CardTitle className="text-base font-bold tracking-tight text-foreground">
+            <h2 className="text-ui-section font-semibold text-foreground">
               {formingDict.title ||
                 (locale === "zh" ? "近 4 周日常节律" : "4-Week Rhythm Matrix")}
-            </CardTitle>
+            </h2>
           </div>
-          <CardDescription className="text-xs text-muted-foreground">
+          <CardDescription className="text-ui-body text-muted-foreground">
             {formingDict.subtitle ||
               (locale === "zh"
                 ? "观察跨周节律与稳固过程"
@@ -146,7 +146,7 @@ export function Compact4WeekMatrix({ days }: Compact4WeekMatrixProps) {
       </div>
 
       {/* Legend */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2 text-[11px] text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2 text-ui-meta text-muted-foreground">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-1.5">
             <span className="flex h-3.5 w-3.5 items-center justify-center rounded-sm bg-emerald-600 text-white dark:bg-emerald-500">
@@ -207,7 +207,7 @@ export function Compact4WeekMatrix({ days }: Compact4WeekMatrixProps) {
                   <th
                     key={label}
                     scope="col"
-                    className="pb-2 text-center text-[11px] font-medium text-muted-foreground"
+                    className="pb-2 text-center text-xs font-medium text-muted-foreground"
                   >
                     {label}
                   </th>
@@ -219,7 +219,7 @@ export function Compact4WeekMatrix({ days }: Compact4WeekMatrixProps) {
                 <tr key={row}>
                   <th
                     scope="row"
-                    className="text-[10px] font-normal text-muted-foreground"
+                    className="text-xs font-normal text-muted-foreground"
                   >
                     {label}
                   </th>
@@ -272,7 +272,7 @@ export function Compact4WeekMatrix({ days }: Compact4WeekMatrixProps) {
                             </button>
                           </PopoverTrigger>
                           <PopoverContent
-                            className="max-h-64 w-64 max-w-[calc(100vw-2rem)] overflow-y-auto text-xs"
+                            className="max-h-64 w-64 max-w-[calc(100vw-2rem)] overflow-y-auto text-ui-meta"
                             aria-label={description}
                           >
                             <p className="font-semibold">{day.dateStr}</p>
@@ -330,7 +330,7 @@ export function Compact4WeekMatrix({ days }: Compact4WeekMatrixProps) {
               ],
             ].map(([label, value]) => (
               <div key={label}>
-                <dt className="text-balance text-[11px] leading-relaxed text-muted-foreground">
+                <dt className="text-balance text-ui-meta text-muted-foreground">
                   {label}
                 </dt>
                 <dd className="mt-1 text-2xl font-semibold tabular-nums tracking-tight">
@@ -339,7 +339,7 @@ export function Compact4WeekMatrix({ days }: Compact4WeekMatrixProps) {
               </div>
             ))}
           </dl>
-          <p className="mt-4 text-[11px] leading-relaxed text-muted-foreground">
+          <p className="mt-4 text-ui-body text-muted-foreground">
             {zh
               ? "休整也算连接；本周仍在继续。"
               : "Rest counts as connection. This week is still unfolding."}

@@ -25,7 +25,6 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card"
 import {
   Dialog,
@@ -334,7 +333,7 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
       return (
         <div className="space-y-1 rounded-lg border bg-background/95 p-3 text-xs shadow-lg backdrop-blur">
           <div className="font-bold text-foreground">{p.weekLabel}</div>
-          <div className="text-[11px] text-muted-foreground">
+          <div className="text-ui-meta text-muted-foreground">
             {formattedDateRange}
           </div>
           <div className="flex items-center gap-2 border-t pt-1">
@@ -352,7 +351,7 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
                   : formatLocalizedTimes(count, locale)}
               </span>
             </span>
-            <span className="text-[10px] text-muted-foreground">
+            <span className="text-ui-meta text-muted-foreground">
               (
               {format(dict.tooltipRecordedDays, {
                 recorded: p.recordedDays,
@@ -372,17 +371,17 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
       <CardHeader className="flex flex-col justify-between gap-3 pb-2 sm:flex-row sm:items-center">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <CardTitle className="text-sm font-semibold tracking-tight">
+            <h2 className="text-ui-section font-semibold">
               {data.type === "QUIT_HABIT" ? dict.titleQuit : dict.titleHabit}
-            </CardTitle>
-            <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
+            </h2>
+            <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary">
               <Icons.sparkles className="h-3 w-3" />
               <span>
                 {data.type === "QUIT_HABIT" ? dict.tagQuit : dict.tagHabit}
               </span>
             </span>
           </div>
-          <CardDescription className="text-xs">
+          <CardDescription className="text-ui-body">
             {data.type === "QUIT_HABIT" ? dict.descQuit : dict.descHabit}
           </CardDescription>
         </div>
@@ -435,7 +434,7 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
                       end: data.endDate,
                     })}
                   </span>
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="text-ui-meta text-muted-foreground">
                     {dict.tapDay}
                   </span>
                 </div>
@@ -447,9 +446,9 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
                       {/* Left spacing to match weekday labels width */}
                       <div className="w-4 shrink-0" />
                       <div
-                        className="grid select-none gap-1.5 pb-1 text-[10px] font-medium text-muted-foreground/80"
+                        className="grid select-none gap-1.5 pb-1 text-xs font-medium text-muted-foreground"
                         style={{
-                          gridTemplateColumns: `repeat(${calendarData.numCols}, minmax(18px, 1fr))`,
+                          gridTemplateColumns: `repeat(${calendarData.numCols}, 2.75rem)`,
                         }}
                       >
                         {Array.from({ length: calendarData.numCols }).map(
@@ -473,14 +472,14 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
                     {/* Matrix Grid: Y-axis Weekday labels + Cells */}
                     <div className="flex items-start gap-2">
                       {/* Y-axis Weekday labels (Mon, Wed, Fri, Sun) */}
-                      <div className="grid grid-rows-7 gap-1.5 pt-0.5 text-[9px] font-medium text-muted-foreground/70">
+                      <div className="grid grid-rows-7 gap-1.5 text-xs font-medium text-muted-foreground">
                         {(locale === "zh"
                           ? ["一", "", "三", "", "五", "", "日"]
                           : ["M", "", "W", "", "F", "", "S"]
                         ).map((lbl, i) => (
                           <div
                             key={i}
-                            className="flex h-5 w-4 items-center justify-center font-medium"
+                            className="flex h-11 w-4 items-center justify-center font-medium"
                           >
                             {lbl}
                           </div>
@@ -491,7 +490,7 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
                       <div
                         className="grid grid-flow-col grid-rows-7 gap-1.5"
                         style={{
-                          gridTemplateColumns: `repeat(${calendarData.numCols}, minmax(18px, 1fr))`,
+                          gridTemplateColumns: `repeat(${calendarData.numCols}, 2.75rem)`,
                         }}
                       >
                         {calendarData.cells.map((cell) => {
@@ -519,23 +518,23 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
                                 />
                               </PopoverTrigger>
                               <PopoverContent
-                                className="w-72 max-w-[calc(100vw-2rem)] space-y-2.5 p-3.5 text-xs shadow-xl backdrop-blur-md"
+                                className="w-72 max-w-[calc(100vw-2rem)] space-y-2.5 p-3.5 text-ui-meta shadow-xl backdrop-blur-md"
                                 side="top"
                                 align="center"
                               >
                                 {/* Popover Header: Date + Weekday + Status badge */}
-                                <div className="flex items-center justify-between border-b pb-2">
+                                <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
                                   <div>
                                     <div className="font-bold text-foreground">
                                       {formatLocalizedDate(point.date, locale)}
                                     </div>
-                                    <div className="text-[10px] text-muted-foreground">
+                                    <div className="text-ui-meta text-muted-foreground">
                                       {getWeekdayLong(point.date, locale)}
                                     </div>
                                   </div>
                                   <span
                                     className={cn(
-                                      "rounded-full border px-2 py-0.5 text-[10px] font-semibold",
+                                      "rounded-full border px-2 py-0.5 text-xs font-semibold",
                                       point.status === "REST"
                                         ? "border-purple-200 bg-purple-100 text-purple-800 dark:border-purple-800 dark:bg-purple-950/70 dark:text-purple-300"
                                         : point.actualEnergy === "HIGH"
@@ -557,10 +556,10 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
                                 {/* Popover Content: Action text */}
                                 {getPointActionLabel(point) && (
                                   <div className="space-y-0.5">
-                                    <div className="text-[10px] font-semibold uppercase text-muted-foreground">
+                                    <div className="text-ui-meta font-semibold text-muted-foreground">
                                       {dict.actionsLabel}
                                     </div>
-                                    <p className="font-medium text-foreground">
+                                    <p className="text-ui-body font-medium text-foreground [overflow-wrap:anywhere]">
                                       {getPointActionLabel(point)}
                                     </p>
                                   </div>
@@ -568,14 +567,14 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
 
                                 {/* Popover Content: Notes / Reflections */}
                                 {point.notes && (
-                                  <div className="rounded-lg border bg-muted/30 p-2 text-[11px] italic text-muted-foreground">
+                                  <div className="rounded-lg border bg-muted/30 p-2 text-ui-body text-muted-foreground [overflow-wrap:anywhere]">
                                     “{point.notes}”
                                   </div>
                                 )}
 
                                 {/* Popover Content: Next Intent */}
                                 {point.nextIntent && (
-                                  <div className="flex items-start gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-2 text-[11px] text-emerald-800 dark:text-emerald-300">
+                                  <div className="flex items-start gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-2 text-ui-body text-emerald-800 [overflow-wrap:anywhere] dark:text-emerald-300">
                                     <Icons.sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                                     <span>
                                       <strong>{dict.nextIntentLabel}</strong>
@@ -585,7 +584,7 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
                                 )}
 
                                 {!point.isLogged && point.isScheduled && (
-                                  <p className="text-[11px] text-muted-foreground">
+                                  <p className="text-ui-body text-muted-foreground">
                                     {dict.unloggedNote}
                                   </p>
                                 )}
@@ -599,7 +598,7 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
                 </div>
 
                 {/* Heatmap Legend */}
-                <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-muted-foreground">
+                <div className="flex flex-wrap items-center gap-3 pt-1 text-ui-meta text-muted-foreground">
                   <div className="flex items-center gap-1.5">
                     <span className="h-2.5 w-2.5 rounded-sm bg-emerald-700 ring-1 ring-border" />
                     <span>{dict.legendHigh}</span>
@@ -634,7 +633,7 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
                     <span className="text-xs font-semibold text-foreground">
                       {dict.distribution}
                     </span>
-                    <span className="rounded-full border bg-background px-2 py-0.5 text-[10px] font-bold text-muted-foreground">
+                    <span className="rounded-full border bg-background px-2 py-0.5 text-xs font-bold text-muted-foreground">
                       {format(dict.connections, {
                         count: energyMix.totalLogged,
                       })}
@@ -684,7 +683,7 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
                       </div>
                       <span className="font-semibold text-foreground">
                         {energyMix.high.count} {dict.dayUnit}{" "}
-                        <span className="text-[10px] font-normal text-muted-foreground">
+                        <span className="text-xs font-normal text-muted-foreground">
                           ({energyMix.high.pct}%)
                         </span>
                       </span>
@@ -699,7 +698,7 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
                       </div>
                       <span className="font-semibold text-foreground">
                         {energyMix.normal.count} {dict.dayUnit}{" "}
-                        <span className="text-[10px] font-normal text-muted-foreground">
+                        <span className="text-xs font-normal text-muted-foreground">
                           ({energyMix.normal.pct}%)
                         </span>
                       </span>
@@ -714,7 +713,7 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
                       </div>
                       <span className="font-semibold text-amber-700 dark:text-amber-300">
                         {energyMix.low.count} {dict.timeUnit}{" "}
-                        <span className="text-[10px] font-normal text-muted-foreground">
+                        <span className="text-xs font-normal text-muted-foreground">
                           ({energyMix.low.pct}%)
                         </span>
                       </span>
@@ -729,7 +728,7 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
                       </div>
                       <span className="font-semibold text-purple-700 dark:text-purple-300">
                         {energyMix.rest.count} {dict.dayUnit}{" "}
-                        <span className="text-[10px] font-normal text-muted-foreground">
+                        <span className="text-xs font-normal text-muted-foreground">
                           ({energyMix.rest.pct}%)
                         </span>
                       </span>
@@ -737,7 +736,7 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
                   </div>
 
                   {/* Coaching Tagline */}
-                  <div className="rounded-lg border border-border/80 bg-background/80 p-2.5 text-[11px] leading-relaxed text-muted-foreground">
+                  <div className="rounded-lg border border-border/80 bg-background/80 p-2.5 text-ui-body text-muted-foreground">
                     {energyMix.low.count + energyMix.rest.count > 0 ? (
                       <span className="flex items-center gap-1.5 font-medium text-foreground/90">
                         <Icons.sparkles className="h-3.5 w-3.5 shrink-0 text-primary" />
@@ -757,7 +756,7 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
             {/* Upgraded 4 KPI Metric Cards */}
             <div className="grid grid-cols-2 gap-3 border-t pt-4 sm:grid-cols-4">
               <div className="space-y-1 rounded-xl border bg-muted/20 p-3">
-                <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                <div className="flex items-center gap-1.5 text-ui-meta font-medium text-muted-foreground">
                   <span className="flex h-7 w-7 items-center justify-center rounded-md bg-emerald-500/10 text-emerald-600 sm:h-6 sm:w-6">
                     <Icons.fire className="h-3.5 w-3.5" />
                   </span>
@@ -769,13 +768,13 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
                     {dict.dayUnit}
                   </span>
                 </div>
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-ui-body text-muted-foreground">
                   {dict.substantiveAction}
                 </p>
               </div>
 
               <div className="space-y-1 rounded-xl border bg-muted/20 p-3">
-                <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                <div className="flex items-center gap-1.5 text-ui-meta font-medium text-muted-foreground">
                   <span className="flex h-7 w-7 items-center justify-center rounded-md bg-purple-500/10 text-purple-600 sm:h-6 sm:w-6">
                     <Icons.rest className="h-3.5 w-3.5" />
                   </span>
@@ -787,13 +786,13 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
                     {dict.dayUnit}
                   </span>
                 </div>
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-ui-body text-muted-foreground">
                   {dict.restRecharge}
                 </p>
               </div>
 
               <div className="space-y-1 rounded-xl border bg-muted/20 p-3">
-                <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                <div className="flex items-center gap-1.5 text-ui-meta font-medium text-muted-foreground">
                   <span className="flex h-7 w-7 items-center justify-center rounded-md bg-amber-500/10 text-amber-600 sm:h-6 sm:w-6">
                     <Icons.lowEnergy className="h-3.5 w-3.5" />
                   </span>
@@ -808,13 +807,13 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
                     {dict.timeUnit}
                   </span>
                 </div>
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-ui-body text-muted-foreground">
                   {dict.microStreak}
                 </p>
               </div>
 
               <div className="space-y-1 rounded-xl border bg-muted/20 p-3">
-                <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                <div className="flex items-center gap-1.5 text-ui-meta font-medium text-muted-foreground">
                   <span className="flex h-7 w-7 items-center justify-center rounded-md bg-primary/10 text-primary sm:h-6 sm:w-6">
                     <Icons.sparkles className="h-3.5 w-3.5" />
                   </span>
@@ -823,7 +822,7 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
                 <div className="text-xl font-bold text-primary">
                   {data.summary.completionRate}%
                 </div>
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-ui-body text-muted-foreground">
                   {dict.connectionRate}
                 </p>
               </div>
@@ -917,7 +916,7 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
             {/* Quit Summary Metrics */}
             <div className="grid grid-cols-2 gap-3 border-t pt-3 text-xs sm:grid-cols-4">
               <div className="space-y-1 rounded-xl border bg-muted/20 p-3">
-                <span className="text-[11px] text-muted-foreground">
+                <span className="text-ui-meta text-muted-foreground">
                   {dict.statTotalKeptDays}
                 </span>
                 <div className="text-xl font-bold text-emerald-700 dark:text-emerald-300">
@@ -928,7 +927,7 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
                 </div>
               </div>
               <div className="space-y-1 rounded-xl border bg-muted/20 p-3">
-                <span className="text-[11px] text-muted-foreground">
+                <span className="text-ui-meta text-muted-foreground">
                   {dict.statTotalOccurrences}
                 </span>
                 <div className="text-xl font-bold text-amber-700 dark:text-amber-300">
@@ -939,7 +938,7 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
                 </div>
               </div>
               <div className="space-y-1 rounded-xl border bg-muted/20 p-3">
-                <span className="text-[11px] text-muted-foreground">
+                <span className="text-ui-meta text-muted-foreground">
                   {dict.statZeroWeeks}
                 </span>
                 <div className="text-xl font-bold text-foreground">
@@ -950,7 +949,7 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
                 </div>
               </div>
               <div className="space-y-1 rounded-xl border bg-muted/20 p-3">
-                <span className="text-[11px] text-muted-foreground">
+                <span className="text-ui-meta text-muted-foreground">
                   {dict.statObservationRate}
                 </span>
                 <div className="text-xl font-bold text-foreground">
@@ -973,11 +972,11 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
               <span className="flex min-w-0 flex-wrap items-center gap-2 font-semibold text-foreground">
                 <Icons.statsBar className="h-4 w-4 shrink-0 text-primary" />
                 <span>{dict.toggleTable}</span>
-                <span className="shrink-0 whitespace-nowrap rounded-full bg-background px-2 py-0.5 text-[10px] font-medium text-muted-foreground ring-1 ring-border/70">
+                <span className="shrink-0 whitespace-nowrap rounded-full bg-background px-2 py-0.5 text-xs font-medium text-muted-foreground ring-1 ring-border/70">
                   {weekCountLabel}
                 </span>
               </span>
-              <span className="ml-3 flex shrink-0 items-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors group-hover:text-foreground">
+              <span className="ml-3 flex shrink-0 items-center gap-1 text-ui-meta font-medium text-muted-foreground transition-colors group-hover:text-foreground">
                 {dict.viewDetails}
                 <Icons.chevronRight className="h-4 w-4" />
               </span>
@@ -1024,7 +1023,7 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
                     className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 px-5 py-4 transition-colors hover:bg-muted/25 sm:grid-cols-[minmax(150px,0.9fr)_minmax(150px,1.3fr)_auto] sm:items-center sm:px-6"
                   >
                     <div className="col-start-1 row-start-1 min-w-0 sm:col-start-1 sm:row-start-1">
-                      <div className="font-mono text-sm font-semibold tracking-tight text-foreground">
+                      <div className="text-ui-meta font-semibold tabular-nums text-foreground">
                         {weekRange}
                       </div>
                       <div className="mt-0.5 text-xs text-muted-foreground">
@@ -1064,7 +1063,7 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
                             }}
                           />
                         </div>
-                        <span className="shrink-0 whitespace-nowrap font-mono text-xs text-muted-foreground">
+                        <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground">
                           {format(dict.weeklyRecorded, {
                             recorded: week.recordedDays,
                             scheduled: week.scheduledDays,
@@ -1082,7 +1081,7 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
                             })
                       }
                       className={cn(
-                        "col-start-2 row-start-1 inline-flex min-w-12 items-center justify-center self-start justify-self-end rounded-full border px-2.5 py-1 font-mono text-xs font-semibold sm:col-start-3 sm:row-start-1",
+                        "col-start-2 row-start-1 inline-flex min-w-12 items-center justify-center self-start justify-self-end rounded-full border px-2.5 py-1 text-xs font-semibold tabular-nums sm:col-start-3 sm:row-start-1",
                         week.completionRate === null
                           ? "border-transparent bg-muted text-muted-foreground"
                           : isHigh

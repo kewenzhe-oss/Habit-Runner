@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils"
 import { StructuredData } from "@/components/seo/structured-data"
 import { ThemeProvider } from "@/components/theme-provider"
 
-const inter = Inter({ subsets: ["latin"] })
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter" })
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.url.base),
@@ -137,7 +137,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
           data={createWebsiteJsonLd()}
         />
       </head>
-      <body className={cn("antialiased", inter.className)}>
+      <body className={cn("antialiased", inter.variable)}>
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
           <NextTopLoader color="#16A34A" height={2.5} showSpinner={false} />
           <div className="flex min-h-screen flex-col bg-background">

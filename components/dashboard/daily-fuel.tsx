@@ -185,10 +185,12 @@ export function DailyFuel({ initialQuote }: { initialQuote?: QuoteItem }) {
           isFading ? "-translate-y-0.5 opacity-0" : "translate-y-0 opacity-100"
         )}
       >
-        <blockquote className="text-[13.5px] leading-relaxed text-foreground/90">
+        <blockquote className="max-w-prose text-pretty text-ui-body text-foreground/90">
           “{quote.quote}”
         </blockquote>
-        <p className="mt-1 text-xs text-muted-foreground">— {quote.author}</p>
+        <p className="mt-1 text-ui-meta text-muted-foreground">
+          — {quote.author}
+        </p>
       </div>
     </section>
   )

@@ -1,7 +1,6 @@
 {
   "modal": {
     "actualAmountLabel": "完成量",
-    "amountPlaceholder": "输入实际完成量",
     "amountInvalid": "请输入 0 至 100 万之间的数值。",
     "targetBaselinePrefix": "目标 ",
     "toolLinkPrefix": "关联外部工具：",
@@ -63,6 +62,8 @@
     "loadLatest": "载入最新记录",
     "extras": "补充记录",
     "extrasFilled": "补充记录 · 已填写",
+    "recordDetails": "记录详情与笔记",
+    "todayPlan": "今日方向",
     "nextIntentLabel": "明天想做什么？",
     "nextIntentPlaceholder": "留一个小计划",
     "restToggle": "今天休整"

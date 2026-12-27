@@ -152,28 +152,6 @@
     }
   }
 
-  @keyframes streak-tick-up {
-    0% {
-      transform: translateY(6px);
-      opacity: 0;
-    }
-    100% {
-      transform: translateY(0);
-      opacity: 1;
-    }
-  }
-
-  @keyframes row-settle {
-    0% {
-      opacity: 0;
-      transform: translateY(6px);
-    }
-    100% {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
   .animate-wedge-bloom {
     animation: wedge-bloom 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
@@ -185,13 +163,213 @@
   .animate-flame-ignite {
     animation: flame-ignite 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
+}
 
-  .animate-streak-tick-up {
-    animation: streak-tick-up 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+@layer components {
+  .habit-row-list {
+    container: habit-rows / inline-size;
   }
 
-  .animate-row-settle {
-    animation: row-settle 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  .habit-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 0.625rem;
+    align-items: center;
+  }
+
+  .habit-row-title,
+  .habit-row-detail,
+  .habit-row-actions {
+    grid-column: 2;
+  }
+
+  .habit-row-priority,
+  .habit-row-tool,
+  .habit-row-record-text {
+    display: none;
+  }
+
+  @container habit-rows (min-width: 15rem) {
+    .habit-row {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+
+    .habit-row-icon {
+      grid-row: 1 / span 2;
+    }
+
+    .habit-row-title {
+      grid-column: 2 / -1;
+    }
+
+    .habit-row-detail {
+      grid-row: 2;
+    }
+
+    .habit-row-actions {
+      grid-column: 3;
+      grid-row: 2;
+    }
+
+    .habit-row-quit .habit-row-actions {
+      display: contents;
+    }
+
+    .habit-row-quit .habit-row-title {
+      grid-column: 2;
+    }
+
+    .habit-row-quit .habit-row-detail {
+      grid-column: 2 / -1;
+    }
+
+    .habit-row-quit .habit-row-menu {
+      grid-column: 3;
+      grid-row: 1;
+    }
+
+    .habit-row-quit .habit-row-choices {
+      grid-column: 2 / -1;
+    }
+  }
+
+  @container habit-rows (min-width: 17rem) {
+    .habit-row-title {
+      grid-column: 2;
+    }
+
+    .habit-row-detail {
+      grid-column: 2 / -1;
+    }
+
+    .habit-row-actions {
+      grid-row: 1;
+    }
+  }
+
+  @container habit-rows (min-width: 28rem) {
+    .habit-row .habit-row-detail {
+      grid-column: 2;
+    }
+
+    .habit-row-actions {
+      grid-row: 1 / span 2;
+      justify-content: flex-end;
+    }
+
+    .habit-row-quit .habit-row-actions {
+      display: flex;
+    }
+
+    .habit-row-priority,
+    .habit-row-tool {
+      display: inline-flex;
+    }
+
+    .habit-row-card-record {
+      min-inline-size: 5rem;
+    }
+
+    .habit-row-record-icon {
+      display: none;
+    }
+
+    .habit-row-record-text {
+      display: inline;
+    }
+  }
+
+  @container today-compass (min-width: 8rem) {
+    .today-energy-options {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @container today-compass (min-width: 16rem) {
+    .today-energy-options {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  @container app-navbar (max-width: 22rem) {
+    .app-navbar-bar .app-navbar-wordmark {
+      display: none;
+    }
+  }
+
+  @container app-navbar (max-width: 15rem) {
+    header .app-navbar-bar {
+      min-block-size: 56px;
+      padding: 4px 8px;
+    }
+
+    .app-navbar-bar .app-navbar-controls {
+      flex: 1 1 0%;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+
+    .app-navbar-bar .app-navbar-brand {
+      inline-size: 44px;
+      min-inline-size: 44px;
+      min-block-size: 44px;
+    }
+
+    .app-navbar-brand img,
+    .app-navbar-icon-button > button > :first-child {
+      max-inline-size: 32px;
+      max-block-size: 32px;
+    }
+
+    .app-navbar-icon-button {
+      flex: 0 0 44px;
+    }
+
+    .app-navbar-icon-button > button {
+      inline-size: 44px;
+      block-size: 44px;
+    }
+
+    .app-navbar-bar .app-navbar-action {
+      min-inline-size: min(5rem, 36cqi);
+      min-block-size: 44px;
+      padding: 4px 8px;
+      line-height: 1.2;
+    }
+
+    .app-navbar-action > svg {
+      max-inline-size: 16px;
+      flex-shrink: 0;
+    }
+  }
+
+  .history-stat {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+
+  .history-stat + .history-stat {
+    border-block-start-width: 1px;
+  }
+
+  @container history-stats (min-width: 21rem) {
+    .history-stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .history-stat {
+      flex-direction: column-reverse;
+      flex-wrap: nowrap;
+      justify-content: flex-end;
+    }
+
+    .history-stat + .history-stat {
+      border-block-start-width: 0;
+      border-inline-start-width: 1px;
+    }
   }
 }
 
@@ -203,6 +381,17 @@
   body {
     @apply bg-background text-foreground;
     caret-color: hsl(var(--foreground));
+  }
+
+  body,
+  [lang="en"] {
+    font-family: var(--font-inter, system-ui), system-ui, sans-serif;
+  }
+
+  body:lang(zh),
+  [lang|="zh"] {
+    font-family: var(--font-inter, system-ui), "PingFang SC", "Microsoft YaHei",
+      "Noto Sans CJK SC", "Noto Sans SC", system-ui, sans-serif;
   }
 
   ::selection {
@@ -232,8 +421,6 @@
     .animate-wedge-bloom,
     .animate-check-spring,
     .animate-flame-ignite,
-    .animate-streak-tick-up,
-    .animate-row-settle,
     .animate-compass-glow,
     .animate-compass-sheen,
     .animate-compass-badge,

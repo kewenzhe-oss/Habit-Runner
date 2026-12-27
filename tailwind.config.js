@@ -11,6 +11,21 @@ module.exports = {
       },
     },
     extend: {
+      fontSize: {
+        "ui-meta": ["0.875rem", { lineHeight: "1.45" }],
+        "ui-body": ["1rem", { lineHeight: "1.5" }],
+        "ui-section": ["1.125rem", { lineHeight: "1.3" }],
+        "ui-title": ["1.25rem", { lineHeight: "1.25" }],
+        "ui-page": ["1.5rem", { lineHeight: "1.2" }],
+        "display-heading": [
+          "clamp(2rem, 1.45rem + 2.5vw, 3.5rem)",
+          { lineHeight: "1.15" },
+        ],
+        "display-section": [
+          "clamp(1.5rem, 1.35rem + 0.75vw, 2rem)",
+          { lineHeight: "1.25" },
+        ],
+      },
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",

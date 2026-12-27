@@ -119,14 +119,14 @@ export default function Navbar({
 
   return (
     <>
-      <header className="sticky top-0 z-40 w-full select-none border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <nav className="mx-auto flex h-14 max-w-4xl items-center justify-between px-3 sm:px-6 md:h-16 md:px-8">
+      <header className="sticky top-0 z-40 w-full select-none border-b bg-background/95 backdrop-blur [container:app-navbar/inline-size] supports-[backdrop-filter]:bg-background/60">
+        <nav className="app-navbar-bar mx-auto flex min-h-14 max-w-4xl items-center justify-between px-3 sm:px-6 md:min-h-16 md:px-8">
           {/* Brand */}
           <div className="flex items-center gap-6">
             <Link
               href={variant === "public" ? "/" : "/dashboard"}
               aria-label={dict.nav.brand || siteConfig.name}
-              className="flex min-h-11 min-w-11 items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="app-navbar-brand flex min-h-11 min-w-11 items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Image
                 src="/habit-runner-mark-20261104.svg"
@@ -137,7 +137,7 @@ export default function Navbar({
                 priority
                 className="h-6 w-6 shrink-0"
               />
-              <span className="hidden text-base font-bold tracking-tight text-foreground min-[360px]:inline">
+              <span className="app-navbar-wordmark hidden text-base font-bold tracking-tight text-foreground min-[360px]:inline">
                 {dict.nav.brand || siteConfig.name}
               </span>
             </Link>
@@ -173,8 +173,8 @@ export default function Navbar({
           </div>
 
           {/* Right user nav & Quick Add / CTA */}
-          <div className="flex items-center gap-2 sm:gap-3">
-            <div className="md:hidden">
+          <div className="app-navbar-controls flex min-w-0 items-center gap-2 sm:gap-3">
+            <div className="app-navbar-icon-button md:hidden">
               <ModeToggle locale={activeLocale} />
             </div>
             {variant === "public" ? (
@@ -184,9 +184,9 @@ export default function Navbar({
                     ? "/dashboard"
                     : "/signin?redirect=%2Fdashboard"
                 }
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 active:bg-primary/80"
+                className="app-navbar-action inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 active:bg-primary/80"
               >
-                <span>
+                <span className="[overflow-wrap:anywhere]">
                   {isAuthenticated
                     ? isZh
                       ? "进入看板"
@@ -207,10 +207,12 @@ export default function Navbar({
                     setQuickAddMounted(true)
                     setQuickAddOpen(true)
                   }}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 active:bg-primary/80"
+                  className="app-navbar-action inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 active:bg-primary/80"
                 >
                   <Icons.add className="h-3.5 w-3.5" />
-                  <span>{dict.nav.actions.addItem}</span>
+                  <span className="[overflow-wrap:anywhere]">
+                    {dict.nav.actions.addItem}
+                  </span>
                 </button>
                 {quickAddMounted && (
                   <QuickAddHabitModal
@@ -224,15 +226,17 @@ export default function Navbar({
               </>
             )}
             {(variant !== "public" || isAuthenticated) && (
-              <UserNavDisplay
-                isAuthenticated={isAuthenticated}
-                user={{
-                  name: user?.name,
-                  image: user?.image,
-                  email: user?.email,
-                }}
-                locale={explicitLocale}
-              />
+              <div className="app-navbar-icon-button">
+                <UserNavDisplay
+                  isAuthenticated={isAuthenticated}
+                  user={{
+                    name: user?.name,
+                    image: user?.image,
+                    email: user?.email,
+                  }}
+                  locale={explicitLocale}
+                />
+              </div>
             )}
           </div>
         </nav>
@@ -259,7 +263,7 @@ export default function Navbar({
                 href={item.href}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "flex min-h-14 flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-center text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   isActive
                     ? "text-primary"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -268,7 +272,9 @@ export default function Navbar({
                 <NavigationPending>
                   <Icon className="h-5 w-5" />
                 </NavigationPending>
-                <span>{item.title}</span>
+                <span className="max-w-full [overflow-wrap:anywhere]">
+                  {item.title}
+                </span>
               </Link>
             )
           })}

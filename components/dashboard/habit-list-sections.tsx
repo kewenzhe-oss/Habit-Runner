@@ -300,7 +300,7 @@ export function CompletedTodosSection({
 
       {completedTodosOpen && (
         <div className="space-y-2">
-          <div className="rounded-xl border border-border/30 bg-card px-4">
+          <div className="habit-row-list rounded-xl border border-border/30 bg-card px-4">
             {visibleCompletedTodos.map((item) => (
               <HabitItem
                 key={item.id}

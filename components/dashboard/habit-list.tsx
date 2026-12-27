@@ -15,6 +15,7 @@ import {
 import { getBrowserToday } from "@/lib/domain/date"
 import { useI18n } from "@/lib/i18n"
 import type { QuoteItem } from "@/lib/quotes"
+import { cn } from "@/lib/utils"
 import { useDashboardItems } from "@/hooks/use-dashboard-items"
 import { useFlipList } from "@/hooks/use-flip-list"
 import { useLocalMigration } from "@/hooks/use-local-migration"
@@ -570,21 +571,22 @@ export function HabitList({
               </Link>
             </div>
           ) : (
-            <div ref={listContainerRef} className="space-y-1">
-              <div className="flex items-center justify-between gap-3 px-2 pb-1">
-                <h2 className="text-sm font-semibold text-foreground">
+            <div ref={listContainerRef} className="habit-row-list space-y-1">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-2 pb-1">
+                <h2 className="text-ui-section font-semibold text-foreground">
                   {secDict.habitsTitle}
                 </h2>
-                {checkedHabits.length > 0 && (
-                  <span
-                    className="text-xs tabular-nums text-muted-foreground"
-                    aria-live="polite"
-                  >
-                    {format(compassDict.doneSectionTitle, {
-                      count: checkedHabits.length,
-                    })}
-                  </span>
-                )}
+                <span
+                  className={cn(
+                    "text-ui-meta tabular-nums text-muted-foreground",
+                    checkedHabits.length === 0 && "invisible"
+                  )}
+                  aria-live="polite"
+                >
+                  {format(compassDict.doneSectionTitle, {
+                    count: checkedHabits.length,
+                  })}
+                </span>
               </div>
 
               {activeHabits.map((item) => (
@@ -611,7 +613,7 @@ export function HabitList({
       {pendingTodos.length > 0 && (
         <section>
           <div className="mb-2 flex items-center justify-between px-1">
-            <h2 className="text-sm font-semibold text-foreground">
+            <h2 className="text-ui-section font-semibold text-foreground">
               {secDict.todosTitle}
               <span className="ml-1.5 font-normal text-muted-foreground">
                 ({openTodoCount})
@@ -619,7 +621,7 @@ export function HabitList({
             </h2>
           </div>
 
-          <div className="rounded-2xl border border-border/50 bg-card px-2.5 py-1.5 shadow-[0_1px_12px_-4px_rgba(15,23,42,0.05)] dark:border-border/80 dark:shadow-none sm:rounded-3xl sm:px-3 sm:py-2">
+          <div className="habit-row-list rounded-2xl border border-border/50 bg-card px-2.5 py-1.5 shadow-[0_1px_12px_-4px_rgba(15,23,42,0.05)] dark:border-border/80 dark:shadow-none sm:rounded-3xl sm:px-3 sm:py-2">
             {pendingTodos.map((item) => (
               <HabitItem
                 key={item.id}

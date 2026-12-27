@@ -23,16 +23,22 @@ export default function HeroHeader({ isAuthenticated }: HeroHeaderProps) {
     >
       <div className="mx-auto grid max-w-5xl items-center gap-10 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
         <div className="min-w-0 space-y-6">
-          <p className="text-xs font-medium tracking-wide text-muted-foreground">
+          <p className="text-ui-meta font-medium text-muted-foreground">
             {dict.eyebrow}
           </p>
           <h1
             id="landing-title"
-            className="max-w-xl text-4xl font-semibold leading-tight tracking-tight text-foreground sm:text-5xl lg:text-6xl"
+            className="max-w-xl text-display-heading font-semibold tracking-[-0.015em] text-foreground"
           >
-            {dict.title}
+            <span className="inline-block max-w-full">
+              {dict.titleClauses[0]}
+            </span>
+            <wbr />
+            <span className="inline-block max-w-full">
+              {dict.titleClauses[1]}
+            </span>
           </h1>
-          <p className="max-w-md text-base leading-7 text-muted-foreground">
+          <p className="max-w-[32ic] text-pretty text-ui-body text-muted-foreground">
             {dict.subtitle}
           </p>
           <Link
@@ -42,7 +48,7 @@ export default function HeroHeader({ isAuthenticated }: HeroHeaderProps) {
             {dict.ctaPrimary}
             <Icons.next aria-hidden="true" className="h-4 w-4" />
           </Link>
-          <p className="text-xs leading-5 text-muted-foreground">{dict.note}</p>
+          <p className="text-ui-meta text-muted-foreground">{dict.note}</p>
         </div>
 
         <figure className="min-w-0 rounded-xl border bg-card">

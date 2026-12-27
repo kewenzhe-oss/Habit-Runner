@@ -127,7 +127,7 @@ export function WeeklyProgressStrip({
     <div
       role="img"
       aria-label={summaryLabel}
-      className="grid grid-cols-7 gap-1.5 sm:gap-2"
+      className="grid grid-cols-7 gap-1 sm:gap-2"
     >
       {days.map(({ date, isToday, isFuture, counts, description }, index) => {
         const dayLabel = labels[index]
@@ -140,14 +140,14 @@ export function WeeklyProgressStrip({
               className="flex flex-col items-center gap-1.5"
               aria-hidden="true"
             >
-              <span className="text-[11px] font-semibold leading-none text-foreground">
+              <span className="text-xs font-semibold leading-none text-foreground">
                 {dayLabel}
               </span>
               <div
                 ref={todayCircleRef}
                 data-today-circle="true"
                 className={cn(
-                  "flex items-center justify-center rounded-full p-[2.5px] ring-[1.75px] ring-foreground/90 transition-transform duration-300",
+                  "flex aspect-square w-full max-w-[37px] items-center justify-center rounded-full p-[2.5px] ring-[1.75px] ring-foreground/90 transition-transform duration-300 sm:max-w-[41px]",
                   isCelebrationFused && "ring-foreground"
                 )}
               >
@@ -179,22 +179,22 @@ export function WeeklyProgressStrip({
             className="flex flex-col items-center gap-1.5"
             aria-hidden="true"
           >
-            <span className="text-[11px] font-medium leading-none text-muted-foreground">
+            <span className="text-xs font-medium leading-none text-muted-foreground">
               {dayLabel}
             </span>
-            <div className="flex h-[37px] w-[37px] items-center justify-center sm:h-[41px] sm:w-[41px]">
+            <div className="flex aspect-square w-full max-w-[37px] items-center justify-center p-[2.5px] sm:max-w-[41px]">
               {allRestPast ? (
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-violet-500/20 text-violet-700 dark:bg-violet-500/25 dark:text-violet-300 sm:h-9 sm:w-9">
-                  <Icons.rest className="h-3.5 w-3.5" />
+                <div className="flex aspect-square w-full items-center justify-center rounded-full bg-violet-500/20 text-violet-700 dark:bg-violet-500/25 dark:text-violet-300">
+                  <Icons.rest className="h-1/2 w-1/2 max-w-3.5" />
                 </div>
               ) : allDonePast ? (
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#16A34A] text-white sm:h-9 sm:w-9">
-                  <Icons.check className="h-4 w-4 stroke-[2.5]" />
+                <div className="flex aspect-square w-full items-center justify-center rounded-full bg-[#16A34A] text-white">
+                  <Icons.check className="h-1/2 w-1/2 max-w-4 stroke-[2.5]" />
                 </div>
               ) : partialPast ? (
                 <svg
                   viewBox="0 0 40 40"
-                  className="h-8 w-8 sm:h-9 sm:w-9"
+                  className="aspect-square w-full"
                   aria-hidden="true"
                 >
                   <circle cx="20" cy="20" r="19" className="fill-muted/75" />
@@ -218,7 +218,7 @@ export function WeeklyProgressStrip({
               ) : (
                 <div
                   className={cn(
-                    "h-8 w-8 rounded-full sm:h-9 sm:w-9",
+                    "aspect-square w-full rounded-full",
                     counts.lapsed || counts.skipped
                       ? "border border-muted-foreground/70 bg-muted"
                       : isFuture
@@ -253,21 +253,21 @@ function TodaySegmentedCircle({
       <div
         data-today-fused="true"
         className={cn(
-          "flex h-8 w-8 items-center justify-center rounded-full text-white transition-colors duration-200 sm:h-9 sm:w-9",
+          "flex aspect-square w-full items-center justify-center rounded-full text-white transition-colors duration-200",
           isRestDay ? "bg-violet-600" : "bg-[#16A34A]"
         )}
       >
         {isRestDay ? (
-          <Icons.rest className="animate-check-spring h-4 w-4" />
+          <Icons.rest className="animate-check-spring h-1/2 w-1/2 max-w-4" />
         ) : (
-          <Icons.check className="animate-check-spring h-4 w-4 stroke-[2.5]" />
+          <Icons.check className="animate-check-spring h-1/2 w-1/2 max-w-4 stroke-[2.5]" />
         )}
       </div>
     )
   }
 
   if (total === 0) {
-    return <div className="h-8 w-8 rounded-full bg-muted/75 sm:h-9 sm:w-9" />
+    return <div className="aspect-square w-full rounded-full bg-muted/75" />
   }
 
   if (total > 8) {
@@ -281,7 +281,7 @@ function TodaySegmentedCircle({
     return (
       <svg
         viewBox="0 0 40 40"
-        className="h-8 w-8 -rotate-90 sm:h-9 sm:w-9"
+        className="aspect-square w-full -rotate-90"
         aria-hidden="true"
       >
         <circle
@@ -313,7 +313,7 @@ function TodaySegmentedCircle({
   return (
     <svg
       viewBox="0 0 40 40"
-      className="h-8 w-8 sm:h-9 sm:w-9"
+      className="aspect-square w-full"
       aria-hidden="true"
     >
       <circle cx="20" cy="20" r="19" className="fill-muted/75" />

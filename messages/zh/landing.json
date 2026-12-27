@@ -1,7 +1,7 @@
 {
   "hero": {
     "eyebrow": "每天的行动，简单记录",
-    "title": "每天一点，时间会放大。",
+    "titleClauses": ["每天一点，", "时间会放大。"],
     "subtitle": "习惯、待办与想少做的事，放在一起记录。精力少时减量，累了就休息。",
     "ctaPrimary": "进入我的行动",
     "ctaSecondary": "登录账户",
