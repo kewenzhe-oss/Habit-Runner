@@ -135,6 +135,10 @@ function dispatch(action: Action) {
   })
 }
 
+function dismissToast(toastId?: string) {
+  dispatch({ type: "DISMISS_TOAST", toastId })
+}
+
 type Toast = Omit<ToasterToast, "id">
 
 function toast({ ...props }: Toast) {
@@ -182,8 +186,8 @@ function useToast() {
   return {
     ...state,
     toast,
-    dismiss: (toastId?: string) => dispatch({ type: "DISMISS_TOAST", toastId }),
+    dismiss: dismissToast,
   }
 }
 
-export { useToast, toast }
+export { useToast, toast, dismissToast }

@@ -966,36 +966,22 @@ export function RecordActionModal({
         )
         onOpenChange(false)
       }
-      const successToast = toast({
-        title: locale === "zh" ? "已撤销今日记录" : "Today's check-in removed",
-        duration: 6_000,
-      })
       void Promise.resolve()
         .then(onSaveRefresh)
         .then((refreshed) => {
           if (refreshed === false) {
-            successToast.update({
-              title:
-                locale === "zh" ? "已撤销今日记录" : "Today's check-in removed",
+            toast({
+              title: dict.common.notifications.updateFailed,
               description: dict.common.notifications.networkError,
-              action: (
-                <ToastAction
-                  altText={dict.dashboard.habitItem.retryRefresh}
-                  onClick={() => {
-                    void onSuccess()
-                  }}
-                >
-                  {dict.dashboard.habitItem.retryRefresh}
-                </ToastAction>
-              ),
+              variant: "destructive",
             })
           }
         })
         .catch(() => {
-          successToast.update({
-            title:
-              locale === "zh" ? "已撤销今日记录" : "Today's check-in removed",
+          toast({
+            title: dict.common.notifications.updateFailed,
             description: dict.common.notifications.networkError,
+            variant: "destructive",
           })
         })
     } catch (error: unknown) {

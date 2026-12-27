@@ -134,12 +134,12 @@ export const HabitItem = React.memo(function HabitItem({
   const articleRef = React.useRef<HTMLElement>(null)
   const menuTriggerRef = React.useRef<HTMLButtonElement>(null)
   const menuDialogOpening = React.useRef(false)
+  const [statusAnnouncement, setStatusAnnouncement] = React.useState("")
   const quitMutationInFlight = React.useRef(false)
   const habitMutationInFlight = React.useRef(false)
   const todoMutationInFlight = React.useRef(false)
   const quickCheckInKeyRef = React.useRef<ClientMutationKey | null>(null)
   const quickDeleteKeyRef = React.useRef<ClientMutationKey | null>(null)
-  const restoreCheckInKeyRef = React.useRef<ClientMutationKey | null>(null)
   const quitStatusKeyRef = React.useRef<ClientMutationKey | null>(null)
   const todoStatusKeyRef = React.useRef<ClientMutationKey | null>(null)
   const isLoading = isSaving || isPending
@@ -187,6 +187,7 @@ export const HabitItem = React.memo(function HabitItem({
     e.stopPropagation()
     if (habitMutationInFlight.current || isLoading) return
 
+    setStatusAnnouncement("")
     if (opensRecordReview) {
       triggerHaptic("light")
       onOpenRecord(item, e.currentTarget as HTMLElement)
@@ -265,127 +266,9 @@ export const HabitItem = React.memo(function HabitItem({
           }
         )
         quickDeleteKeyRef.current = null
-
-        const undoLabel = locale === "zh" ? "恢复" : "Undo"
-        toast({
-          title:
-            locale === "zh"
-              ? `已撤销「${item.title}」的今日记录`
-              : `Removed today's check-in for “${item.title}”`,
-          action: (
-            <ToastAction
-              altText={undoLabel}
-              onClick={() => {
-                const restoreAmount =
-                  previousCheckIn?.status === "REST"
-                    ? 0
-                    : typeof previousCheckIn?.actualAmount === "number"
-                      ? previousCheckIn.actualAmount
-                      : recordingUnit?.unitType !== "BINARY"
-                        ? recordingUnit?.targetAmount || 1
-                        : 1
-                const payload = {
-                  date: targetDate,
-                  expectedCheckInId: null,
-                  expectedVersion: null,
-                  expectedUpdatedAt: null,
-                  actualAmount: restoreAmount,
-                  restReasonTag: previousCheckIn?.restReasonTag || null,
-                  notes: previousCheckIn?.notes || undefined,
-                  nextIntent: previousCheckIn?.nextIntent || undefined,
-                  locale,
-                }
-                const derived = deriveHabitCheckIn(
-                  { ...item, ...recordingUnit },
-                  payload,
-                  locale
-                )
-                const restoreMutation = getOrCreateClientMutation(
-                  restoreCheckInKeyRef.current,
-                  JSON.stringify({
-                    operation: "RESTORE",
-                    itemId: item.id,
-                    date: targetDate,
-                    payload,
-                  })
-                )
-                restoreCheckInKeyRef.current = restoreMutation
-                void mutate(
-                  { ...item, todayCheckIn: null },
-                  checkInPatch(
-                    item,
-                    targetDate,
-                    {
-                      id: `pending-restore-${item.id}`,
-                      updatedAt: new Date().toISOString(),
-                      ...derived,
-                    },
-                    {
-                      actionStreak: item.actionStreak,
-                      rhythmStreak: item.rhythmStreak,
-                    }
-                  ),
-                  async () => {
-                    const res = await fetchWithNetworkRetry(
-                      `/api/items/${item.id}/checkin`,
-                      {
-                        method: "POST",
-                        headers: {
-                          "Content-Type": "application/json",
-                          "Idempotency-Key": restoreMutation.id,
-                        },
-                        body: JSON.stringify(payload),
-                        keepalive: true,
-                      },
-                      CHECK_IN_REQUEST_OPTIONS
-                    )
-                    await throwIfCheckInConflict(res)
-                    if (!res.ok)
-                      throw new Error(dict.common.notifications.saveFailed)
-                    const { streaks, date, ...checkIn } = await res.json()
-                    restoreCheckInKeyRef.current = null
-                    return checkInPatch(
-                      item,
-                      date || targetDate,
-                      checkIn,
-                      streaks
-                    )
-                  }
-                )
-                  .then(() => {
-                    void onSaveRefresh()
-                  })
-                  .catch(async (error: unknown) => {
-                    if (isStaleCheckInConflict(error)) {
-                      restoreCheckInKeyRef.current = null
-                      await onRefresh()
-                    }
-                    toast({
-                      title:
-                        itemCopy.undoFailed ||
-                        dict.common.notifications.updateFailed,
-                      description: isStaleCheckInConflict(error)
-                        ? itemCopy.staleUpdateConflict
-                        : error instanceof CheckInMutationConflictError
-                          ? locale === "zh"
-                            ? "这次恢复请求与最新记录不一致，请重新整理后再试。"
-                            : "This restore no longer matches the latest record. Refresh and try again."
-                          : error instanceof DashboardMutationConflictError
-                            ? itemCopy.updateConflict
-                            : error instanceof NetworkRequestError
-                              ? dict.common.notifications.networkError
-                              : error instanceof Error
-                                ? error.message
-                                : dict.common.notifications.saveFailed,
-                      variant: "destructive",
-                    })
-                  })
-              }}
-            >
-              {undoLabel}
-            </ToastAction>
-          ),
-        })
+        setStatusAnnouncement(
+          locale === "zh" ? "已撤销今日记录" : "Today's check-in removed"
+        )
         void onSaveRefresh()
       } else {
         triggerHaptic("light")
@@ -1251,6 +1134,11 @@ export const HabitItem = React.memo(function HabitItem({
           </DropdownMenuContent>
         </DropdownMenu>
 
+        {statusAnnouncement && (
+          <span role="status" aria-live="polite" className="sr-only">
+            {statusAnnouncement}
+          </span>
+        )}
         {isLoading && item.type !== "QUIT_HABIT" && (
           <span role="status" className="sr-only">
             {dict.dashboard.energySelector.saving}

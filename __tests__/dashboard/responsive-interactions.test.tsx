@@ -4,6 +4,16 @@ import { act, fireEvent, render, screen } from "@testing-library/react"
 import { HabitList } from "@/components/dashboard/habit-list"
 import { TodayCompassCard } from "@/components/dashboard/today-compass-card"
 
+const mockDismissToast = jest.fn()
+
+jest.mock("@/components/ui/use-toast", () => {
+  const actual = jest.requireActual("@/components/ui/use-toast")
+  return {
+    ...actual,
+    dismissToast: (...args: unknown[]) => mockDismissToast(...args),
+  }
+})
+
 const todo: TodayItemDTO = {
   id: "todo",
   title: "Test task",
@@ -22,6 +32,7 @@ const todo: TodayItemDTO = {
 
 afterEach(() => {
   jest.restoreAllMocks()
+  mockDismissToast.mockReset()
 })
 
 it("completes a task immediately without fetching the dashboard or categories again", async () => {
@@ -84,6 +95,29 @@ it("restores a task when saving fails", async () => {
     fireEvent.click(screen.getByRole("button", { name: "完成“Test task”" }))
   })
   expect(screen.getByRole("button", { name: "完成“Test task”" })).toBeEnabled()
+})
+
+it("clears transient feedback before opening a record sheet", () => {
+  const measuredHabit: TodayItemDTO = {
+    ...todo,
+    id: "measured",
+    title: "阅读",
+    type: "HABIT",
+    unitType: "COUNT",
+    targetAmount: 5,
+    unitLabel: "页",
+  }
+
+  render(
+    <HabitList
+      initialItems={[measuredHabit]}
+      dailyEnergy="NORMAL"
+      dateStr="2026-10-20"
+    />
+  )
+
+  fireEvent.click(screen.getByRole("button", { name: "记录“阅读”" }))
+  expect(mockDismissToast).toHaveBeenCalledTimes(1)
 })
 
 it("changes energy and filtering together before the request finishes, and rolls both back", async () => {

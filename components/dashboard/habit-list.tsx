@@ -12,6 +12,7 @@ import { useI18n } from "@/lib/i18n"
 import type { QuoteItem } from "@/lib/quotes"
 import { useDashboardItems } from "@/hooks/use-dashboard-items"
 import { useLocalMigration } from "@/hooks/use-local-migration"
+import { dismissToast } from "@/components/ui/use-toast"
 import { Icons } from "@/components/icons"
 import { LocalMigrationBanner } from "@/components/migration/local-migration-banner"
 
@@ -237,6 +238,7 @@ export function HabitList({
 
   const handleOpenRecord = React.useCallback(
     (targetItem: TodayItemDTO, preferredTrigger?: HTMLElement | null) => {
+      dismissToast()
       const focused = preferredTrigger || document.activeElement
       recordTriggerRef.current =
         focused instanceof HTMLElement &&

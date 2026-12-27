@@ -1,8 +1,7 @@
 import * as React from "react"
 import type { TodayItemDTO } from "@/types"
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen } from "@testing-library/react"
 
-import { DashboardMutationConflictError } from "@/lib/domain/dashboard"
 import { HabitItem } from "@/components/dashboard/habit-item"
 
 const mockToast = jest.fn()
@@ -41,11 +40,8 @@ afterEach(() => {
   mockToast.mockReset()
 })
 
-it("shows feedback when an Undo action conflicts with a newer update", async () => {
-  const mutate = jest
-    .fn()
-    .mockResolvedValueOnce(undefined)
-    .mockRejectedValueOnce(new DashboardMutationConflictError())
+it("undoes without showing a toast", async () => {
+  const mutate = jest.fn().mockResolvedValue(undefined)
 
   render(
     <HabitItem
@@ -63,21 +59,6 @@ it("shows feedback when an Undo action conflicts with a newer update", async () 
     )
   })
 
-  await waitFor(() => expect(mockToast).toHaveBeenCalledTimes(1))
-  const undoToast = mockToast.mock.calls[0][0] as {
-    action: React.ReactElement<{ onClick: () => void }>
-  }
-
-  await act(async () => {
-    undoToast.action.props.onClick()
-  })
-
-  await waitFor(() => expect(mockToast).toHaveBeenCalledTimes(2))
-  expect(mockToast).toHaveBeenLastCalledWith(
-    expect.objectContaining({
-      title: "撤销失败",
-      description: "此事项还有更新正在处理中，请稍候再试。",
-      variant: "destructive",
-    })
-  )
+  expect(mockToast).not.toHaveBeenCalled()
+  expect(screen.getByRole("status")).toHaveTextContent("已撤销今日记录")
 })
