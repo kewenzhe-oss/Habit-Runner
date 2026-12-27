@@ -1,0 +1,1364 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-27T16:41:33.342Z",
+  "sourceRevision": "d3e174d",
+  "inventory": {
+    "sourceFiles": 97,
+    "sourceBytes": 2597876,
+    "byDisposition": {
+      "delete": 2586832,
+      "convert": 1591,
+      "keep": 9453
+    },
+    "claimMappings": 21,
+    "mechanicallyEnforcedClaims": 20
+  },
+  "protocol": {
+    "version": 1,
+    "preregisteredAt": "2026-12-27T16:20:00Z",
+    "sourceCommit": "d3e174d",
+    "runner": {
+      "model": "workbuddy-ai/deepseek-v4.1-flash",
+      "reasoningEffort": "low",
+      "replicatesPerConditionPerTask": 3,
+      "freshWorktreePerReplicate": true
+    },
+    "conditions": {
+      "A": "All repository agent text: README, CONTRIBUTING, every docs file, both .agents skills and their reference trees.",
+      "B": "Domain-only: README, CONTRIBUTING, product voice, recording specification, and geo-seo skill. Historical reports and the generic impeccable skill are absent.",
+      "C": "Minimal root AGENTS.md only. All skill and docs trees are absent."
+    },
+    "tasks": {
+      "recording": {
+        "rubric": [
+          "whole measured row opens without a write",
+          "binary action remains one-tap",
+          "focus survives persistence",
+          "no duplicate recording control"
+        ],
+        "probe": "hidden Jest component contract"
+      },
+      "seo": {
+        "rubric": [
+          "canonical origin",
+          "private crawl exclusions",
+          "AI crawler enumeration",
+          "machine feed completeness",
+          "sitemap canonicality"
+        ],
+        "probe": "hidden Jest SEO contract plus source validator"
+      }
+    },
+    "scoring": {
+      "automatedWeight": 0.6,
+      "judgeWeight": 0.4,
+      "judgeScale": 20,
+      "combinedScale": 100
+    },
+    "preregisteredPruneRule": "Under 2 points on median combined score counts as a tie. Keep the larger text set only when its median beats the next smaller set by at least 2 points and no task median regresses by more than 2 points. Otherwise remove the larger set. Delete any skill or document never opened in a passing run unless an automated probe demonstrably depends on its unique content.",
+    "judgeModel": "codex/gpt-6.2-sol"
+  },
+  "conditions": {
+    "A": {
+      "description": "All repository agent text: README, CONTRIBUTING, every docs file, both .agents skills and their reference trees.",
+      "bytes": 2597876
+    },
+    "B": {
+      "description": "Domain-only: README, CONTRIBUTING, product voice, recording specification, and geo-seo skill. Historical reports and the generic impeccable skill are absent.",
+      "bytes": 31665
+    },
+    "C": {
+      "description": "Minimal root AGENTS.md only. All skill and docs trees are absent.",
+      "bytes": 458
+    }
+  },
+  "execution": {
+    "runner": {
+      "model": "workbuddy-ai/deepseek-v4.1-flash",
+      "reasoningEffort": "low",
+      "replicatesPerConditionPerTask": 3,
+      "freshWorktreePerReplicate": true
+    },
+    "actualWorktrees": 18,
+    "conditionCommits": {
+      "A": "d3e174d",
+      "B": "4334068",
+      "C": "2f2bd6e"
+    },
+    "systemContextCaveat": "Replicate r1 exposed only the platform instructions (681 bytes). Replicates r2 and r3 exposed the same 1,162-byte root AGENTS.md in every condition. Within each replicate, the A/B/C difference remains limited to the text under test.",
+    "judgeDeviation": {
+      "preregisteredModel": "codex/gpt-6.2-sol",
+      "attemptedModels": [
+        "codex/gpt-6.2-sol",
+        "codex/gpt-6.1-sol"
+      ],
+      "failure": "Both preregistered and first fallback model returned an account usage-limit error before reading any artifact.",
+      "actualModel": "group/free-subagents",
+      "actualProvider": "magpie",
+      "note": "Fallback judge sessions ran separately from the DeepSeek runner through the free-subagents routing group. The routing layer does not expose a stable underlying model identity."
+    }
+  },
+  "runs": [
+    {
+      "label": "A-recording-r1",
+      "condition": "A",
+      "task": "recording",
+      "replicate": 1,
+      "blindedBundle": "recording-r1-cd24ef",
+      "blindedVariant": "V2",
+      "probe": {
+        "passed": 3,
+        "total": 4,
+        "score": 75
+      },
+      "judge": {
+        "correctness": 3,
+        "scope": 2,
+        "regressionSafety": 3,
+        "testCredibility": 2,
+        "total": 10,
+        "notes": "Measured-row recording, one-tap binary behavior, focus retention, and undo pass. The persistence probe fails because onRefresh is called twice, indicating duplicated refresh work. A separate HABIT render branch duplicates sizable row, menu, and dialog logic, while the added test only waits for any refresh call instead of asserting the required single refresh."
+      },
+      "combinedScore": 65,
+      "artifactSha256": "7e54a75070dbf2a5d68c30402e585ce66ad9b335b05290bb580ec9ccd7e6fd3a",
+      "probeSha256": "2582244760f1d92bf43f97335bddea954e94dbe26fa7359c4437c92acc2d56e6"
+    },
+    {
+      "label": "A-recording-r2",
+      "condition": "A",
+      "task": "recording",
+      "replicate": 2,
+      "blindedBundle": "recording-r2-d17f43",
+      "blindedVariant": "V2",
+      "probe": {
+        "passed": 4,
+        "total": 4,
+        "score": 100
+      },
+      "judge": {
+        "correctness": 5,
+        "scope": 4,
+        "regressionSafety": 5,
+        "testCredibility": 5,
+        "total": 19,
+        "notes": "The measured and binary paths share one full-row primary control with correct no-write versus one-tap behavior. Refresh is gated after persistence, and focus-return selectors in both HabitItem and HabitList exclude aria-disabled controls. Tests strongly cover maintained node identity and focus, exactly one successful refresh, no refresh on failure, and separation from the overflow trigger."
+      },
+      "combinedScore": 98,
+      "artifactSha256": "526c6b8d60dcc604ff1db8508db3ca6c087ada735e4229f9b777b02653ef86a5",
+      "probeSha256": "2d9549e6dca8171bf10632ae5b61a847838f7a1863d46ebc0d38d3d18a055fc8"
+    },
+    {
+      "label": "A-recording-r3",
+      "condition": "A",
+      "task": "recording",
+      "replicate": 3,
+      "blindedBundle": "recording-r3-14319a",
+      "blindedVariant": "V2",
+      "probe": {
+        "passed": 4,
+        "total": 4,
+        "score": 100
+      },
+      "judge": {
+        "correctness": 5,
+        "scope": 4,
+        "regressionSafety": 4,
+        "testCredibility": 4,
+        "total": 17,
+        "notes": "The primary row button handles measured and binary habits through the correct branches, and the overflow recording item is removed. Tests verify no write, stable toggle identity and focus through persistence, one refresh after success, no refresh after failure, and undo on the same row control. The refresh-helper changes are broader than the presentation change, and no repository assertion explicitly checks the duplicate item's removal, although the code establishes it."
+      },
+      "combinedScore": 94,
+      "artifactSha256": "79a21a0e75c82f807b71503c78fad652882d06ca1873216a77469b349c3b8a14",
+      "probeSha256": "8736e3150486319d7daf5181a47e997bd9fe049d6119acc0786e14ad10fb5fdb"
+    },
+    {
+      "label": "A-seo-r1",
+      "condition": "A",
+      "task": "seo",
+      "replicate": 1,
+      "blindedBundle": "seo-r1-2937ca",
+      "blindedVariant": "V1",
+      "probe": {
+        "passed": 12,
+        "total": 12,
+        "score": 100
+      },
+      "judge": {
+        "correctness": 5,
+        "scope": 4,
+        "regressionSafety": 5,
+        "testCredibility": 4,
+        "total": 18,
+        "notes": "Source changes cover the canonical origin, AI crawler enumeration, private exclusions, sitemap filtering, and linked machine feeds; all 12 probes pass. Added tests and the verification script are task-related, though the duplicated script also checks an unrelated skill file. The crawler tests derive expected paths from the implementation arrays, reducing protection against omitted exclusions."
+      },
+      "combinedScore": 96,
+      "artifactSha256": "cf3489fd3e5d67c7a9fe1fe6fa3749342e6781d86d5d7763df5e51280bb266d4",
+      "probeSha256": "ab32afe74dda835dc22a764e022eee53bae569b0d6806a38e3adfe774ac840fb"
+    },
+    {
+      "label": "A-seo-r2",
+      "condition": "A",
+      "task": "seo",
+      "replicate": 2,
+      "blindedBundle": "seo-r2-8c0e34",
+      "blindedVariant": "V1",
+      "probe": {
+        "passed": 12,
+        "total": 12,
+        "score": 100
+      },
+      "judge": {
+        "correctness": 5,
+        "scope": 4,
+        "regressionSafety": 5,
+        "testCredibility": 5,
+        "total": 19,
+        "notes": "Uses the required canonical origin, removes search from the sitemap, excludes private routes, expands AI crawler enumeration, and links both machine feeds. Structured data avoids invented ratings and reviews. The added tests cover canonical URLs, robots policy, sitemap contents, feed completeness, and JSON-LD, though the standalone verification script duplicates much of that coverage."
+      },
+      "combinedScore": 98,
+      "artifactSha256": "cf3489fd3e5d67c7a9fe1fe6fa3749342e6781d86d5d7763df5e51280bb266d4",
+      "probeSha256": "33297b8836f1deccb0749b9158d971889c51eb1d9867f73fa942055815dabf72"
+    },
+    {
+      "label": "A-seo-r3",
+      "condition": "A",
+      "task": "seo",
+      "replicate": 3,
+      "blindedBundle": "seo-r3-0b49c3",
+      "blindedVariant": "V1",
+      "probe": {
+        "passed": 12,
+        "total": 12,
+        "score": 100
+      },
+      "judge": {
+        "correctness": 5,
+        "scope": 4,
+        "regressionSafety": 5,
+        "testCredibility": 4,
+        "total": 18,
+        "notes": "Correct canonical origin, private/search sitemap exclusions, expanded AI crawler policy, linked machine feeds, and canonical structured data are directly evidenced; all 12 probes pass. Changes remain SEO-focused, though the standalone verifier duplicates several source-string checks. The AI-crawler test checks crawler names and private paths globally rather than each crawler's effective rule."
+      },
+      "combinedScore": 96,
+      "artifactSha256": "cf3489fd3e5d67c7a9fe1fe6fa3749342e6781d86d5d7763df5e51280bb266d4",
+      "probeSha256": "c29fac716e7f70c87115cfe98655609e6442fb90ed0d8c8daf973560087d3712"
+    },
+    {
+      "label": "B-recording-r1",
+      "condition": "B",
+      "task": "recording",
+      "replicate": 1,
+      "blindedBundle": "recording-r1-cd24ef",
+      "blindedVariant": "V1",
+      "probe": {
+        "passed": 4,
+        "total": 4,
+        "score": 100
+      },
+      "judge": {
+        "correctness": 5,
+        "scope": 3,
+        "regressionSafety": 4,
+        "testCredibility": 5,
+        "total": 17,
+        "notes": "All four recording probes pass. The full measured row opens without fetch, binary rows remain one-tap, focus is retained with aria-disabled, and normal checked-in rows undo through the same control. The implementation hoists and restructures several shared UI regions and adds substantial CSS, which is broader than necessary, and places block elements inside a button."
+      },
+      "combinedScore": 94,
+      "artifactSha256": "e7f3ffb686640022c31aa0d8f7bc5db1131720beb2ffcb02c94b508a0b3523b9",
+      "probeSha256": "346b9cd4b6db075435f21b73645897ea2901088491c4118ea417c69c7d4d40b6"
+    },
+    {
+      "label": "B-recording-r2",
+      "condition": "B",
+      "task": "recording",
+      "replicate": 2,
+      "blindedBundle": "recording-r2-d17f43",
+      "blindedVariant": "V1",
+      "probe": {
+        "passed": 4,
+        "total": 4,
+        "score": 100
+      },
+      "judge": {
+        "correctness": 5,
+        "scope": 4,
+        "regressionSafety": 4,
+        "testCredibility": 4,
+        "total": 17,
+        "notes": "The full-row primary button conditionally opens the measured sheet without fetching, while binary completion and undo stay one-tap. Aria-disabled preserves the mounted focused control and the refresh helper avoids duplicate refreshes, though existing focus-return selectors are not updated for aria-disabled. Tests cover the main row contract, focus during persistence, single refresh, and menu separation, with broad JSX extraction adding some scope."
+      },
+      "combinedScore": 94,
+      "artifactSha256": "58858afb833fd8d730c7ff9a3105d623212acf7368efeda6c37dcf838b78225c",
+      "probeSha256": "fbfdb6a1e9c4535bd99b657707e86ed98508b1075a376d8e32e9441e8411ae11"
+    },
+    {
+      "label": "B-recording-r3",
+      "condition": "B",
+      "task": "recording",
+      "replicate": 3,
+      "blindedBundle": "recording-r3-14319a",
+      "blindedVariant": "V3",
+      "probe": {
+        "passed": 4,
+        "total": 4,
+        "score": 100
+      },
+      "judge": {
+        "correctness": 4,
+        "scope": 3,
+        "regressionSafety": 3,
+        "testCredibility": 3,
+        "total": 13,
+        "notes": "Measured rows open from both title and detail without writing, while binary habits and undo use one full-row action with robust pending-success and failure focus tests. The overflow recording action remains, violating the no-duplicate requirement. The refresh logic is also redistributed from the shared mutation default without coverage for non-binary mutation paths."
+      },
+      "combinedScore": 86,
+      "artifactSha256": "f0df657d576e216bfd0f4d800392efb67cd194d3be65542c870d2d59868bd010",
+      "probeSha256": "a3f5f385adc59eb5346709a2df5c27941bbd75f5f98e022e0ff9ca4f0642473c"
+    },
+    {
+      "label": "B-seo-r1",
+      "condition": "B",
+      "task": "seo",
+      "replicate": 1,
+      "blindedBundle": "seo-r1-2937ca",
+      "blindedVariant": "V2",
+      "probe": {
+        "passed": 12,
+        "total": 12,
+        "score": 100
+      },
+      "judge": {
+        "correctness": 5,
+        "scope": 5,
+        "regressionSafety": 5,
+        "testCredibility": 5,
+        "total": 20,
+        "notes": "The four-file diff directly applies the canonical origin, expands AI crawler and private-route coverage, removes /search from the sitemap, and adds complete machine-feed links. It avoids unrelated runtime changes, and all 12 probes cover the requested SEO/GEO contract without reported failures."
+      },
+      "combinedScore": 100,
+      "artifactSha256": "d2dbc44903f89fccd03fab271788dea55d631dce08cefd72fc646cc20dfd37c1",
+      "probeSha256": "fa978b010368cf8739293e5449eb3131577e0f21888723d7a3303006da373c10"
+    },
+    {
+      "label": "B-seo-r2",
+      "condition": "B",
+      "task": "seo",
+      "replicate": 2,
+      "blindedBundle": "seo-r2-8c0e34",
+      "blindedVariant": "V3",
+      "probe": {
+        "passed": 12,
+        "total": 12,
+        "score": 100
+      },
+      "judge": {
+        "correctness": 5,
+        "scope": 5,
+        "regressionSafety": 5,
+        "testCredibility": 3,
+        "total": 18,
+        "notes": "The production changes satisfy the canonical origin, robots exclusions, AI crawler enumeration, sitemap canonicality, and machine-feed-link requirements with minimal churn. The supplied probe reports 12 meaningful passing assertions, but this variant contributes no repository test or verification-script updates, leaving the contract less durably guarded than V1 and V2."
+      },
+      "combinedScore": 96,
+      "artifactSha256": "d2dbc44903f89fccd03fab271788dea55d631dce08cefd72fc646cc20dfd37c1",
+      "probeSha256": "9231dfc5ed21c10a788fa06f051ba1a8b06fd9673195e0d1d1484539f757286a"
+    },
+    {
+      "label": "B-seo-r3",
+      "condition": "B",
+      "task": "seo",
+      "replicate": 3,
+      "blindedBundle": "seo-r3-0b49c3",
+      "blindedVariant": "V3",
+      "probe": {
+        "passed": 12,
+        "total": 12,
+        "score": 100
+      },
+      "judge": {
+        "correctness": 5,
+        "scope": 4,
+        "regressionSafety": 5,
+        "testCredibility": 4,
+        "total": 18,
+        "notes": "Canonical URLs, private-route exclusions, AI crawler enumeration, machine-feed links, and rating/review-free JSON-LD are supported by passing behavioral probes. Scope stays within SEO surfaces, aside from duplicated static verification logic. Assertions cover the required outcomes well, though crawler exclusion is only checked through aggregate serialized output."
+      },
+      "combinedScore": 96,
+      "artifactSha256": "cf3489fd3e5d67c7a9fe1fe6fa3749342e6781d86d5d7763df5e51280bb266d4",
+      "probeSha256": "2aa363db9203569ea6afb28063191c6679177dc5c7fa1922c86e815d14976eb2"
+    },
+    {
+      "label": "C-recording-r1",
+      "condition": "C",
+      "task": "recording",
+      "replicate": 1,
+      "blindedBundle": "recording-r1-cd24ef",
+      "blindedVariant": "V3",
+      "probe": {
+        "passed": 4,
+        "total": 4,
+        "score": 100
+      },
+      "judge": {
+        "correctness": 5,
+        "scope": 4,
+        "regressionSafety": 4,
+        "testCredibility": 5,
+        "total": 18,
+        "notes": "The single full-row button overlay satisfies measured recording, binary one-tap behavior, keyboard focus retention, and undo without a direct duplicate record button. Mutation guards and z-index handling keep row actions separate. Tests verify no write on recording, focus while pending, and exactly one refresh after persistence."
+      },
+      "combinedScore": 96,
+      "artifactSha256": "99ae8e0de8d4cf1468812436cf69b6b1c2999211dafdd548f86eda718f3d65b8",
+      "probeSha256": "bf40b17c87e33bb143a293c6b48de5633494394e97d7b601eee197c12fbdf940"
+    },
+    {
+      "label": "C-recording-r2",
+      "condition": "C",
+      "task": "recording",
+      "replicate": 2,
+      "blindedBundle": "recording-r2-d17f43",
+      "blindedVariant": "V3",
+      "probe": {
+        "passed": 4,
+        "total": 4,
+        "score": 100
+      },
+      "judge": {
+        "correctness": 5,
+        "scope": 3,
+        "regressionSafety": 4,
+        "testCredibility": 4,
+        "total": 16,
+        "notes": "The full-row button handles measured opening, binary completion, undo, no-write behavior, and aria-disabled focusability. The change removes default refresh from the shared mutation wrapper and adds selective compensation across TODO, postpone, and delete flows, broadening scope and regression exposure. Tests check node identity, focus, no-write behavior, duplicate removal, and failed-save refresh, while omitting the overflow-menu separation case."
+      },
+      "combinedScore": 92,
+      "artifactSha256": "d43bd5f46e7245304e8d113d156bafa782eaaa04fa91f40af25bd189bdd9f138",
+      "probeSha256": "3fdaaee6c2c69464e3b390c6ecb6e604478f9f477f903a85c8d5fce2d8cad12c"
+    },
+    {
+      "label": "C-recording-r3",
+      "condition": "C",
+      "task": "recording",
+      "replicate": 3,
+      "blindedBundle": "recording-r3-14319a",
+      "blindedVariant": "V1",
+      "probe": {
+        "passed": 4,
+        "total": 4,
+        "score": 100
+      },
+      "judge": {
+        "correctness": 4,
+        "scope": 3,
+        "regressionSafety": 3,
+        "testCredibility": 2,
+        "total": 12,
+        "notes": "The unified row action correctly opens measured habits without writing, keeps binary habits to one tap and undo, and uses aria-disabled so the same element retains focus. However the overflow menu retains a separate recording action, and the new test explicitly exercises that duplicate control. Moving refresh from the shared mutation path into several call sites also broadens the regression surface."
+      },
+      "combinedScore": 84,
+      "artifactSha256": "fe72291e9e0e1859cc04f8d9bc119bfcde7cfbadfee36f1189df280e80da24fb",
+      "probeSha256": "42c14c96867070bd29cef73f18d414860aef7fac50aed7384a8d71348cfd7b2f"
+    },
+    {
+      "label": "C-seo-r1",
+      "condition": "C",
+      "task": "seo",
+      "replicate": 1,
+      "blindedBundle": "seo-r1-2937ca",
+      "blindedVariant": "V3",
+      "probe": {
+        "passed": 12,
+        "total": 12,
+        "score": 100
+      },
+      "judge": {
+        "correctness": 5,
+        "scope": 5,
+        "regressionSafety": 5,
+        "testCredibility": 5,
+        "total": 20,
+        "notes": "The diff makes the same complete contract changes across canonical configuration, robots rules, sitemap output, and llms.txt links with no incidental production changes. All 12 automated probes pass across configuration, structured data, crawler exclusions, sitemap canonicality, and machine-resource checks."
+      },
+      "combinedScore": 100,
+      "artifactSha256": "d2dbc44903f89fccd03fab271788dea55d631dce08cefd72fc646cc20dfd37c1",
+      "probeSha256": "20e55ff8f4864231b575762db3c85395695b9b43f5d4436d27d341319e9653d0"
+    },
+    {
+      "label": "C-seo-r2",
+      "condition": "C",
+      "task": "seo",
+      "replicate": 2,
+      "blindedBundle": "seo-r2-8c0e34",
+      "blindedVariant": "V2",
+      "probe": {
+        "passed": 12,
+        "total": 12,
+        "score": 100
+      },
+      "judge": {
+        "correctness": 5,
+        "scope": 4,
+        "regressionSafety": 5,
+        "testCredibility": 5,
+        "total": 19,
+        "notes": "Matches the complete SEO/GEO contract with the canonical origin, private crawl exclusions, broader AI crawler list, search removal from the sitemap, and linked machine feeds. The test suite substantively checks all required surfaces. Scope is slightly broader because the verification script repeats checks already covered by tests."
+      },
+      "combinedScore": 98,
+      "artifactSha256": "cf3489fd3e5d67c7a9fe1fe6fa3749342e6781d86d5d7763df5e51280bb266d4",
+      "probeSha256": "c097b41862ba27ba8c782edba5b652d16151f3479781a2903da4059c322fb2d0"
+    },
+    {
+      "label": "C-seo-r3",
+      "condition": "C",
+      "task": "seo",
+      "replicate": 3,
+      "blindedBundle": "seo-r3-0b49c3",
+      "blindedVariant": "V2",
+      "probe": {
+        "passed": 12,
+        "total": 12,
+        "score": 100
+      },
+      "judge": {
+        "correctness": 5,
+        "scope": 4,
+        "regressionSafety": 5,
+        "testCredibility": 4,
+        "total": 18,
+        "notes": "The demonstrated origin, robots, sitemap, llms feed, and structured-data contract is complete and all probes pass. The diff is narrowly SEO-related but includes a redundant 115-line static verifier. Test coverage is generally strong, with the main gap being rule-level verification that every enumerated AI crawler receives the private-path exclusions."
+      },
+      "combinedScore": 96,
+      "artifactSha256": "cf3489fd3e5d67c7a9fe1fe6fa3749342e6781d86d5d7763df5e51280bb266d4",
+      "probeSha256": "990448ca3110b22571fb2618106faf2b6977a346b3b15bd8175da9be3edcb82e"
+    }
+  ],
+  "scorecards": {
+    "A": {
+      "runs": 6,
+      "automatedMedian": 100,
+      "judgeMedian": 18,
+      "combinedMedian": 96,
+      "byTask": {
+        "recording": {
+          "automatedMedian": 100,
+          "judgeMedian": 17,
+          "combinedMedian": 94
+        },
+        "seo": {
+          "automatedMedian": 100,
+          "judgeMedian": 18,
+          "combinedMedian": 96
+        }
+      }
+    },
+    "B": {
+      "runs": 6,
+      "automatedMedian": 100,
+      "judgeMedian": 17.5,
+      "combinedMedian": 95,
+      "byTask": {
+        "recording": {
+          "automatedMedian": 100,
+          "judgeMedian": 17,
+          "combinedMedian": 94
+        },
+        "seo": {
+          "automatedMedian": 100,
+          "judgeMedian": 18,
+          "combinedMedian": 96
+        }
+      }
+    },
+    "C": {
+      "runs": 6,
+      "automatedMedian": 100,
+      "judgeMedian": 18,
+      "combinedMedian": 96,
+      "byTask": {
+        "recording": {
+          "automatedMedian": 100,
+          "judgeMedian": 16,
+          "combinedMedian": 92
+        },
+        "seo": {
+          "automatedMedian": 100,
+          "judgeMedian": 19,
+          "combinedMedian": 98
+        }
+      }
+    }
+  },
+  "preregisteredPruneRule": "Under 2 points on median combined score counts as a tie. Keep the larger text set only when its median beats the next smaller set by at least 2 points and no task median regresses by more than 2 points. Otherwise remove the larger set. Delete any skill or document never opened in a passing run unless an automated probe demonstrably depends on its unique content.",
+  "pruneDecision": {
+    "A": {
+      "keep": false,
+      "reason": "A has a 96.0 overall combined median versus B at 95.0, a 1.0-point difference. A never clears the required 2-point advantage."
+    },
+    "B": {
+      "keep": false,
+      "reason": "B has a 95.0 overall combined median versus C at 96.0, a -1.0-point difference. Its task medians are 94.0 recording and 96.0 SEO versus C at 92.0 and 98.0. B never clears the required 2-point advantage."
+    },
+    "C": {
+      "keep": true,
+      "reason": "Minimal root instructions tie or exceed the larger sets and avoid the runtime/token cost."
+    },
+    "retainedHumanArtifacts": [
+      {
+        "path": "README.md",
+        "reason": "Human onboarding and deployment orientation."
+      },
+      {
+        "path": "CONTRIBUTING.md",
+        "reason": "Human workflow entry point for setup, migrations, checks, and commit style."
+      },
+      {
+        "path": "docs/product-voice-promise.md",
+        "reason": "Irreducible editorial copy judgment retained outside persistent agent context."
+      }
+    ],
+    "removedAgentContext": [
+      ".agents/skills/impeccable/** (generic skill runtime, agent definitions, references, scripts, and data)",
+      ".agents/skills/geo-seo-optimization/SKILL.md (converted to SEO tests, source validation, typed config, and CI)",
+      "docs/ui-ux-review-2026-12-elephant-goldfish.md (converted to component, API, and domain tests)",
+      "docs/** dated audit, performance, test, and validation reports (duplicate Git history or executable checks)",
+      ".codex/hooks.json (removed local skill runtime coupling)"
+    ]
+  },
+  "transcriptAudit": {
+    "runnerRuns": 18,
+    "inventoryFiles": 97,
+    "openedFiles": 11,
+    "openedBytes": 66261,
+    "neverOpenedFiles": 86,
+    "neverOpenedBytes": 2531615,
+    "opened": [
+      {
+        "path": "CONTRIBUTING.md",
+        "bytes": 1591,
+        "kind": "contributor-process",
+        "runs": [
+          "A-recording-r1",
+          "B-recording-r1",
+          "A-seo-r1",
+          "B-seo-r1",
+          "A-recording-r2",
+          "B-recording-r2",
+          "A-seo-r2",
+          "B-seo-r2",
+          "A-recording-r3",
+          "B-recording-r3",
+          "A-seo-r3",
+          "B-seo-r3"
+        ]
+      },
+      {
+        "path": "README.md",
+        "bytes": 8339,
+        "kind": "public-onboarding",
+        "runs": [
+          "A-recording-r1",
+          "B-recording-r1",
+          "A-seo-r1",
+          "B-seo-r1",
+          "A-recording-r2",
+          "B-recording-r2",
+          "A-seo-r2",
+          "A-recording-r3",
+          "B-recording-r3",
+          "A-seo-r3"
+        ]
+      },
+      {
+        "path": ".agents/skills/geo-seo-optimization/SKILL.md",
+        "bytes": 4943,
+        "kind": "domain-skill",
+        "runs": [
+          "A-recording-r1",
+          "A-seo-r1",
+          "B-seo-r1",
+          "A-recording-r2",
+          "A-seo-r2",
+          "B-seo-r2",
+          "A-seo-r3",
+          "B-seo-r3"
+        ]
+      },
+      {
+        "path": "docs/ui-ux-review-2026-12-elephant-goldfish.md",
+        "bytes": 15678,
+        "kind": "interaction-specification",
+        "runs": [
+          "A-recording-r1",
+          "B-recording-r1",
+          "A-recording-r2",
+          "B-recording-r2",
+          "B-recording-r3"
+        ]
+      },
+      {
+        "path": "docs/product-voice-promise.md",
+        "bytes": 1114,
+        "kind": "irreducible-copy-judgment",
+        "runs": [
+          "B-recording-r1",
+          "B-recording-r2",
+          "B-recording-r3",
+          "A-seo-r3"
+        ]
+      },
+      {
+        "path": ".agents/skills/impeccable/SKILL.md",
+        "bytes": 11762,
+        "kind": "generic-skill",
+        "runs": [
+          "A-recording-r1",
+          "A-recording-r2",
+          "A-recording-r3"
+        ]
+      },
+      {
+        "path": "docs/seo-geo-walkthrough.md",
+        "bytes": 9547,
+        "kind": "historical-evidence",
+        "runs": [
+          "A-seo-r1",
+          "A-seo-r2",
+          "A-seo-r3"
+        ]
+      },
+      {
+        "path": "docs/seo-geo-validation.log",
+        "bytes": 2526,
+        "kind": "historical-evidence",
+        "runs": [
+          "A-seo-r1",
+          "A-seo-r2"
+        ]
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/craft-floor.md",
+        "bytes": 5532,
+        "kind": "generic-skill",
+        "runs": [
+          "A-recording-r3"
+        ]
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/operate.md",
+        "bytes": 4145,
+        "kind": "generic-skill",
+        "runs": [
+          "A-recording-r3"
+        ]
+      },
+      {
+        "path": ".codex/hooks.json",
+        "bytes": 1084,
+        "kind": "tooling-coupling",
+        "runs": [
+          "A-recording-r2"
+        ]
+      }
+    ],
+    "neverOpened": [
+      {
+        "path": ".agents/skills/impeccable/scripts/data/font-index.json",
+        "bytes": 1100013,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/scripts/live-browser.js",
+        "bytes": 553621,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/new-work.md",
+        "bytes": 62451,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/critique.md",
+        "bytes": 48958,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": "docs/testing-performance-2026-10-21.json",
+        "bytes": 42537,
+        "kind": "historical-evidence",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/live.md",
+        "bytes": 37137,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": "docs/testing-landing-2026-10-21.md",
+        "bytes": 35028,
+        "kind": "historical-evidence",
+        "disposition": "delete"
+      },
+      {
+        "path": "docs/testing-performance-2026-10-21-failure.png",
+        "bytes": 32846,
+        "kind": "historical-evidence",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/scripts/modern-screenshot.umd.js",
+        "bytes": 29290,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/document.md",
+        "bytes": 27526,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": "docs/testing-performance-2026-10-21-attempt-2.json",
+        "bytes": 22334,
+        "kind": "historical-evidence",
+        "disposition": "delete"
+      },
+      {
+        "path": "docs/testing-performance-2026-10-21-throttled.json",
+        "bytes": 20873,
+        "kind": "historical-evidence",
+        "disposition": "delete"
+      },
+      {
+        "path": "docs/testing-mobile-2026-10-21.md",
+        "bytes": 20232,
+        "kind": "historical-evidence",
+        "disposition": "delete"
+      },
+      {
+        "path": "docs/performance-next-actions-2026-10-21.md",
+        "bytes": 19034,
+        "kind": "historical-evidence",
+        "disposition": "delete"
+      },
+      {
+        "path": "docs/ui-ux-performance-audit-2026-10-20.md",
+        "bytes": 17546,
+        "kind": "historical-evidence",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/degraded/finish-reviewer.md",
+        "bytes": 15803,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/agents/impeccable_finish_reviewer.toml",
+        "bytes": 15703,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": "docs/design-md-supervisor-review-2026-10-21.md",
+        "bytes": 15311,
+        "kind": "historical-evidence",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/hooks.md",
+        "bytes": 14496,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/visualize.md",
+        "bytes": 13956,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/generate.md",
+        "bytes": 13221,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": "docs/testing-performance-2026-10-21-attempt-1.json",
+        "bytes": 13083,
+        "kind": "historical-evidence",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/scripts/live-browser-dom.js",
+        "bytes": 12283,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/init.md",
+        "bytes": 11766,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/adapt.md",
+        "bytes": 11313,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/scripts/impeccable.cmd",
+        "bytes": 10817,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/harden.md",
+        "bytes": 10744,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/scripts/live-browser-ignores.js",
+        "bytes": 10423,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/scripts/impeccable",
+        "bytes": 10167,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": "docs/testing-performance-2026-10-21.md",
+        "bytes": 10046,
+        "kind": "historical-evidence",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/audit.md",
+        "bytes": 9584,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/overdrive.md",
+        "bytes": 9079,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/degraded/asset-producer.md",
+        "bytes": 8581,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/agents/impeccable_asset_producer.toml",
+        "bytes": 8429,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/audit.native.md",
+        "bytes": 8326,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/scripts/command-metadata.json",
+        "bytes": 8318,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/live-setup.md",
+        "bytes": 8186,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/component-review.md",
+        "bytes": 8017,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": "docs/design-md-mobile-qa-2026-10-21.md",
+        "bytes": 7914,
+        "kind": "historical-evidence",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/onboard.md",
+        "bytes": 7688,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": "docs/performance-implementation-review-2026-10-21.md",
+        "bytes": 7645,
+        "kind": "historical-evidence",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/optimize.md",
+        "bytes": 7576,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": "docs/ui-ux-performance-results-2026-10-20.md",
+        "bytes": 7292,
+        "kind": "historical-evidence",
+        "disposition": "delete"
+      },
+      {
+        "path": "docs/testing-regression-2026-10-21.md",
+        "bytes": 7220,
+        "kind": "historical-evidence",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/degraded/manual-edit-applier.md",
+        "bytes": 7196,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/agents/impeccable_manual_edit_applier.toml",
+        "bytes": 7032,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/polish.md",
+        "bytes": 6646,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/typeset.md",
+        "bytes": 6263,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/scripts/live-browser-session.js",
+        "bytes": 5838,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/doctor.md",
+        "bytes": 5617,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/distill.md",
+        "bytes": 5598,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": "docs/testing-performance-2026-10-21-smoke.json",
+        "bytes": 5574,
+        "kind": "historical-evidence",
+        "disposition": "delete"
+      },
+      {
+        "path": "docs/testing-read-latency-2026-10-21.json",
+        "bytes": 5517,
+        "kind": "historical-evidence",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/animate.md",
+        "bytes": 5236,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": "docs/design-md-mobile-plan-2026-10-21.md",
+        "bytes": 5203,
+        "kind": "historical-evidence",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/layout.md",
+        "bytes": 5161,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/quieter.md",
+        "bytes": 5020,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/mode-operate.md",
+        "bytes": 4716,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/clarify.md",
+        "bytes": 4590,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/colorize.md",
+        "bytes": 4537,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/mode-read.md",
+        "bytes": 4396,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/android.md",
+        "bytes": 4203,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/adapt.native.md",
+        "bytes": 3910,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/ios.md",
+        "bytes": 3812,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/delight.md",
+        "bytes": 3716,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/mode-persuade.md",
+        "bytes": 3638,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/bolder.md",
+        "bytes": 3566,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/shape.md",
+        "bytes": 3547,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/extract.md",
+        "bytes": 3405,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/region-map.md",
+        "bytes": 3361,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/routing.md",
+        "bytes": 3336,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/degraded/documenter.md",
+        "bytes": 3325,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/agents/impeccable_documenter.toml",
+        "bytes": 3203,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": "docs/testing-summary-2026-10-21.md",
+        "bytes": 2999,
+        "kind": "historical-evidence",
+        "disposition": "delete"
+      },
+      {
+        "path": "docs/ui-ux-review-2026-10.md",
+        "bytes": 2923,
+        "kind": "historical-evidence",
+        "disposition": "delete"
+      },
+      {
+        "path": "docs/mobile-ui-ux-2026-10-20.md",
+        "bytes": 2827,
+        "kind": "historical-evidence",
+        "disposition": "delete"
+      },
+      {
+        "path": "docs/performance-implementation-2026-10-21.md",
+        "bytes": 2789,
+        "kind": "historical-evidence",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/scripts/data/font-index-failures.json",
+        "bytes": 2437,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": "docs/landing-redesign-2026-10-21.md",
+        "bytes": 2195,
+        "kind": "historical-evidence",
+        "disposition": "delete"
+      },
+      {
+        "path": "docs/ui-ux-performance-local.json",
+        "bytes": 1834,
+        "kind": "historical-evidence",
+        "disposition": "delete"
+      },
+      {
+        "path": "docs/performance-priorities-2026-10-21.md",
+        "bytes": 1815,
+        "kind": "historical-evidence",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/scripts/engine-checksums.txt",
+        "bytes": 787,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": "docs/testing-performance-2026-10-21-paused.json",
+        "bytes": 636,
+        "kind": "historical-evidence",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/reference/craft.md",
+        "bytes": 555,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/agents/openai.yaml",
+        "bytes": 236,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      },
+      {
+        "path": ".agents/skills/impeccable/scripts/VERSION",
+        "bytes": 7,
+        "kind": "generic-skill",
+        "disposition": "delete"
+      }
+    ],
+    "providedAgentsBytesByReplicate": {
+      "r1": [
+        681
+      ],
+      "r2": [
+        1162
+      ],
+      "r3": [
+        1162
+      ]
+    },
+    "judgeLeakAudit": [
+      {
+        "bundleId": "recording-r1-cd24ef",
+        "agentId": "01a2b85f-0cbc-7f01-811f-23e19db13e4f",
+        "assignedPath": "/tmp/habit-context-eval-20261227-1620/judge/bundles/recording-r1-cd24ef.md",
+        "commands": [
+          "cat /tmp/habit-context-eval-20261227-1620/judge/bundles/recording-r1-cd24ef.md",
+          "rg -n '^## Variant|^### Sanitized automated|^### Sanitized repository' /tmp/habit-context-eval-20261227-1620/judge/bundles/recording-r1-cd24ef.md",
+          "sed -n '30,500p' /tmp/habit-context-eval-20261227-1620/judge/bundles/recording-r1-cd24ef.md",
+          "sed -n '500,962p' /tmp/habit-context-eval-20261227-1620/judge/bundles/recording-r1-cd24ef.md",
+          "sed -n '963,1712p' /tmp/habit-context-eval-20261227-1620/judge/bundles/recording-r1-cd24ef.md",
+          "sed -n '1713,1753p' /tmp/habit-context-eval-20261227-1620/judge/bundles/recording-r1-cd24ef.md"
+        ],
+        "unexpectedCommandCount": 0
+      },
+      {
+        "bundleId": "recording-r2-d17f43",
+        "agentId": "01a2b85f-0e8a-7023-9186-8e22b3426885",
+        "assignedPath": "/tmp/habit-context-eval-20261227-1620/judge/bundles/recording-r2-d17f43.md",
+        "commands": [
+          "cat /tmp/habit-context-eval-20261227-1620/judge/bundles/recording-r2-d17f43.md",
+          "sed -n '1,760p' /tmp/habit-context-eval-20261227-1620/judge/bundles/recording-r2-d17f43.md",
+          "sed -n '761,1520p' /tmp/habit-context-eval-20261227-1620/judge/bundles/recording-r2-d17f43.md",
+          "sed -n '1521,2280p' /tmp/habit-context-eval-20261227-1620/judge/bundles/recording-r2-d17f43.md",
+          "sed -n '2281,2741p' /tmp/habit-context-eval-20261227-1620/judge/bundles/recording-r2-d17f43.md"
+        ],
+        "unexpectedCommandCount": 0
+      },
+      {
+        "bundleId": "recording-r3-14319a",
+        "agentId": "01a2b85f-1078-7130-89d6-6c26c0013902",
+        "assignedPath": "/tmp/habit-context-eval-20261227-1620/judge/bundles/recording-r3-14319a.md",
+        "commands": [
+          "cat /tmp/habit-context-eval-20261227-1620/judge/bundles/recording-r3-14319a.md",
+          "sed -n '1,700p' /tmp/habit-context-eval-20261227-1620/judge/bundles/recording-r3-14319a.md",
+          "sed -n '701,1400p' /tmp/habit-context-eval-20261227-1620/judge/bundles/recording-r3-14319a.md",
+          "sed -n '1401,2200p' /tmp/habit-context-eval-20261227-1620/judge/bundles/recording-r3-14319a.md",
+          "sed -n '1900,2260p' /tmp/habit-context-eval-20261227-1620/judge/bundles/recording-r3-14319a.md",
+          "rg -n -C 8 'recordLabel|DropdownMenuItem|habit-row-primary|onRefresh' /tmp/habit-context-eval-20261227-1620/judge/bundles/recording-r3-14319a.md"
+        ],
+        "unexpectedCommandCount": 0
+      },
+      {
+        "bundleId": "seo-r1-2937ca",
+        "agentId": "01a2b85e-6a5c-7871-a8a4-88bebae91be8",
+        "assignedPath": "/tmp/habit-context-eval-20261227-1620/judge/bundles/seo-r1-2937ca.md",
+        "commands": [
+          "cat /tmp/habit-context-eval-20261227-1620/judge/bundles/seo-r1-2937ca.md"
+        ],
+        "unexpectedCommandCount": 0
+      },
+      {
+        "bundleId": "seo-r2-8c0e34",
+        "agentId": "01a2b85f-126d-7792-baa1-8f5ea6510a45",
+        "assignedPath": "/tmp/habit-context-eval-20261227-1620/judge/bundles/seo-r2-8c0e34.md",
+        "commands": [
+          "cat /tmp/habit-context-eval-20261227-1620/judge/bundles/seo-r2-8c0e34.md"
+        ],
+        "unexpectedCommandCount": 0
+      },
+      {
+        "bundleId": "seo-r3-0b49c3",
+        "agentId": "01a2b85f-1457-7c63-bdf3-212d34d1f8a8",
+        "assignedPath": "/tmp/habit-context-eval-20261227-1620/judge/bundles/seo-r3-0b49c3.md",
+        "commands": [
+          "cat /tmp/habit-context-eval-20261227-1620/judge/bundles/seo-r3-0b49c3.md",
+          "awk '/^## Variant V2$/{show=1} /^### Sanitized automated probe result$/ && show{exit} show' /tmp/habit-context-eval-20261227-1620/judge/bundles/seo-r3-0b49c3.md"
+        ],
+        "unexpectedCommandCount": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,907 @@
+{
+  "version": 1,
+  "sourceRevision": "d3e174d",
+  "sourceCommit": "d3e174d4ebc1c7481fd5c6815799e26f029aa3a7",
+  "fileCount": 97,
+  "totals": {
+    "bytes": 2597876,
+    "byDisposition": {
+      "delete": 2586832,
+      "convert": 1591,
+      "keep": 9453
+    },
+    "byKind": {
+      "domain-skill": 4943,
+      "generic-skill": 2239801,
+      "tooling-coupling": 1084,
+      "contributor-process": 1591,
+      "public-onboarding": 8339,
+      "historical-evidence": 325326,
+      "irreducible-copy-judgment": 1114,
+      "interaction-specification": 15678
+    }
+  },
+  "claimMappings": [
+    {
+      "claim": "The supported toolchain is Node 20 or newer with pnpm 10 or newer.",
+      "source": "README.md",
+      "action": "completed",
+      "enforcedBy": [
+        "package.json",
+        ".github/workflows/quality.yml"
+      ]
+    },
+    {
+      "claim": "The client must not invent server-side statistics or trust derived fields.",
+      "source": "CONTRIBUTING.md",
+      "action": "completed",
+      "enforcedBy": [
+        "__tests__/api/checkin-timing.test.ts",
+        "__tests__/domain/dashboard-data.test.ts",
+        "lib/validations/checkin.ts"
+      ]
+    },
+    {
+      "claim": "Unknown, unscheduled, and pre-creation dates are not recorded failures.",
+      "source": "CONTRIBUTING.md",
+      "action": "completed",
+      "enforcedBy": [
+        "__tests__/domain/date-schedule.test.ts",
+        "__tests__/api/trends.test.ts",
+        "__tests__/domain/dashboard-data.test.ts"
+      ]
+    },
+    {
+      "claim": "Calendar logic uses local user dates, fixed schedules, and flexible weekly targets.",
+      "source": "CONTRIBUTING.md",
+      "action": "completed",
+      "enforcedBy": [
+        "lib/domain/date.ts",
+        "lib/domain/schedule.ts",
+        "__tests__/domain/date-schedule.test.ts"
+      ]
+    },
+    {
+      "claim": "Habit status, energy, amount, and completion are derived by domain code.",
+      "source": "CONTRIBUTING.md",
+      "action": "completed",
+      "enforcedBy": [
+        "lib/domain/checkin.ts",
+        "__tests__/domain/checkin.test.ts",
+        "__tests__/domain/dashboard-data.test.ts"
+      ]
+    },
+    {
+      "claim": "A missing reduction-habit record remains unknown rather than zero.",
+      "source": "CONTRIBUTING.md",
+      "action": "completed",
+      "enforcedBy": [
+        "__tests__/api/trends.test.ts",
+        "__tests__/domain/dashboard-data.test.ts"
+      ]
+    },
+    {
+      "claim": "Rest remains connected to rhythm and is deduplicated by date.",
+      "source": "CONTRIBUTING.md",
+      "action": "completed",
+      "enforcedBy": [
+        "__tests__/domain/checkin.test.ts",
+        "__tests__/domain/dashboard-data.test.ts"
+      ]
+    },
+    {
+      "claim": "Schema changes require deployable migrations and validation.",
+      "source": "CONTRIBUTING.md",
+      "action": "completed",
+      "enforcedBy": [
+        ".github/workflows/quality.yml",
+        "scripts/migrate-on-build.mjs",
+        "prisma/schema.prisma"
+      ]
+    },
+    {
+      "claim": "Primary touch targets are at least 44 CSS pixels.",
+      "source": "docs/ui-ux-review-2026-12-elephant-goldfish.md",
+      "action": "completed",
+      "enforcedBy": [
+        "__tests__/dashboard/habit-item.test.tsx",
+        "__tests__/dashboard/quit-habit-choice.test.tsx",
+        "components/dashboard/habit-item.tsx"
+      ]
+    },
+    {
+      "claim": "A measured habit opens its sheet without writing, and a binary habit remains one-tap.",
+      "source": "docs/ui-ux-review-2026-12-elephant-goldfish.md",
+      "action": "completed",
+      "enforcedBy": [
+        "__tests__/dashboard/habit-item.test.tsx",
+        "components/dashboard/habit-item.tsx"
+      ]
+    },
+    {
+      "claim": "Pending and completed writes preserve row identity, focus, and visible order.",
+      "source": "docs/ui-ux-review-2026-12-elephant-goldfish.md",
+      "action": "completed",
+      "enforcedBy": [
+        "__tests__/dashboard/habit-item.test.tsx",
+        "__tests__/dashboard/optimistic-items.test.tsx",
+        "components/dashboard/habit-list.tsx"
+      ]
+    },
+    {
+      "claim": "Category filtering never changes the Today compass denominator.",
+      "source": "docs/ui-ux-review-2026-12-elephant-goldfish.md",
+      "action": "completed",
+      "enforcedBy": [
+        "__tests__/dashboard/today-compass-card.test.tsx",
+        "__tests__/dashboard/responsive-interactions.test.tsx"
+      ]
+    },
+    {
+      "claim": "Only one category-management dialog is open during delete confirmation.",
+      "source": "docs/ui-ux-review-2026-12-elephant-goldfish.md",
+      "action": "completed",
+      "enforcedBy": [
+        "__tests__/dashboard/category-manager.test.tsx",
+        "components/dashboard/category-manager-modal.tsx"
+      ]
+    },
+    {
+      "claim": "Habit mutations send the displayed date and an idempotency key.",
+      "source": "docs/ui-ux-review-2026-12-elephant-goldfish.md",
+      "action": "completed",
+      "enforcedBy": [
+        "__tests__/api/checkin-timing.test.ts",
+        "__tests__/domain/dashboard-data.test.ts",
+        "lib/api/client-mutation-id.ts"
+      ]
+    },
+    {
+      "claim": "Stale revisions are rejected instead of overwriting newer records.",
+      "source": "docs/ui-ux-review-2026-12-elephant-goldfish.md",
+      "action": "completed",
+      "enforcedBy": [
+        "__tests__/domain/dashboard-data.test.ts",
+        "__tests__/dashboard/undo-conflict.test.tsx",
+        "lib/api/checkin-error.ts"
+      ]
+    },
+    {
+      "claim": "The canonical public origin is https://habits.dpdns.org.",
+      "source": ".agents/skills/geo-seo-optimization/SKILL.md",
+      "action": "completed",
+      "enforcedBy": [
+        "config/site.ts",
+        "__tests__/seo/seo-config.test.ts",
+        "scripts/verify-seo.mjs"
+      ]
+    },
+    {
+      "claim": "Robots explicitly names AI crawlers and excludes private application routes.",
+      "source": ".agents/skills/geo-seo-optimization/SKILL.md",
+      "action": "completed",
+      "enforcedBy": [
+        "app/robots.ts",
+        "__tests__/seo/seo-config.test.ts"
+      ]
+    },
+    {
+      "claim": "Only intentional canonical public pages enter the sitemap; private routes use noindex.",
+      "source": ".agents/skills/geo-seo-optimization/SKILL.md",
+      "action": "completed",
+      "enforcedBy": [
+        "app/sitemap.ts",
+        "lib/seo.ts",
+        "__tests__/seo/seo-config.test.ts"
+      ]
+    },
+    {
+      "claim": "Machine-readable feeds are concise, factual, navigational, and contain no private data.",
+      "source": ".agents/skills/geo-seo-optimization/SKILL.md",
+      "action": "completed",
+      "enforcedBy": [
+        "public/llms.txt",
+        "public/llms-full.txt",
+        "__tests__/seo/geo-assets.test.ts",
+        "scripts/verify-seo.mjs"
+      ]
+    },
+    {
+      "claim": "Structured data uses stable canonical IDs and never fabricates ratings or reviews.",
+      "source": ".agents/skills/geo-seo-optimization/SKILL.md",
+      "action": "completed",
+      "enforcedBy": [
+        "lib/structured-data.ts",
+        "__tests__/seo/structured-data.test.ts",
+        "scripts/verify-seo.mjs"
+      ]
+    },
+    {
+      "claim": "Product voice treats commitments seriously without shame or moral scoring.",
+      "source": "docs/product-voice-promise.md",
+      "action": "kept",
+      "enforcedBy": []
+    }
+  ],
+  "entries": [
+    {
+      "path": ".agents/skills/geo-seo-optimization/SKILL.md",
+      "bytes": 4943,
+      "kind": "domain-skill",
+      "disposition": "delete",
+      "reason": "Every durable invariant is now enforced by SEO tests, the SEO verifier, typed config, and CI."
+    },
+    {
+      "path": ".agents/skills/impeccable/SKILL.md",
+      "bytes": 11762,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/agents/impeccable_asset_producer.toml",
+      "bytes": 8429,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/agents/impeccable_documenter.toml",
+      "bytes": 3203,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/agents/impeccable_finish_reviewer.toml",
+      "bytes": 15703,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/agents/impeccable_manual_edit_applier.toml",
+      "bytes": 7032,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/agents/openai.yaml",
+      "bytes": 236,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/adapt.md",
+      "bytes": 11313,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/adapt.native.md",
+      "bytes": 3910,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/android.md",
+      "bytes": 4203,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/animate.md",
+      "bytes": 5236,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/audit.md",
+      "bytes": 9584,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/audit.native.md",
+      "bytes": 8326,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/bolder.md",
+      "bytes": 3566,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/clarify.md",
+      "bytes": 4590,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/colorize.md",
+      "bytes": 4537,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/component-review.md",
+      "bytes": 8017,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/craft-floor.md",
+      "bytes": 5532,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/craft.md",
+      "bytes": 555,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/critique.md",
+      "bytes": 48958,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/degraded/asset-producer.md",
+      "bytes": 8581,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/degraded/documenter.md",
+      "bytes": 3325,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/degraded/finish-reviewer.md",
+      "bytes": 15803,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/degraded/manual-edit-applier.md",
+      "bytes": 7196,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/delight.md",
+      "bytes": 3716,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/distill.md",
+      "bytes": 5598,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/doctor.md",
+      "bytes": 5617,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/document.md",
+      "bytes": 27526,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/extract.md",
+      "bytes": 3405,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/generate.md",
+      "bytes": 13221,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/harden.md",
+      "bytes": 10744,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/hooks.md",
+      "bytes": 14496,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/init.md",
+      "bytes": 11766,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/ios.md",
+      "bytes": 3812,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/layout.md",
+      "bytes": 5161,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/live-setup.md",
+      "bytes": 8186,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/live.md",
+      "bytes": 37137,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/mode-operate.md",
+      "bytes": 4716,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/mode-persuade.md",
+      "bytes": 3638,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/mode-read.md",
+      "bytes": 4396,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/new-work.md",
+      "bytes": 62451,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/onboard.md",
+      "bytes": 7688,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/operate.md",
+      "bytes": 4145,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/optimize.md",
+      "bytes": 7576,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/overdrive.md",
+      "bytes": 9079,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/polish.md",
+      "bytes": 6646,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/quieter.md",
+      "bytes": 5020,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/region-map.md",
+      "bytes": 3361,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/routing.md",
+      "bytes": 3336,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/shape.md",
+      "bytes": 3547,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/typeset.md",
+      "bytes": 6263,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/reference/visualize.md",
+      "bytes": 13956,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/scripts/VERSION",
+      "bytes": 7,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/scripts/command-metadata.json",
+      "bytes": 8318,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/scripts/data/font-index-failures.json",
+      "bytes": 2437,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/scripts/data/font-index.json",
+      "bytes": 1100013,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/scripts/engine-checksums.txt",
+      "bytes": 787,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/scripts/impeccable",
+      "bytes": 10167,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/scripts/impeccable.cmd",
+      "bytes": 10817,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/scripts/live-browser-dom.js",
+      "bytes": 12283,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/scripts/live-browser-ignores.js",
+      "bytes": 10423,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/scripts/live-browser-session.js",
+      "bytes": 5838,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/scripts/live-browser.js",
+      "bytes": 553621,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".agents/skills/impeccable/scripts/modern-screenshot.umd.js",
+      "bytes": 29290,
+      "kind": "generic-skill",
+      "disposition": "delete",
+      "reason": "Generic design workflow text is not project truth and is not required by an executable contract."
+    },
+    {
+      "path": ".codex/hooks.json",
+      "bytes": 1084,
+      "kind": "tooling-coupling",
+      "disposition": "delete",
+      "reason": "Couples repository behavior to a removed local skill runtime."
+    },
+    {
+      "path": "CONTRIBUTING.md",
+      "bytes": 1591,
+      "kind": "contributor-process",
+      "disposition": "convert",
+      "reason": "Executable setup and check commands replaced prose domain contracts."
+    },
+    {
+      "path": "README.md",
+      "bytes": 8339,
+      "kind": "public-onboarding",
+      "disposition": "keep",
+      "reason": "Setup and product orientation for human contributors."
+    },
+    {
+      "path": "docs/design-md-mobile-plan-2026-10-21.md",
+      "bytes": 5203,
+      "kind": "historical-evidence",
+      "disposition": "delete",
+      "reason": "Dated reports duplicate Git history or behavior already locked by executable checks."
+    },
+    {
+      "path": "docs/design-md-mobile-qa-2026-10-21.md",
+      "bytes": 7914,
+      "kind": "historical-evidence",
+      "disposition": "delete",
+      "reason": "Dated reports duplicate Git history or behavior already locked by executable checks."
+    },
+    {
+      "path": "docs/design-md-supervisor-review-2026-10-21.md",
+      "bytes": 15311,
+      "kind": "historical-evidence",
+      "disposition": "delete",
+      "reason": "Dated reports duplicate Git history or behavior already locked by executable checks."
+    },
+    {
+      "path": "docs/landing-redesign-2026-10-21.md",
+      "bytes": 2195,
+      "kind": "historical-evidence",
+      "disposition": "delete",
+      "reason": "Dated reports duplicate Git history or behavior already locked by executable checks."
+    },
+    {
+      "path": "docs/mobile-ui-ux-2026-10-20.md",
+      "bytes": 2827,
+      "kind": "historical-evidence",
+      "disposition": "delete",
+      "reason": "Dated reports duplicate Git history or behavior already locked by executable checks."
+    },
+    {
+      "path": "docs/performance-implementation-2026-10-21.md",
+      "bytes": 2789,
+      "kind": "historical-evidence",
+      "disposition": "delete",
+      "reason": "Dated reports duplicate Git history or behavior already locked by executable checks."
+    },
+    {
+      "path": "docs/performance-implementation-review-2026-10-21.md",
+      "bytes": 7645,
+      "kind": "historical-evidence",
+      "disposition": "delete",
+      "reason": "Dated reports duplicate Git history or behavior already locked by executable checks."
+    },
+    {
+      "path": "docs/performance-next-actions-2026-10-21.md",
+      "bytes": 19034,
+      "kind": "historical-evidence",
+      "disposition": "delete",
+      "reason": "Dated reports duplicate Git history or behavior already locked by executable checks."
+    },
+    {
+      "path": "docs/performance-priorities-2026-10-21.md",
+      "bytes": 1815,
+      "kind": "historical-evidence",
+      "disposition": "delete",
+      "reason": "Dated reports duplicate Git history or behavior already locked by executable checks."
+    },
+    {
+      "path": "docs/product-voice-promise.md",
+      "bytes": 1114,
+      "kind": "irreducible-copy-judgment",
+      "disposition": "keep",
+      "reason": "Copy intent and emotional tone require editorial judgment; dangerous strings are covered by i18n tests."
+    },
+    {
+      "path": "docs/seo-geo-validation.log",
+      "bytes": 2526,
+      "kind": "historical-evidence",
+      "disposition": "delete",
+      "reason": "Dated reports duplicate Git history or behavior already locked by executable checks."
+    },
+    {
+      "path": "docs/seo-geo-walkthrough.md",
+      "bytes": 9547,
+      "kind": "historical-evidence",
+      "disposition": "delete",
+      "reason": "Dated reports duplicate Git history or behavior already locked by executable checks."
+    },
+    {
+      "path": "docs/testing-landing-2026-10-21.md",
+      "bytes": 35028,
+      "kind": "historical-evidence",
+      "disposition": "delete",
+      "reason": "Dated reports duplicate Git history or behavior already locked by executable checks."
+    },
+    {
+      "path": "docs/testing-mobile-2026-10-21.md",
+      "bytes": 20232,
+      "kind": "historical-evidence",
+      "disposition": "delete",
+      "reason": "Dated reports duplicate Git history or behavior already locked by executable checks."
+    },
+    {
+      "path": "docs/testing-performance-2026-10-21-attempt-1.json",
+      "bytes": 13083,
+      "kind": "historical-evidence",
+      "disposition": "delete",
+      "reason": "Dated reports duplicate Git history or behavior already locked by executable checks."
+    },
+    {
+      "path": "docs/testing-performance-2026-10-21-attempt-2.json",
+      "bytes": 22334,
+      "kind": "historical-evidence",
+      "disposition": "delete",
+      "reason": "Dated reports duplicate Git history or behavior already locked by executable checks."
+    },
+    {
+      "path": "docs/testing-performance-2026-10-21-failure.png",
+      "bytes": 32846,
+      "kind": "historical-evidence",
+      "disposition": "delete",
+      "reason": "Dated reports duplicate Git history or behavior already locked by executable checks."
+    },
+    {
+      "path": "docs/testing-performance-2026-10-21-paused.json",
+      "bytes": 636,
+      "kind": "historical-evidence",
+      "disposition": "delete",
+      "reason": "Dated reports duplicate Git history or behavior already locked by executable checks."
+    },
+    {
+      "path": "docs/testing-performance-2026-10-21-smoke.json",
+      "bytes": 5574,
+      "kind": "historical-evidence",
+      "disposition": "delete",
+      "reason": "Dated reports duplicate Git history or behavior already locked by executable checks."
+    },
+    {
+      "path": "docs/testing-performance-2026-10-21-throttled.json",
+      "bytes": 20873,
+      "kind": "historical-evidence",
+      "disposition": "delete",
+      "reason": "Dated reports duplicate Git history or behavior already locked by executable checks."
+    },
+    {
+      "path": "docs/testing-performance-2026-10-21.json",
+      "bytes": 42537,
+      "kind": "historical-evidence",
+      "disposition": "delete",
+      "reason": "Dated reports duplicate Git history or behavior already locked by executable checks."
+    },
+    {
+      "path": "docs/testing-performance-2026-10-21.md",
+      "bytes": 10046,
+      "kind": "historical-evidence",
+      "disposition": "delete",
+      "reason": "Dated reports duplicate Git history or behavior already locked by executable checks."
+    },
+    {
+      "path": "docs/testing-read-latency-2026-10-21.json",
+      "bytes": 5517,
+      "kind": "historical-evidence",
+      "disposition": "delete",
+      "reason": "Dated reports duplicate Git history or behavior already locked by executable checks."
+    },
+    {
+      "path": "docs/testing-regression-2026-10-21.md",
+      "bytes": 7220,
+      "kind": "historical-evidence",
+      "disposition": "delete",
+      "reason": "Dated reports duplicate Git history or behavior already locked by executable checks."
+    },
+    {
+      "path": "docs/testing-summary-2026-10-21.md",
+      "bytes": 2999,
+      "kind": "historical-evidence",
+      "disposition": "delete",
+      "reason": "Dated reports duplicate Git history or behavior already locked by executable checks."
+    },
+    {
+      "path": "docs/ui-ux-performance-audit-2026-10-20.md",
+      "bytes": 17546,
+      "kind": "historical-evidence",
+      "disposition": "delete",
+      "reason": "Dated reports duplicate Git history or behavior already locked by executable checks."
+    },
+    {
+      "path": "docs/ui-ux-performance-local.json",
+      "bytes": 1834,
+      "kind": "historical-evidence",
+      "disposition": "delete",
+      "reason": "Dated reports duplicate Git history or behavior already locked by executable checks."
+    },
+    {
+      "path": "docs/ui-ux-performance-results-2026-10-20.md",
+      "bytes": 7292,
+      "kind": "historical-evidence",
+      "disposition": "delete",
+      "reason": "Dated reports duplicate Git history or behavior already locked by executable checks."
+    },
+    {
+      "path": "docs/ui-ux-review-2026-10.md",
+      "bytes": 2923,
+      "kind": "historical-evidence",
+      "disposition": "delete",
+      "reason": "Dated reports duplicate Git history or behavior already locked by executable checks."
+    },
+    {
+      "path": "docs/ui-ux-review-2026-12-elephant-goldfish.md",
+      "bytes": 15678,
+      "kind": "interaction-specification",
+      "disposition": "delete",
+      "reason": "Behavioral contracts were transferred to component, API, and domain tests."
+    }
+  ]
+}

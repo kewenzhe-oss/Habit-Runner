@@ -9,9 +9,9 @@ const obsoleteOrigins = [
 ]
 
 const requiredFiles = [
-  ".agents/skills/geo-seo-optimization/SKILL.md",
   "app/robots.ts",
   "app/sitemap.ts",
+  "app/(app)/layout.tsx",
   "app/(frontpage)/about/page.tsx",
   "app/(frontpage)/search/page.tsx",
   "components/seo/structured-data.tsx",
@@ -54,6 +54,18 @@ for (const file of requiredFiles) {
 const robotsSource = read("app/robots.ts")
 for (const bot of requiredBots) {
   check(robotsSource.includes(`"${bot}"`), `robots policy includes ${bot}`)
+}
+for (const path of [
+  "/api",
+  "/dashboard",
+  "/items",
+  "/insights",
+  "/settings",
+  "/today",
+  "/signin",
+  "/signup",
+]) {
+  check(robotsSource.includes(`"${path}"`), `robots policy excludes ${path}`)
 }
 
 const conciseFeed = read("public/llms.txt")
@@ -102,6 +114,15 @@ check(
 check(
   structuredData.includes('"@type": "WebApplication"'),
   "WebApplication JSON-LD is defined"
+)
+check(
+  read("app/(app)/layout.tsx").includes("robots: PRIVATE_ROBOTS"),
+  "application layout applies private robots metadata"
+)
+check(
+  read("app/sitemap.ts").includes('toCanonicalUrl("/about")') &&
+    !read("app/sitemap.ts").includes('toCanonicalUrl("/search")'),
+  "sitemap excludes the noindex public search surface"
 )
 check(
   !structuredData.includes("aggregateRating"),

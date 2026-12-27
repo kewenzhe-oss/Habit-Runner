@@ -170,15 +170,11 @@ pnpm dev
 
 ## 🧪 自动化测试与质量保障
 
-项目配备了严格的领域规则与组件测试，覆盖状态流转、能量判定、多时区日期计算等关键路径：
+项目使用同一组命令验证格式、类型、lint、领域与组件测试、agent
+上下文预算，以及 SEO/GEO 来源约束：
 
 ```bash
-# 运行单元测试
-pnpm test:ci
-
-# 代码格式化与 Lint 检查
-pnpm lint
-pnpm format:check
+pnpm check
 
 # 生产环境构建校验
 pnpm build

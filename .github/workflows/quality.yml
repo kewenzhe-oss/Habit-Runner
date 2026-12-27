@@ -35,17 +35,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
-        with:
-          version: 9
       - uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec prisma generate
+      - run: pnpm prisma validate
       - run: pnpm prisma migrate deploy
       - run: pnpm format:check
       - run: pnpm exec tsc --noEmit --incremental false
       - run: pnpm lint
       - run: pnpm test:ci --runInBand
+      - run: pnpm agent:check
+      - run: pnpm seo:check
       - run: pnpm build
