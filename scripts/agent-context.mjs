@@ -162,7 +162,6 @@ const claimMappings = [
     action: "completed",
     enforcedBy: [
       "__tests__/domain/dashboard-data.test.ts",
-      "__tests__/dashboard/undo-conflict.test.tsx",
       "lib/api/checkin-error.ts",
     ],
   },
