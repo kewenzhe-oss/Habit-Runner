@@ -53,27 +53,29 @@ export function StarterWeeklyCard({
     if (day.totalCount > 0) {
       if (day.primaryEnergy === "HIGH") {
         return {
-          bgClass: "bg-emerald-600 dark:bg-emerald-500 text-white shadow-sm",
+          bgClass:
+            "bg-state-complete-solid text-state-complete-foreground shadow-sm",
           label: locale === "zh" ? "充沛完成" : "High Energy",
           icon: <Icons.highEnergy className="h-4 w-4" aria-hidden="true" />,
         }
       }
       if (day.primaryEnergy === "LOW") {
         return {
-          bgClass: "bg-amber-500 dark:bg-amber-400 text-white shadow-sm",
+          bgClass: "bg-state-micro text-state-micro-foreground shadow-sm",
           label: locale === "zh" ? "微行动" : "Micro Action",
           icon: <Icons.spa className="h-4 w-4" aria-hidden="true" />,
         }
       }
       return {
-        bgClass: "bg-emerald-500 dark:bg-emerald-400 text-white shadow-sm",
+        bgClass:
+          "bg-state-complete-solid text-state-complete-foreground shadow-sm",
         label: locale === "zh" ? "已完成" : "Completed",
         icon: <Icons.check className="h-4 w-4" aria-hidden="true" />,
       }
     }
     if (day.hasRest) {
       return {
-        bgClass: "bg-purple-500 dark:bg-purple-400 text-white shadow-sm",
+        bgClass: "bg-state-rest text-state-rest-foreground shadow-sm",
         label: locale === "zh" ? "主动休整" : "Rest",
         icon: <Icons.rest className="h-4 w-4" aria-hidden="true" />,
       }
@@ -220,12 +222,12 @@ export function StarterWeeklyCard({
                       className={cn(
                         "h-2 w-2 shrink-0 rounded-full",
                         action.status === "REST"
-                          ? "bg-purple-500"
+                          ? "bg-state-rest"
                           : action.actualEnergy === "HIGH"
-                            ? "bg-emerald-600"
+                            ? "bg-state-complete-solid"
                             : action.actualEnergy === "LOW"
-                              ? "bg-amber-500"
-                              : "bg-emerald-500"
+                              ? "bg-state-micro"
+                              : "bg-state-complete"
                       )}
                     />
                     <span className="truncate font-medium text-foreground">
@@ -244,7 +246,7 @@ export function StarterWeeklyCard({
       )}
 
       {/* Encouraging Gentle Prompt */}
-      <div className="rounded-lg bg-emerald-500/5 p-2.5 text-center text-ui-body font-medium text-emerald-800 dark:text-emerald-300">
+      <div className="rounded-lg bg-state-complete/5 p-2.5 text-center text-ui-body font-medium text-state-complete-ink">
         <p>
           {starterDict.hint ||
             (locale === "zh"

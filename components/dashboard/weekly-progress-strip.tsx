@@ -31,28 +31,29 @@ function createWedgePath(
   return `M ${cx} ${cy} L ${roundCoord(x1)} ${roundCoord(y1)} A ${r} ${r} 0 ${largeArc} 1 ${roundCoord(x2)} ${roundCoord(y2)} Z`
 }
 
-function getWedgeFill(status: string | undefined): string {
-  if (status === "REST") return "#7C3AED"
-  if (status === "LAPSED" || status === "SKIPPED") return "#94A3B8"
-  return "#16A34A"
+function getWedgeFill(checkIn: TodayItemDTO["todayCheckIn"]): string {
+  if (checkIn?.status === "REST") return "hsl(var(--state-rest))"
+  if (checkIn?.status === "LAPSED" || checkIn?.status === "SKIPPED") {
+    return "hsl(var(--state-lapsed))"
+  }
+  if (checkIn?.actualEnergy === "LOW") return "hsl(var(--state-micro))"
+  return "hsl(var(--state-complete))"
 }
 
 interface WeeklyProgressStripProps {
   habitItems: TodayItemDTO[]
   dateStr?: string
-  pendingLandIds?: Set<string>
   isCelebrationFused: boolean
   isRestDay: boolean
-  todayCircleRef?: React.Ref<HTMLDivElement>
+  className?: string
 }
 
 export function WeeklyProgressStrip({
   habitItems,
   dateStr,
-  pendingLandIds,
   isCelebrationFused,
   isRestDay,
-  todayCircleRef,
+  className,
 }: WeeklyProgressStripProps) {
   const { dict, format, locale } = useI18n()
   const weekCopy = dict.dashboard.compass.week
@@ -72,9 +73,7 @@ export function WeeklyProgressStrip({
     if (!isFuture) {
       for (const item of habitItems) {
         const entry = isToday
-          ? pendingLandIds?.has(item.id)
-            ? null
-            : item.todayCheckIn
+          ? item.todayCheckIn
           : item.recent7Days?.find((day) => day.date === date)
         switch (entry?.status) {
           case "COMPLETED":
@@ -127,7 +126,7 @@ export function WeeklyProgressStrip({
     <div
       role="img"
       aria-label={summaryLabel}
-      className="grid grid-cols-7 gap-1 sm:gap-2"
+      className={cn("grid w-full grid-cols-7 gap-1 sm:gap-1.5", className)}
     >
       {days.map(({ date, isToday, isFuture, counts, description }, index) => {
         const dayLabel = labels[index]
@@ -144,16 +143,17 @@ export function WeeklyProgressStrip({
                 {dayLabel}
               </span>
               <div
-                ref={todayCircleRef}
                 data-today-circle="true"
                 className={cn(
-                  "flex aspect-square w-full max-w-[37px] items-center justify-center rounded-full p-[2.5px] ring-[1.75px] ring-foreground/90 transition-transform duration-300 sm:max-w-[41px]",
-                  isCelebrationFused && "ring-foreground"
+                  "mx-auto flex aspect-square w-full max-w-6 items-center justify-center rounded-full p-0.5 ring-[1.5px] ring-foreground/90 transition-shadow duration-300 motion-reduce:transition-none sm:max-w-7",
+                  isCelebrationFused &&
+                    (isRestDay
+                      ? "ring-state-rest"
+                      : "ring-state-complete-solid")
                 )}
               >
                 <TodaySegmentedCircle
                   habitItems={habitItems}
-                  pendingLandIds={pendingLandIds}
                   isCelebrationFused={isCelebrationFused}
                   isRestDay={isRestDay}
                 />
@@ -182,13 +182,20 @@ export function WeeklyProgressStrip({
             <span className="text-xs font-medium leading-none text-muted-foreground">
               {dayLabel}
             </span>
-            <div className="flex aspect-square w-full max-w-[37px] items-center justify-center p-[2.5px] sm:max-w-[41px]">
+            <div className="mx-auto flex aspect-square w-full max-w-6 items-center justify-center p-0.5 sm:max-w-7">
               {allRestPast ? (
-                <div className="flex aspect-square w-full items-center justify-center rounded-full bg-violet-500/20 text-violet-700 dark:bg-violet-500/25 dark:text-violet-300">
+                <div className="flex aspect-square w-full items-center justify-center rounded-full bg-state-rest/20 text-state-rest-ink">
                   <Icons.rest className="h-1/2 w-1/2 max-w-3.5" />
                 </div>
               ) : allDonePast ? (
-                <div className="flex aspect-square w-full items-center justify-center rounded-full bg-[#16A34A] text-white">
+                <div
+                  className={cn(
+                    "flex aspect-square w-full items-center justify-center rounded-full",
+                    counts.completed === 0
+                      ? "bg-state-micro text-state-micro-foreground"
+                      : "bg-state-complete text-state-complete-foreground"
+                  )}
+                >
                   <Icons.check className="h-1/2 w-1/2 max-w-4 stroke-[2.5]" />
                 </div>
               ) : partialPast ? (
@@ -210,7 +217,13 @@ export function WeeklyProgressStrip({
                             2 *
                             Math.PI
                       )}
-                      fill={completedCount > 0 ? "#16A34A" : "#7C3AED"}
+                      fill={
+                        counts.completed > 0
+                          ? "hsl(var(--state-complete))"
+                          : counts.micro > 0
+                            ? "hsl(var(--state-micro))"
+                            : "hsl(var(--state-rest))"
+                      }
                       fillOpacity={0.85}
                     />
                   )}
@@ -237,12 +250,10 @@ export function WeeklyProgressStrip({
 
 function TodaySegmentedCircle({
   habitItems,
-  pendingLandIds,
   isCelebrationFused,
   isRestDay,
 }: {
   habitItems: TodayItemDTO[]
-  pendingLandIds?: Set<string>
   isCelebrationFused: boolean
   isRestDay: boolean
 }) {
@@ -253,8 +264,10 @@ function TodaySegmentedCircle({
       <div
         data-today-fused="true"
         className={cn(
-          "flex aspect-square w-full items-center justify-center rounded-full text-white transition-colors duration-200",
-          isRestDay ? "bg-violet-600" : "bg-[#16A34A]"
+          "flex aspect-square w-full items-center justify-center rounded-full transition-colors duration-200",
+          isRestDay
+            ? "bg-state-rest text-state-rest-foreground"
+            : "bg-state-complete text-state-complete-foreground"
         )}
       >
         {isRestDay ? (
@@ -271,9 +284,7 @@ function TodaySegmentedCircle({
   }
 
   if (total > 8) {
-    const completedCount = habitItems.filter(
-      (item) => isHabitCompleteForToday(item) && !pendingLandIds?.has(item.id)
-    ).length
+    const completedCount = habitItems.filter(isHabitCompleteForToday).length
     const radius = 15
     const circumference = 2 * Math.PI * radius
     const ratio = completedCount / total
@@ -300,10 +311,14 @@ function TodaySegmentedCircle({
             fill="none"
             strokeWidth="4.5"
             strokeLinecap="round"
-            stroke={isRestDay ? "#7C3AED" : "#16A34A"}
+            stroke={
+              isRestDay
+                ? "hsl(var(--state-rest))"
+                : "hsl(var(--state-complete))"
+            }
             strokeDasharray={circumference}
             strokeDashoffset={dashOffset}
-            className="transition-[stroke-dashoffset] duration-300 ease-out"
+            className="transition-[stroke-dashoffset] duration-150 ease-out motion-reduce:transition-none"
           />
         )}
       </svg>
@@ -318,13 +333,8 @@ function TodaySegmentedCircle({
     >
       <circle cx="20" cy="20" r="19" className="fill-muted/75" />
       {habitItems.map((item, idx) => {
-        const isLanded =
-          isHabitCompleteForToday(item) && !pendingLandIds?.has(item.id)
-        if (!isLanded) return null
-        const fill = getWedgeFill(
-          item.todayCheckIn?.status ||
-            (item.isWeeklyTargetMet ? "COMPLETED" : undefined)
-        )
+        if (!isHabitCompleteForToday(item)) return null
+        const fill = getWedgeFill(item.todayCheckIn)
         if (total === 1) {
           return (
             <circle

@@ -16,6 +16,7 @@ import { fetchWithNetworkRetry } from "@/lib/api/fetch"
 import { NetworkRequestError } from "@/lib/api/fetch-error"
 import { MAX_HABIT_ACTUAL_AMOUNT } from "@/lib/config/habit"
 import {
+  deriveHabitCheckIn,
   getHabitRecordingUnit,
   resolveActualEnergy,
   type HabitUnitType,
@@ -63,6 +64,8 @@ interface RecordActionModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   onSuccess: () => void | Promise<boolean | void>
+  onSaveRefresh?: () => void | Promise<boolean | void>
+  saveNewAmountsInBackground?: boolean
   onMutate?: MutateDashboardItem
   dateStr?: string
   getReturnFocus?: () => HTMLElement | null | undefined
@@ -84,6 +87,16 @@ type RecordRevision = {
   checkInId: string | null
   version: number | null
   updatedAt: string | null
+}
+
+type SubmittedDraft = {
+  revision: RecordRevision
+  amount: string
+  restReason: string
+  notes: string
+  nextIntent: string
+  extrasOpen: boolean
+  error?: string
 }
 
 function getRecordRevision(
@@ -265,7 +278,7 @@ function NumericalAmountPanel({
             className={cn(
               "min-h-11 min-w-0 rounded-xl border px-2 py-2 text-sm tabular-nums transition-colors [overflow-wrap:anywhere] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               actualAmount === amount
-                ? "border-foreground bg-foreground font-medium text-background"
+                ? "border-state-complete/50 bg-state-complete/10 font-medium text-state-complete-ink"
                 : "border-input text-muted-foreground hover:bg-muted"
             )}
           >
@@ -281,7 +294,7 @@ function NumericalAmountPanel({
           className={cn(
             "inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             isRestMode
-              ? "bg-muted font-medium text-foreground"
+              ? "bg-state-rest/15 font-medium text-state-rest-ink"
               : "text-muted-foreground hover:bg-muted"
           )}
         >
@@ -495,6 +508,8 @@ export function RecordActionModal({
   open,
   onOpenChange,
   onSuccess,
+  onSaveRefresh = onSuccess,
+  saveNewAmountsInBackground = false,
   onMutate,
   dateStr,
   getReturnFocus,
@@ -510,14 +525,17 @@ export function RecordActionModal({
   const [restReason, setRestReason] = React.useState<string>("")
   const [notes, setNotes] = React.useState<string>("")
   const [nextIntent, setNextIntent] = React.useState<string>("")
-  const [isLoading, setIsLoading] = React.useState(false)
+  const [savingItemIds, setSavingItemIds] = React.useState<Set<string>>(
+    () => new Set()
+  )
   const [announcement, setAnnouncement] = React.useState("")
   const [extrasOpen, setExtrasOpen] = React.useState(false)
   const [baselineRevision, setBaselineRevision] =
     React.useState<RecordRevision | null>(null)
   const titleRef = React.useRef<HTMLHeadingElement>(null)
-  const mutationInFlightRef = React.useRef(false)
-  const postMutationKeyRef = React.useRef<ClientMutationKey | null>(null)
+  const mutationsInFlight = React.useRef(new Set<string>())
+  const postMutationKeys = React.useRef(new Map<string, ClientMutationKey>())
+  const submittedDrafts = React.useRef(new Map<string, SubmittedDraft>())
   const deleteMutationKeyRef = React.useRef<ClientMutationKey | null>(null)
   const currentItemIdRef = React.useRef(item?.id)
   const openRef = React.useRef(open)
@@ -585,13 +603,24 @@ export function RecordActionModal({
     ]
   )
 
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     const justOpened =
       open &&
       (!previousOpenRef.current || hydratedItemIdRef.current !== item?.id)
     previousOpenRef.current = open
     if (!item || !open || !justOpened) return
     hydratedItemIdRef.current = item.id
+    const draft = submittedDrafts.current.get(item.id)
+    if (draft) {
+      setAmountInput(draft.amount)
+      setRestReason(draft.restReason)
+      setNotes(draft.notes)
+      setNextIntent(draft.nextIntent)
+      setExtrasOpen(draft.extrasOpen)
+      setBaselineRevision(draft.revision)
+      setAnnouncement(draft.error ?? "")
+      return
+    }
     hydrateFromItem(item, currentDate)
   }, [currentDate, hydrateFromItem, item, open])
 
@@ -615,6 +644,21 @@ export function RecordActionModal({
   }, [nextRevision, isCompatibleNewDay, locale, open])
 
   if (!item) return null
+
+  const isLoading = savingItemIds.has(item.id)
+  const isCurrentDialog = () =>
+    openRef.current && currentItemIdRef.current === item.id
+  const startMutation = () => {
+    if (mutationsInFlight.current.has(item.id)) return false
+    mutationsInFlight.current.add(item.id)
+    setSavingItemIds(new Set(mutationsInFlight.current))
+    setAnnouncement(dict.common.status.saving)
+    return true
+  }
+  const finishMutation = () => {
+    mutationsInFlight.current.delete(item.id)
+    setSavingItemIds(new Set(mutationsInFlight.current))
+  }
 
   const currentRevision = getRecordRevision(item, currentDate, unitConfig)
   const hasExternalUpdate =
@@ -652,7 +696,7 @@ export function RecordActionModal({
 
   const handleSave = async (event?: React.FormEvent<HTMLFormElement>) => {
     event?.preventDefault()
-    if (mutationInFlightRef.current || actualAmount === null) return
+    if (actualAmount === null || hasExternalUpdate) return
     if (notes.length > MAX_NOTES_LENGTH) {
       toast({
         title: dict.action.modal.reflection.tooLong,
@@ -660,9 +704,25 @@ export function RecordActionModal({
       })
       return
     }
-    mutationInFlightRef.current = true
-    setIsLoading(true)
-    setAnnouncement(dict.common.status.saving)
+    if (!startMutation()) return
+    const closeOnSubmit =
+      saveNewAmountsInBackground &&
+      onMutate !== undefined &&
+      unitConfig.unitType !== "BINARY" &&
+      !item.todayCheckIn
+
+    if (closeOnSubmit) {
+      submittedDrafts.current.set(item.id, {
+        revision: writeRevision,
+        amount: amountInput,
+        restReason,
+        notes,
+        nextIntent,
+        extrasOpen,
+      })
+      triggerHaptic("light")
+      onOpenChange(false)
+    }
     try {
       const targetDate = dateStr || getBrowserToday()
       const input = {
@@ -677,10 +737,10 @@ export function RecordActionModal({
         locale,
       }
       const mutation = getOrCreateClientMutation(
-        postMutationKeyRef.current,
+        postMutationKeys.current.get(item.id) ?? null,
         JSON.stringify({ targetDate, itemId: item.id, input })
       )
-      postMutationKeyRef.current = mutation
+      postMutationKeys.current.set(item.id, mutation)
       const save = async () => {
         const res = await fetchWithNetworkRetry(
           `/api/items/${item.id}/checkin`,
@@ -702,17 +762,21 @@ export function RecordActionModal({
       }
 
       if (onMutate) {
-        // The sheet can be dismissed during a slow request. Persistence keeps
-        // running, and the authoritative response still patches the row.
-        await onMutate(item, {}, save)
+        const optimistic = closeOnSubmit
+          ? checkInPatch(item, targetDate, {
+              id: `pending-${item.id}`,
+              ...deriveHabitCheckIn({ ...item, ...unitConfig }, input, locale),
+            })
+          : {}
+        await onMutate(item, optimistic, save)
       } else {
         await save()
       }
-      postMutationKeyRef.current = null
-      triggerHaptic("success")
-      setAnnouncement(dict.action.modal.saved)
-      setIsLoading(false)
-      if (openRef.current && currentItemIdRef.current === item.id) {
+      postMutationKeys.current.delete(item.id)
+      submittedDrafts.current.delete(item.id)
+      if (!closeOnSubmit) triggerHaptic("success")
+      if (isCurrentDialog()) {
+        setAnnouncement(dict.action.modal.saved)
         onOpenChange(false)
       }
 
@@ -720,7 +784,7 @@ export function RecordActionModal({
       // dashboard after success so network latency cannot hold the sheet open.
       const refreshDashboard = async () => {
         const refreshed = await Promise.resolve()
-          .then(() => onSuccess())
+          .then(onSaveRefresh)
           .catch(() => false)
         if (refreshed !== false) return
         toast({
@@ -742,14 +806,16 @@ export function RecordActionModal({
         error instanceof CheckInMutationConflictError &&
         error.code === "DATE_CHANGED"
       ) {
-        postMutationKeyRef.current = null
+        postMutationKeys.current.delete(item.id)
         const refreshed = await onSuccess()
         await waitForDomCommit()
-        setAnnouncement(
-          locale === "zh"
-            ? "日期已切换到新的一天。你的输入仍保留，请确认后再次保存。"
-            : "The date changed to a new day. Your input is still here. Review it and save again."
-        )
+        if (isCurrentDialog()) {
+          setAnnouncement(
+            locale === "zh"
+              ? "日期已切换到新的一天。你的输入仍保留，请确认后再次保存。"
+              : "The date changed to a new day. Your input is still here. Review it and save again."
+          )
+        }
         toast({
           title: dict.common.notifications.dateChangedTitle,
           description:
@@ -771,13 +837,12 @@ export function RecordActionModal({
         return
       }
       if (isStaleCheckInConflict(error)) {
-        postMutationKeyRef.current = null
+        postMutationKeys.current.delete(item.id)
         const refreshed = await onSuccess()
         await waitForDomCommit()
-        if (openRef.current && currentItemIdRef.current === item.id) {
+        if (isCurrentDialog()) {
           onOpenChange(false)
         }
-        setIsLoading(false)
         toast({
           title: dict.dashboard.habitItem.staleUpdateConflict,
           description:
@@ -818,23 +883,23 @@ export function RecordActionModal({
             : error instanceof Error
               ? error.message
               : dict.common.notifications.saveFailed
-      setAnnouncement(description)
+      const draft = submittedDrafts.current.get(item.id)
+      if (draft) draft.error = description
+      if (isCurrentDialog()) setAnnouncement(description)
       toast({
-        title: dict.common.notifications.saveFailed,
+        title: closeOnSubmit
+          ? `${dict.common.notifications.saveFailed} · ${item.title}`
+          : dict.common.notifications.saveFailed,
         description,
         variant: "destructive",
       })
     } finally {
-      mutationInFlightRef.current = false
-      setIsLoading(false)
+      finishMutation()
     }
   }
 
   const handleRemoveTodayCheckIn = async () => {
-    if (mutationInFlightRef.current) return
-    mutationInFlightRef.current = true
-    setIsLoading(true)
-    setAnnouncement(dict.common.status.saving)
+    if (!startMutation()) return
     const targetDate = dateStr || getBrowserToday()
     try {
       const mutation = getOrCreateClientMutation(
@@ -895,11 +960,10 @@ export function RecordActionModal({
       }
       deleteMutationKeyRef.current = null
       triggerHaptic("success")
-      setAnnouncement(
-        locale === "zh" ? "已撤销今日记录" : "Today's check-in removed"
-      )
-      setIsLoading(false)
-      if (openRef.current && currentItemIdRef.current === item.id) {
+      if (isCurrentDialog()) {
+        setAnnouncement(
+          locale === "zh" ? "已撤销今日记录" : "Today's check-in removed"
+        )
         onOpenChange(false)
       }
       const successToast = toast({
@@ -907,7 +971,7 @@ export function RecordActionModal({
         duration: 6_000,
       })
       void Promise.resolve()
-        .then(() => onSuccess())
+        .then(onSaveRefresh)
         .then((refreshed) => {
           if (refreshed === false) {
             successToast.update({
@@ -972,7 +1036,6 @@ export function RecordActionModal({
         if (openRef.current && currentItemIdRef.current === item.id) {
           onOpenChange(false)
         }
-        setIsLoading(false)
         toast({
           title: dict.dashboard.habitItem.staleUpdateConflict,
           description:
@@ -1020,12 +1083,13 @@ export function RecordActionModal({
         variant: "destructive",
       })
     } finally {
-      mutationInFlightRef.current = false
-      setIsLoading(false)
+      finishMutation()
     }
   }
 
   const handleLoadLatest = () => {
+    submittedDrafts.current.delete(item.id)
+    postMutationKeys.current.delete(item.id)
     hydrateFromItem(item, currentDate)
     setAnnouncement(
       locale === "zh"
@@ -1045,11 +1109,12 @@ export function RecordActionModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         getReturnFocus={getReturnFocus}
+        overlayClassName="duration-100 data-[state=closed]:!animate-none"
         onOpenAutoFocus={(event) => {
           event.preventDefault()
           titleRef.current?.focus({ preventScroll: true })
         }}
-        className="bottom-0 top-auto flex max-h-[calc(100dvh-0.5rem)] w-full translate-y-0 flex-col overflow-hidden rounded-b-none rounded-t-2xl sm:bottom-auto sm:top-1/2 sm:w-[calc(100%-1rem)] sm:max-w-[420px] sm:-translate-y-1/2 sm:rounded-2xl"
+        className="bottom-0 top-auto flex max-h-[calc(100dvh-0.5rem)] w-full translate-y-0 flex-col overflow-hidden rounded-b-none rounded-t-2xl data-[state=closed]:!animate-none data-[state=open]:!animate-none sm:bottom-auto sm:top-1/2 sm:w-[calc(100%-1rem)] sm:max-w-[420px] sm:-translate-y-1/2 sm:rounded-2xl"
       >
         <form onSubmit={handleSave} className="contents">
           <DialogHeader className="shrink-0 pr-10 text-left">
@@ -1153,7 +1218,12 @@ export function RecordActionModal({
             <Button
               type="submit"
               disabled={isLoading || actualAmount === null || hasExternalUpdate}
-              className="h-12 w-full rounded-xl"
+              className={cn(
+                "h-12 w-full rounded-xl disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100",
+                isRestMode
+                  ? "bg-state-rest text-state-rest-foreground hover:bg-state-rest hover:shadow-sm"
+                  : "bg-state-complete-solid text-state-complete-foreground hover:bg-state-complete-solid/90"
+              )}
             >
               {isLoading && (
                 <Icons.spinner

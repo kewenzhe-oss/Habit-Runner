@@ -6,32 +6,23 @@ import Link from "next/link"
 import { EnergyLevel, TodayItemDTO } from "@/types"
 
 import { fetchWithNetworkRetry } from "@/lib/api/fetch"
-import {
-  isHabitCompleteForToday,
-  isHabitInTodayFocus,
-  isTodoCompleted,
-  recommendForEnergy,
-} from "@/lib/domain/dashboard"
+import { isTodoCompleted, recommendForEnergy } from "@/lib/domain/dashboard"
 import { getBrowserToday } from "@/lib/domain/date"
 import { useI18n } from "@/lib/i18n"
 import type { QuoteItem } from "@/lib/quotes"
-import { cn } from "@/lib/utils"
 import { useDashboardItems } from "@/hooks/use-dashboard-items"
-import { useFlipList } from "@/hooks/use-flip-list"
 import { useLocalMigration } from "@/hooks/use-local-migration"
-import { IconKeys, Icons } from "@/components/icons"
+import { Icons } from "@/components/icons"
 import { LocalMigrationBanner } from "@/components/migration/local-migration-banner"
 
 import { DailyFuel } from "./daily-fuel"
 import { HabitItem } from "./habit-item"
 import {
-  CategoryFilterToolbar,
   CompletedTodosSection,
   DashboardCategoryOption,
   LowEnergyBanner,
   partitionDashboardItems,
 } from "./habit-list-sections"
-import { useOrbFlight } from "./orb-flight-layer"
 import { TodayCompassCard } from "./today-compass-card"
 
 const RecordActionModal = dynamic(
@@ -76,7 +67,6 @@ export function HabitList({
 }: HabitListProps) {
   const { dict, format } = useI18n()
   const secDict = dict.dashboard.sections
-  const compassDict = dict.dashboard.compass
   const [energy, setEnergy] = React.useState(dailyEnergy)
   const [effectiveDate, setEffectiveDate] = React.useState(
     () => dateStr || getBrowserToday()
@@ -121,18 +111,14 @@ export function HabitList({
     })
   }, [savedItems])
 
-  const todayCircleRef = React.useRef<HTMLDivElement>(null)
+  const listContainerRef = React.useRef<HTMLDivElement>(null)
   const habitSectionRef = React.useRef<HTMLElement>(null)
   const recordTriggerRef = React.useRef<HTMLElement | null>(null)
   const categoryTriggerRef = React.useRef<HTMLButtonElement | null>(null)
   const refreshRequestRef = React.useRef<AbortController | null>(null)
   const refreshSequenceRef = React.useRef(0)
   const latestRefreshPromiseRef = React.useRef<Promise<boolean> | null>(null)
-  const { launchOrb, OrbLayer } = useOrbFlight(todayCircleRef)
-  const [pendingLandIds, setPendingLandIds] = React.useState<Set<string>>(
-    () => new Set()
-  )
-  const hasInteractedRef = React.useRef(false)
+  const queuedRefreshRef = React.useRef<number | null>(null)
 
   const fetchCategories = React.useCallback(async () => {
     try {
@@ -211,6 +197,16 @@ export function HabitList({
     return publicPromise
   }, [setItems])
 
+  const refreshAfterSave = React.useCallback(() => {
+    if (queuedRefreshRef.current !== null) {
+      window.clearTimeout(queuedRefreshRef.current)
+    }
+    queuedRefreshRef.current = window.setTimeout(() => {
+      queuedRefreshRef.current = null
+      void refreshItems()
+    }, 275)
+  }, [refreshItems])
+
   React.useEffect(() => {
     if (!dateStr) return
     setEffectiveDate(dateStr)
@@ -232,6 +228,10 @@ export function HabitList({
       document.removeEventListener("visibilitychange", handleVisibilityChange)
       window.clearInterval(interval)
       refreshRequestRef.current?.abort()
+      if (queuedRefreshRef.current !== null) {
+        window.clearTimeout(queuedRefreshRef.current)
+        queuedRefreshRef.current = null
+      }
     }
   }, [refreshItems])
 
@@ -267,7 +267,6 @@ export function HabitList({
   const isLowEnergyMode = energy === "LOW" || energy === "REST"
   const {
     hasHabits,
-    checkedHabits,
     activeHabits,
     pendingTodos,
     completedTodos,
@@ -354,23 +353,6 @@ export function HabitList({
           hidden: categoryHiddenCount + hiddenHabitsCount,
         })
 
-  const routines = React.useMemo(
-    () =>
-      items.filter(
-        (item) =>
-          (item.type === "HABIT" || item.type === "QUIT_HABIT") &&
-          isHabitInTodayFocus(item)
-      ),
-    [items]
-  )
-
-  const flipOrderKey = React.useMemo(
-    () => activeHabits.map((item) => item.id).join(","),
-    [activeHabits]
-  )
-  const { containerRef: listContainerRef, capturePositions } =
-    useFlipList(flipOrderKey)
-
   const getRecordReturnFocus = () => {
     const originalTrigger = recordTriggerRef.current
     if (originalTrigger?.isConnected && !originalTrigger.matches(":disabled")) {
@@ -391,86 +373,6 @@ export function HabitList({
     )
   }
 
-  const shouldCelebrate =
-    routines.length > 0 &&
-    routines.every(isHabitCompleteForToday) &&
-    pendingIds.size === 0 &&
-    pendingLandIds.size === 0
-
-  const [isCelebrationFused, setIsCelebrationFused] = React.useState<boolean>(
-    () => shouldCelebrate
-  )
-
-  React.useEffect(() => {
-    if (!shouldCelebrate) {
-      setIsCelebrationFused(false)
-      return
-    }
-    const reduced =
-      typeof window === "undefined" ||
-      !window.matchMedia ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    if (!hasInteractedRef.current || reduced) {
-      setIsCelebrationFused(true)
-      return
-    }
-    const timer = window.setTimeout(() => {
-      setIsCelebrationFused(true)
-    }, 240)
-    return () => window.clearTimeout(timer)
-  }, [shouldCelebrate])
-
-  const handleCheckInLaunch = React.useCallback(
-    (itemId: string, sourceEl: HTMLElement | null, iconKey: IconKeys) => {
-      hasInteractedRef.current = true
-      capturePositions()
-
-      let willFly = false
-      setPendingLandIds((prev) => {
-        const next = new Set(prev)
-        next.add(itemId)
-        return next
-      })
-
-      willFly = launchOrb({
-        sourceEl,
-        iconKey,
-        onLand: () => {
-          setPendingLandIds((prev) => {
-            if (!prev.has(itemId)) return prev
-            const next = new Set(prev)
-            next.delete(itemId)
-            return next
-          })
-        },
-      })
-
-      if (!willFly) {
-        setPendingLandIds((prev) => {
-          if (!prev.has(itemId)) return prev
-          const next = new Set(prev)
-          next.delete(itemId)
-          return next
-        })
-      }
-    },
-    [capturePositions, launchOrb]
-  )
-
-  const handleCheckInUndo = React.useCallback(
-    (itemId: string) => {
-      hasInteractedRef.current = true
-      capturePositions()
-      setPendingLandIds((prev) => {
-        if (!prev.has(itemId)) return prev
-        const next = new Set(prev)
-        next.delete(itemId)
-        return next
-      })
-    },
-    [capturePositions]
-  )
-
   const migration = useLocalMigration({
     userEmail,
     onSuccess: refreshItems,
@@ -484,8 +386,6 @@ export function HabitList({
 
   return (
     <div className="space-y-5">
-      {OrbLayer}
-
       {migration.isEligible && (
         <LocalMigrationBanner
           count={migration.pendingCount}
@@ -495,22 +395,23 @@ export function HabitList({
         />
       )}
 
-      {/* Unified Today Focus Card */}
-      <div className="space-y-3 rounded-2xl border border-border/50 bg-card p-4 shadow-[0_2px_20px_-4px_rgba(15,23,42,0.07),0_1px_3px_rgba(15,23,42,0.04)] dark:border-border/80 dark:shadow-none sm:space-y-4 sm:rounded-3xl sm:p-6">
+      <div className="space-y-3">
         <TodayCompassCard
           embedded
           items={items}
           dailyEnergy={energy}
           dateStr={effectiveDate}
-          onEnergyChange={(next) => {
-            hasInteractedRef.current = true
-            setEnergy(next)
-          }}
+          onEnergyChange={setEnergy}
           initialNote={dailyEnergyNote}
           streakBeforeToday={currentStreakBeforeToday}
-          pendingLandIds={pendingLandIds}
-          isCelebrationFused={isCelebrationFused}
-          todayCircleRef={todayCircleRef}
+          categories={categories}
+          selectedCategory={selectedCategory}
+          onSelectCategory={setSelectedCategory}
+          onOpenCategories={(trigger) => {
+            categoryTriggerRef.current = trigger
+            setCategoryModalMounted(true)
+            setCategoryModalOpen(true)
+          }}
         />
 
         <LowEnergyBanner
@@ -520,16 +421,6 @@ export function HabitList({
           onToggleShowAll={() => setShowAllEnergy((value) => !value)}
         />
 
-        <CategoryFilterToolbar
-          categories={categories}
-          selectedCategory={selectedCategory}
-          onSelectCategory={setSelectedCategory}
-          onOpenManager={(trigger) => {
-            categoryTriggerRef.current = trigger
-            setCategoryModalMounted(true)
-            setCategoryModalOpen(true)
-          }}
-        />
         <p
           role="status"
           aria-live="polite"
@@ -543,7 +434,7 @@ export function HabitList({
           ref={habitSectionRef}
           tabIndex={-1}
           aria-label={secDict.habitsTitle}
-          className="border-t border-border/50 pt-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {activeHabits.length === 0 ? (
             <div className="rounded-2xl border border-dashed py-8 text-center text-xs text-muted-foreground">
@@ -571,41 +462,31 @@ export function HabitList({
               </Link>
             </div>
           ) : (
-            <div ref={listContainerRef} className="habit-row-list space-y-1">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-2 pb-1">
-                <h2 className="text-ui-section font-semibold text-foreground">
-                  {secDict.habitsTitle}
-                </h2>
-                <span
-                  className={cn(
-                    "text-ui-meta tabular-nums text-muted-foreground",
-                    checkedHabits.length === 0 && "invisible"
-                  )}
-                  aria-live="polite"
-                >
-                  {format(compassDict.doneSectionTitle, {
-                    count: checkedHabits.length,
-                  })}
-                </span>
+            <>
+              <h2 className="mb-2 text-ui-section font-semibold text-foreground">
+                {secDict.habitsTitle}
+              </h2>
+              <div
+                ref={listContainerRef}
+                className="habit-row-list divide-y divide-border/70 rounded-xl border border-border/80 bg-card"
+              >
+                {activeHabits.map((item) => (
+                  <HabitItem
+                    key={item.id}
+                    flipId={item.id}
+                    item={item}
+                    isLowEnergyMode={isLowEnergyMode}
+                    onOpenRecord={handleOpenRecord}
+                    onRefresh={refreshItems}
+                    onSaveRefresh={refreshAfterSave}
+                    onMutate={stableMutateItem}
+                    getRemoveFocusFallback={() => habitSectionRef.current}
+                    isPending={pendingIds.has(item.id)}
+                    dateStr={effectiveDate}
+                  />
+                ))}
               </div>
-
-              {activeHabits.map((item) => (
-                <HabitItem
-                  key={item.id}
-                  flipId={item.id}
-                  item={item}
-                  isLowEnergyMode={isLowEnergyMode}
-                  onOpenRecord={handleOpenRecord}
-                  onRefresh={refreshItems}
-                  onMutate={stableMutateItem}
-                  onCheckInLaunch={handleCheckInLaunch}
-                  onCheckInUndo={handleCheckInUndo}
-                  getRemoveFocusFallback={() => habitSectionRef.current}
-                  isPending={pendingIds.has(item.id)}
-                  dateStr={effectiveDate}
-                />
-              ))}
-            </div>
+            </>
           )}
         </section>
       </div>
@@ -621,7 +502,7 @@ export function HabitList({
             </h2>
           </div>
 
-          <div className="habit-row-list rounded-2xl border border-border/50 bg-card px-2.5 py-1.5 shadow-[0_1px_12px_-4px_rgba(15,23,42,0.05)] dark:border-border/80 dark:shadow-none sm:rounded-3xl sm:px-3 sm:py-2">
+          <div className="habit-row-list divide-y divide-border/70 rounded-xl border border-border/80 bg-card">
             {pendingTodos.map((item) => (
               <HabitItem
                 key={item.id}
@@ -659,6 +540,8 @@ export function HabitList({
           onOpenChange={setRecordModalOpen}
           getReturnFocus={getRecordReturnFocus}
           onSuccess={refreshItems}
+          onSaveRefresh={refreshAfterSave}
+          saveNewAmountsInBackground
           onMutate={mutateItem}
           dateStr={effectiveDate}
         />

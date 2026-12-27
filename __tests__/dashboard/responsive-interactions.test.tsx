@@ -101,6 +101,7 @@ it("changes energy and filtering together before the request finishes, and rolls
       dateStr="2026-10-20"
     />
   )
+  fireEvent.click(screen.getByRole("button", { name: "筛选" }))
   fireEvent.click(screen.getByRole("button", { name: "微行动" }))
   expect(screen.getByRole("button", { name: "微行动" })).toHaveAttribute(
     "aria-pressed",
@@ -120,7 +121,7 @@ it("changes energy and filtering together before the request finishes, and rolls
   expect(global.fetch).toHaveBeenCalledTimes(1)
 })
 
-it("syncs refreshed items and calculates the week from the calendar date", () => {
+it("syncs refreshed items and uses the dashboard calendar date", () => {
   const { rerender } = render(
     <HabitList initialItems={[]} dailyEnergy="NORMAL" dateStr="2026-10-20" />
   )
@@ -132,7 +133,7 @@ it("syncs refreshed items and calculates the week from the calendar date", () =>
     />
   )
   expect(screen.getByText(todo.title)).toBeInTheDocument()
-  expect(screen.getByText("本周还剩 5 天")).toBeInTheDocument()
+  expect(screen.getByText(/10月20日/)).toBeInTheDocument()
 })
 
 it("saves energy without a second network request", async () => {
@@ -146,6 +147,7 @@ it("saves energy without a second network request", async () => {
       onEnergyChange={onChange}
     />
   )
+  fireEvent.click(screen.getByRole("button", { name: "筛选" }))
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name: "微行动" }))
   })
@@ -250,7 +252,10 @@ it("announces both category-hidden and energy-hidden items without a negative co
     />
   )
 
-  fireEvent.click(screen.getByRole("button", { name: "学习与输入" }))
+  fireEvent.click(screen.getByRole("button", { name: "筛选" }))
+  fireEvent.change(screen.getByRole("combobox"), {
+    target: { value: "学习与输入" },
+  })
 
   expect(screen.getByRole("status")).toHaveTextContent(
     "分类“学习与输入”：当前显示 1 项；另有 2 项已收起。"

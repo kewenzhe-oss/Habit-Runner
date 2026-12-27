@@ -97,8 +97,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "white" },
-    { media: "(prefers-color-scheme: dark)", color: "black" },
+    { media: "(prefers-color-scheme: light)", color: "#f6f3ee" },
+    { media: "(prefers-color-scheme: dark)", color: "#181511" },
   ],
 }
 
@@ -139,7 +139,11 @@ export default function RootLayout({ children }: RootLayoutProps) {
       </head>
       <body className={cn("antialiased", inter.variable)}>
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
-          <NextTopLoader color="#16A34A" height={2.5} showSpinner={false} />
+          <NextTopLoader
+            color="hsl(var(--state-complete))"
+            height={2.5}
+            showSpinner={false}
+          />
           <div className="flex min-h-screen flex-col bg-background">
             {children}
           </div>

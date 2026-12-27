@@ -3,21 +3,31 @@
 import * as React from "react"
 import { EnergyLevel, TodayItemDTO } from "@/types"
 
+import { categoryLabel } from "@/lib/category-label"
 import {
   isHabitCompleteForToday,
   isHabitInTodayFocus,
   isHabitRecordedForToday,
-  isTodoCompleted,
+  isProvisionalCheckIn,
 } from "@/lib/domain/dashboard"
-import { calendarDayOfWeek, getBrowserToday } from "@/lib/domain/date"
+import { getBrowserToday } from "@/lib/domain/date"
 import { sortWithinStatusGroup } from "@/lib/domain/item-order"
 import { triggerHaptic } from "@/lib/haptics"
-import { formatLocalizedDate, formatLocalizedDays, useI18n } from "@/lib/i18n"
+import { formatLocalizedDate, useI18n } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
-import { Card } from "@/components/ui/card"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
 import { toast } from "@/components/ui/use-toast"
 import { Icons } from "@/components/icons"
 
+import {
+  CategoryFilterToolbar,
+  type DashboardCategoryOption,
+} from "./habit-list-sections"
+import { StreakFlame } from "./streak-flame"
 import { WeeklyProgressStrip } from "./weekly-progress-strip"
 
 interface TodayCompassCardProps {
@@ -27,10 +37,11 @@ interface TodayCompassCardProps {
   initialNote?: string | null
   onEnergyChange?: (energy: EnergyLevel | null) => void
   embedded?: boolean
+  categories?: DashboardCategoryOption[]
+  selectedCategory?: string
+  onSelectCategory?: (name: string) => void
+  onOpenCategories?: (trigger: HTMLButtonElement) => void
   streakBeforeToday?: number
-  pendingLandIds?: Set<string>
-  isCelebrationFused?: boolean
-  todayCircleRef?: React.Ref<HTMLDivElement>
 }
 
 export function TodayCompassCard({
@@ -40,10 +51,11 @@ export function TodayCompassCard({
   initialNote,
   onEnergyChange,
   embedded = false,
+  categories = [],
+  selectedCategory = "ALL",
+  onSelectCategory,
+  onOpenCategories,
   streakBeforeToday = 0,
-  pendingLandIds,
-  isCelebrationFused,
-  todayCircleRef,
 }: TodayCompassCardProps) {
   const { dict, format, locale } = useI18n()
   const compassDict = dict.dashboard.compass
@@ -53,6 +65,9 @@ export function TodayCompassCard({
     dailyEnergy ?? null
   )
   const [isSavingEnergy, setIsSavingEnergy] = React.useState(false)
+  const [filterOpen, setFilterOpen] = React.useState(false)
+  const filterTrigger = React.useRef<HTMLButtonElement>(null)
+  const openingCategoryManager = React.useRef(false)
 
   React.useEffect(() => {
     setEnergy(dailyEnergy ?? null)
@@ -106,20 +121,10 @@ export function TodayCompassCard({
 
   const restHabits = habitItems.filter((i) => i.todayCheckIn?.status === "REST")
   const checkedInHabitsCount = habitItems.filter(isHabitRecordedForToday).length
-  const visibleCheckedCount = habitItems.filter(
-    (item) => isHabitRecordedForToday(item) && !pendingLandIds?.has(item.id)
-  ).length
+  const rhythmCount = habitItems.filter(isHabitCompleteForToday).length
   const pendingHabitsCount = totalHabitsCount - checkedInHabitsCount
 
-  const pendingTodos = items.filter(
-    (i) => i.type === "TODO" && !isTodoCompleted(i)
-  )
-  const pendingTodosCount = pendingTodos.length
-
   const effectiveDate = dateStr || getBrowserToday()
-  const rawDow = calendarDayOfWeek(effectiveDate)
-  const isoDow = ((rawDow + 6) % 7) + 1
-  const daysLeftInWeek = Math.max(0, 7 - isoDow)
 
   // Determine State: REST | COMPLETED | IN_PROGRESS | EMPTY
   let state: "REST" | "COMPLETED" | "IN_PROGRESS" | "EMPTY" = "IN_PROGRESS"
@@ -140,20 +145,23 @@ export function TodayCompassCard({
   }
 
   const rhythmCompleted =
-    totalHabitsCount > 0 && habitItems.every(isHabitCompleteForToday)
+    totalHabitsCount > 0 && rhythmCount === totalHabitsCount
   const effectiveFused =
-    rhythmCompleted && (isCelebrationFused ?? !pendingLandIds?.size)
+    rhythmCompleted && !habitItems.some(isProvisionalCheckIn)
 
   const displayedStreak = streakBeforeToday + (effectiveFused ? 1 : 0)
+  const rhythmFill = totalHabitsCount ? rhythmCount / totalHabitsCount : 0
 
   const headerTitle =
     state === "EMPTY"
       ? compassDict.titleEmpty
       : state === "REST"
         ? compassDict.restTitle
-        : state === "COMPLETED" && visibleCheckedCount === totalHabitsCount
+        : state === "COMPLETED"
           ? rhythmCompleted
-            ? compassDict.allDoneTitle
+            ? effectiveFused
+              ? compassDict.allDoneTitle
+              : compassDict.todayTitle
             : compassDict.titleCompleted
           : compassDict.todayTitle
 
@@ -171,7 +179,7 @@ export function TodayCompassCard({
   const progressRatioLabel =
     totalHabitsCount > 0
       ? format(compassDict.doneRatio, {
-          checked: visibleCheckedCount,
+          checked: checkedInHabitsCount,
           total: totalHabitsCount,
         })
       : compassDict.badgeEmpty
@@ -184,170 +192,185 @@ export function TodayCompassCard({
       : progressRatioLabel
   const Heading = embedded ? "h1" : "h2"
 
-  const weekCountdownLabel =
-    daysLeftInWeek > 0
-      ? format(compassDict.daysLeft, { count: daysLeftInWeek })
-      : compassDict.lastDay
-
-  const content = (
-    <div
-      data-completion-state={state.toLowerCase()}
-      className="relative space-y-3 [container:today-compass/inline-size] sm:space-y-4"
-    >
-      {/* Top Header: Today / All done + Date/Progress + Streak */}
-      <div className="space-y-1">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <Heading className="text-ui-title font-semibold text-foreground sm:text-ui-page sm:tracking-tight">
-            {headerTitle}
-          </Heading>
-          {(totalHabitsCount > 0 || displayedStreak > 0) && (
-            <div className="inline-flex flex-wrap items-baseline gap-x-1.5">
-              {effectiveFused ? (
-                <Icons.fireFill
-                  aria-hidden="true"
-                  className="animate-flame-ignite h-4 w-4 self-center text-orange-500"
-                />
-              ) : (
-                <Icons.fire
-                  aria-hidden="true"
-                  className="h-4 w-4 self-center text-muted-foreground/70"
-                />
-              )}
-              <span className="text-ui-section font-semibold tabular-nums text-foreground">
-                {formatLocalizedDays(displayedStreak, locale)}
-              </span>
-              <span className="text-ui-meta text-muted-foreground">
-                {compassDict.streakUnit}
-              </span>
-            </div>
-          )}
-        </div>
-        <p className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-ui-meta tabular-nums text-muted-foreground">
-          <span>{formattedTodayLabel}</span>
-          {/* Reserve the width of the full count before the last save. */}
-          <span
-            className="inline-grid min-w-0 after:invisible after:col-start-1 after:row-start-1 after:content-[attr(data-full-count)]"
-            data-full-count={fullProgressLabel}
-          >
-            <span aria-live="polite" className="col-start-1 row-start-1">
-              {progressRatioLabel}
-            </span>
-          </span>
-        </p>
-      </div>
-
-      {/* 7-Day Weekly Strip with segmented Today circle */}
-      <WeeklyProgressStrip
-        habitItems={stripHabits}
-        dateStr={effectiveDate}
-        pendingLandIds={pendingLandIds}
-        isCelebrationFused={effectiveFused}
-        isRestDay={state === "REST"}
-        todayCircleRef={todayCircleRef}
-      />
-
-      {/* Semantic progressbar hairline */}
-      {totalHabitsCount > 0 && (
-        <div
-          role="progressbar"
-          aria-label={compassDict.progressLabel}
-          aria-valuemin={0}
-          aria-valuemax={totalHabitsCount}
-          aria-valuenow={visibleCheckedCount}
-          aria-valuetext={progressRatioLabel}
-          className="h-0.5 overflow-hidden rounded-full bg-border/40"
-        >
-          <div
-            className={cn(
-              "h-full rounded-full transition-[width] duration-300 ease-out motion-reduce:transition-none",
-              state === "REST"
-                ? "bg-violet-600 dark:bg-violet-400"
-                : "bg-[#16A34A] dark:bg-emerald-400"
-            )}
-            style={{
-              width: `${(visibleCheckedCount / totalHabitsCount) * 100}%`,
-            }}
-          />
-        </div>
-      )}
-
-      <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
-        <span>{weekCountdownLabel}</span>
-        {pendingTodosCount > 0 && (
-          <span>
-            {format(compassDict.secondaryTodo, {
-              count: pendingTodosCount,
-              s: pendingTodosCount > 1 ? "s" : "",
-            })}
-          </span>
-        )}
-      </div>
-
-      {/* Compact 4-pill Energy Segmented Control */}
-      <div className="space-y-1.5">
-        <div className="flex min-h-4 items-center justify-between gap-2">
-          <span
-            id="today-energy-label"
-            className="text-xs font-medium text-muted-foreground"
-          >
-            {dict.dashboard.energySelector.title}
-          </span>
-          {isSavingEnergy && (
-            <span
-              role="status"
-              className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
-            >
-              <Icons.spinner
-                aria-hidden="true"
-                className="h-3 w-3 animate-spin"
-              />
-              {dict.dashboard.energySelector.saving}
-            </span>
-          )}
-        </div>
-        <div
-          role="group"
-          aria-labelledby="today-energy-label"
-          className="today-energy-options grid gap-1 rounded-xl bg-muted/60 p-1"
-        >
-          {(["HIGH", "NORMAL", "LOW", "REST"] as EnergyLevel[]).map((level) => (
-            <button
-              key={level}
-              type="button"
-              aria-pressed={energy === level}
-              disabled={isSavingEnergy}
-              onClick={() => saveEnergy(level)}
-              className={cn(
-                "min-h-11 min-w-0 rounded-lg px-1 py-2 text-ui-meta font-medium transition-colors [overflow-wrap:anywhere] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
-                energy === level
-                  ? "bg-card text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {
-                dict.common.energy[
-                  level.toLowerCase() as "high" | "normal" | "low" | "rest"
-                ]
-              }
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
-  )
-
-  if (embedded) {
-    return content
-  }
+  const filterLabel =
+    selectedCategory !== "ALL"
+      ? categoryLabel(
+          categories.find((category) => category.name === selectedCategory) ?? {
+            name: selectedCategory,
+          },
+          locale
+        )
+      : dict.dashboard.actions.filter
 
   return (
-    <Card
-      className={cn(
-        "relative rounded-3xl border-border/60 bg-card p-5 shadow-[0_2px_20px_-4px_rgba(15,23,42,0.07),0_1px_3px_rgba(15,23,42,0.04)] dark:border-border/80 dark:shadow-none sm:p-6",
-        state === "COMPLETED" && "border-emerald-500/30"
+    <div data-completion-state={state.toLowerCase()}>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div className="min-w-0">
+          <p className="text-ui-meta text-muted-foreground">
+            {formattedTodayLabel}
+          </p>
+          <Heading className="text-ui-page font-semibold text-foreground">
+            {headerTitle}
+          </Heading>
+        </div>
+        <Popover open={filterOpen} onOpenChange={setFilterOpen}>
+          <PopoverTrigger asChild>
+            <button
+              ref={filterTrigger}
+              type="button"
+              className="inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded-md px-1.5 text-ui-meta font-medium text-muted-foreground hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label={
+                selectedCategory === "ALL"
+                  ? undefined
+                  : `${dict.dashboard.actions.filter}: ${filterLabel}`
+              }
+            >
+              <span className="truncate">{filterLabel}</span>
+              <Icons.mixer
+                aria-hidden="true"
+                className="size-4 shrink-0 text-muted-foreground"
+              />
+            </button>
+          </PopoverTrigger>
+          <PopoverContent
+            aria-label={dict.dashboard.actions.filter}
+            align="end"
+            className="w-[min(20rem,calc(100vw-1.5rem))] space-y-3 rounded-xl"
+            onCloseAutoFocus={(event) => {
+              if (openingCategoryManager.current) {
+                event.preventDefault()
+                openingCategoryManager.current = false
+              }
+            }}
+          >
+            {onSelectCategory && (
+              <CategoryFilterToolbar
+                categories={categories}
+                selectedCategory={selectedCategory}
+                onSelectCategory={(name) => {
+                  onSelectCategory(name)
+                  setFilterOpen(false)
+                }}
+                onOpenManager={() => {
+                  if (!filterTrigger.current || !onOpenCategories) return
+                  openingCategoryManager.current = true
+                  setFilterOpen(false)
+                  onOpenCategories(filterTrigger.current)
+                }}
+              />
+            )}
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center justify-between gap-x-2">
+                <span
+                  id="today-energy-label"
+                  className="text-ui-meta font-medium text-muted-foreground"
+                >
+                  {dict.dashboard.energySelector.title}
+                </span>
+                {isSavingEnergy && (
+                  <span
+                    role="status"
+                    className="text-ui-meta text-muted-foreground"
+                  >
+                    {dict.dashboard.energySelector.saving}
+                  </span>
+                )}
+              </div>
+              <div
+                role="group"
+                aria-labelledby="today-energy-label"
+                className="grid grid-cols-2 gap-1 rounded-lg bg-muted/60 p-1"
+              >
+                {(["HIGH", "NORMAL", "LOW", "REST"] as const).map((level) => (
+                  <button
+                    key={level}
+                    type="button"
+                    aria-pressed={energy === level}
+                    disabled={isSavingEnergy}
+                    onClick={() => saveEnergy(level)}
+                    className={cn(
+                      "min-h-11 rounded-md px-2 text-ui-meta font-medium [overflow-wrap:anywhere] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
+                      energy === level
+                        ? "bg-card text-foreground"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    {
+                      dict.common.energy[
+                        level.toLowerCase() as Lowercase<EnergyLevel>
+                      ]
+                    }
+                  </button>
+                ))}
+              </div>
+            </div>
+          </PopoverContent>
+        </Popover>
+      </div>
+
+      {totalHabitsCount > 0 && (
+        <div
+          data-today-rhythm=""
+          className={cn(
+            "mt-3 rounded-2xl border px-3 py-2.5 transition-colors duration-200 motion-reduce:transition-none sm:px-4",
+            state === "COMPLETED"
+              ? "border-state-complete/25 bg-state-complete/5"
+              : state === "REST"
+                ? "border-state-rest/25 bg-state-rest/5"
+                : "border-border/70 bg-card"
+          )}
+        >
+          <div className="flex items-center gap-2.5 sm:gap-4">
+            <StreakFlame
+              days={displayedStreak}
+              fill={rhythmFill}
+              fused={effectiveFused}
+              rest={state === "REST"}
+            />
+            <WeeklyProgressStrip
+              habitItems={stripHabits}
+              dateStr={effectiveDate}
+              isCelebrationFused={effectiveFused}
+              isRestDay={state === "REST"}
+              className="min-w-0 flex-1"
+            />
+          </div>
+
+          <div className="mt-1 flex min-w-0 items-center gap-3">
+            <div
+              role="progressbar"
+              aria-label={compassDict.progressLabel}
+              aria-valuemin={0}
+              aria-valuemax={totalHabitsCount}
+              aria-valuenow={checkedInHabitsCount}
+              aria-valuetext={progressRatioLabel}
+              className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-muted"
+            >
+              <div
+                className={cn(
+                  "h-full origin-left rounded-full transition-transform duration-150 motion-reduce:transition-none",
+                  state === "REST" ? "bg-state-rest" : "bg-state-complete-solid"
+                )}
+                style={{
+                  transform: `scaleX(${checkedInHabitsCount / totalHabitsCount})`,
+                }}
+              />
+            </div>
+            <span
+              data-full-count={fullProgressLabel}
+              className="inline-grid shrink-0 text-ui-meta tabular-nums text-muted-foreground after:invisible after:col-start-1 after:row-start-1 after:content-[attr(data-full-count)]"
+            >
+              <span
+                aria-live="polite"
+                aria-atomic="true"
+                className="col-start-1 row-start-1"
+              >
+                {progressRatioLabel}
+              </span>
+            </span>
+          </div>
+        </div>
       )}
-    >
-      {content}
-    </Card>
+    </div>
   )
 }

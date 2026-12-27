@@ -7,7 +7,6 @@ import { EnergyLevel, TodayItemDTO } from "@/types"
 import { categoryLabel } from "@/lib/category-label"
 import {
   isHabitInTodayFocus,
-  isHabitRecordedForToday,
   isTodoCompleted,
   type MutateDashboardItem,
 } from "@/lib/domain/dashboard"
@@ -63,10 +62,6 @@ export function partitionDashboardItems(
   const allHabits = sortWithinStatusGroup(
     energyFiltered.filter((i) => i.type === "HABIT" || i.type === "QUIT_HABIT")
   )
-  const pendingHabits = allHabits.filter(
-    (item) => !isHabitRecordedForToday(item)
-  )
-  const checkedHabits = allHabits.filter(isHabitRecordedForToday)
   // Keep routines in one stable order. Moving a row to a completed section
   // during a save causes the restored dialog focus to scroll the page and
   // breaks the user's spatial context.
@@ -108,8 +103,6 @@ export function partitionDashboardItems(
 
   return {
     hasHabits,
-    pendingHabits,
-    checkedHabits,
     activeHabits,
     pendingTodos,
     completedTodos,
@@ -175,62 +168,35 @@ export function CategoryFilterToolbar({
   categories: DashboardCategoryOption[]
   selectedCategory: string
   onSelectCategory: (name: string) => void
-  onOpenManager: (trigger: HTMLButtonElement) => void
+  onOpenManager: () => void
 }) {
   const { dict, locale } = useI18n()
   if (categories.length === 0) return null
 
   return (
-    <div className="flex min-w-0 items-center gap-2">
-      <div
-        role="group"
-        aria-label={dict.dashboard.categories.allCategories}
-        className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-1 [scrollbar-width:thin]"
-      >
-        <button
-          type="button"
-          onClick={() => onSelectCategory("ALL")}
-          aria-pressed={selectedCategory === "ALL"}
-          className={cn(
-            "min-h-11 shrink-0 whitespace-nowrap rounded-full border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-            selectedCategory === "ALL"
-              ? "border-foreground bg-foreground text-background"
-              : "border-border text-muted-foreground hover:bg-muted"
-          )}
+    <div className="space-y-1">
+      <label className="grid gap-1 text-ui-meta font-medium text-muted-foreground">
+        {dict.dashboard.categories.allCategories}
+        <select
+          value={selectedCategory}
+          onChange={(event) => onSelectCategory(event.currentTarget.value)}
+          className="min-h-11 min-w-0 rounded-md border border-input bg-background px-2 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          {dict.dashboard.categories.allCategories}
-        </button>
-        {categories.map((cat) => (
-          <button
-            key={cat.id}
-            type="button"
-            onClick={() => onSelectCategory(cat.name)}
-            aria-pressed={selectedCategory === cat.name}
-            className={cn(
-              "flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-              selectedCategory === cat.name
-                ? "border-foreground bg-foreground text-background"
-                : "border-border text-muted-foreground hover:bg-muted"
-            )}
-          >
-            {cat.colorCode && (
-              <span
-                className="h-1.5 w-1.5 rounded-full"
-                style={{ backgroundColor: cat.colorCode }}
-              />
-            )}
-            <span>{categoryLabel(cat, locale)}</span>
-          </button>
-        ))}
-      </div>
+          <option value="ALL">{dict.dashboard.categories.allCategories}</option>
+          {categories.map((category) => (
+            <option key={category.id} value={category.name}>
+              {categoryLabel(category, locale)}
+            </option>
+          ))}
+        </select>
+      </label>
       <button
         type="button"
-        onClick={(event) => onOpenManager(event.currentTarget)}
+        onClick={onOpenManager}
         aria-haspopup="dialog"
-        aria-label={dict.dashboard.actions.manageCategories}
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+        className="min-h-11 rounded-md px-1 text-ui-meta font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <Icons.settings className="h-4 w-4" />
+        {dict.dashboard.actions.manageCategories}
       </button>
     </div>
   )
@@ -300,7 +266,7 @@ export function CompletedTodosSection({
 
       {completedTodosOpen && (
         <div className="space-y-2">
-          <div className="habit-row-list rounded-xl border border-border/30 bg-card px-4">
+          <div className="habit-row-list divide-y divide-border/70 rounded-xl border border-border/80 bg-card">
             {visibleCompletedTodos.map((item) => (
               <HabitItem
                 key={item.id}

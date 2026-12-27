@@ -6,7 +6,6 @@ import { fetchWithNetworkRetry } from "@/lib/api/fetch"
 import { categoryLabel } from "@/lib/category-label"
 import { useI18n } from "@/lib/i18n"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import {
   Dialog,
   DialogContent,
@@ -60,6 +59,20 @@ export function CategoryManagerModal({
     name: string
   } | null>(null)
   const [isLoading, setIsLoading] = React.useState(false)
+  const deleteTrigger = React.useRef<HTMLButtonElement | null>(null)
+  const cancelDelete = React.useRef<HTMLButtonElement>(null)
+  const categoryInput = React.useRef<HTMLInputElement>(null)
+
+  React.useEffect(() => {
+    if (deletingTarget) cancelDelete.current?.focus({ preventScroll: true })
+  }, [deletingTarget])
+
+  const cancelCategoryDelete = () => {
+    setDeletingTarget(null)
+    window.requestAnimationFrame(() => {
+      deleteTrigger.current?.focus({ preventScroll: true })
+    })
+  }
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -146,6 +159,9 @@ export function CategoryManagerModal({
       setDeletingTarget(null)
       toast({ title: dict.dashboard.categories.deleteSuccess })
       onRefresh()
+      window.requestAnimationFrame(() => {
+        categoryInput.current?.focus({ preventScroll: true })
+      })
     } catch (err: any) {
       toast({
         title: dict.common.notifications.deleteFailed,
@@ -158,213 +174,237 @@ export function CategoryManagerModal({
   }
 
   return (
-    <>
-      <Dialog
-        open={open}
-        onOpenChange={(nextOpen) => {
-          if (!nextOpen && isLoading) return
-          onOpenChange(nextOpen)
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen && isLoading) return
+        if (!nextOpen) setDeletingTarget(null)
+        onOpenChange(nextOpen)
+      }}
+    >
+      <DialogContent
+        getReturnFocus={getReturnFocus}
+        closeDisabled={isLoading}
+        overlayClassName="data-[state=closed]:!animate-none"
+        onEscapeKeyDown={(event) => {
+          if (!deletingTarget) return
+          event.preventDefault()
+          if (!isLoading) cancelCategoryDelete()
         }}
+        className="bottom-0 top-auto flex max-h-[calc(100dvh-1rem)] w-full translate-y-0 flex-col overflow-hidden rounded-b-none rounded-t-2xl pb-[calc(1rem+env(safe-area-inset-bottom))] data-[state=closed]:!animate-none data-[state=open]:!animate-none sm:bottom-auto sm:top-1/2 sm:w-[calc(100%-1rem)] sm:max-w-[420px] sm:-translate-y-1/2 sm:rounded-2xl sm:pb-6"
       >
-        <DialogContent
-          getReturnFocus={getReturnFocus}
-          closeDisabled={isLoading}
-          className="bottom-0 top-auto flex max-h-[calc(100dvh-1rem)] w-full translate-y-0 flex-col overflow-hidden rounded-b-none rounded-t-2xl pb-[calc(1rem+env(safe-area-inset-bottom))] sm:bottom-auto sm:top-1/2 sm:w-[calc(100%-1rem)] sm:max-w-[420px] sm:-translate-y-1/2 sm:rounded-2xl sm:pb-6"
-        >
-          <DialogHeader>
-            <DialogTitle>{dict.dashboard.categories.modalTitle}</DialogTitle>
-            <DialogDescription>
-              {dict.dashboard.categories.modalDescription}
-            </DialogDescription>
-          </DialogHeader>
+        {deletingTarget ? (
+          <>
+            <DialogHeader>
+              <DialogTitle>
+                {format(dict.dashboard.categories.deleteConfirmPrompt, {
+                  name: deletingTarget.name,
+                })}
+              </DialogTitle>
+            </DialogHeader>
+            <DialogFooter>
+              <Button
+                ref={cancelDelete}
+                variant="outline"
+                disabled={isLoading}
+                onClick={cancelCategoryDelete}
+              >
+                {dict.common.actions.cancel}
+              </Button>
+              <Button
+                variant="destructive"
+                disabled={isLoading}
+                onClick={handleConfirmDelete}
+              >
+                {isLoading
+                  ? dict.common.status.saving
+                  : dict.common.actions.delete}
+              </Button>
+            </DialogFooter>
+          </>
+        ) : (
+          <>
+            <DialogHeader>
+              <DialogTitle>{dict.dashboard.categories.modalTitle}</DialogTitle>
+              <DialogDescription>
+                {dict.dashboard.categories.modalDescription}
+              </DialogDescription>
+            </DialogHeader>
 
-          <div className="space-y-4 py-2">
-            {/* New Category Input */}
-            <form onSubmit={handleCreate} className="space-y-2">
-              <div className="flex gap-2">
-                <label htmlFor="new-category-input" className="sr-only">
-                  {dict.dashboard.categories.addPlaceholder}
-                </label>
-                <Input
-                  id="new-category-input"
-                  value={newCatName}
-                  onChange={(e) => setNewCatName(e.target.value)}
-                  placeholder={dict.dashboard.categories.addPlaceholder}
-                  className="min-h-11 min-w-0 flex-1 text-base sm:text-sm"
-                />
-                <Button
-                  type="submit"
-                  size="sm"
-                  className="min-h-11 shrink-0 whitespace-nowrap px-4"
-                  disabled={isLoading || !newCatName.trim()}
-                >
-                  {dict.dashboard.categories.addButton}
-                </Button>
-              </div>
+            <div className="space-y-4 py-2">
+              {/* New Category Input */}
+              <form onSubmit={handleCreate} className="space-y-2">
+                <div className="flex gap-2">
+                  <label htmlFor="new-category-input" className="sr-only">
+                    {dict.dashboard.categories.addPlaceholder}
+                  </label>
+                  <Input
+                    ref={categoryInput}
+                    id="new-category-input"
+                    value={newCatName}
+                    onChange={(e) => setNewCatName(e.target.value)}
+                    placeholder={dict.dashboard.categories.addPlaceholder}
+                    className="min-h-11 min-w-0 flex-1 text-base sm:text-sm"
+                  />
+                  <Button
+                    type="submit"
+                    size="sm"
+                    className="min-h-11 shrink-0 whitespace-nowrap px-4"
+                    disabled={isLoading || !newCatName.trim()}
+                  >
+                    {dict.dashboard.categories.addButton}
+                  </Button>
+                </div>
 
-              {/* Color circles */}
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <span className="text-xs text-muted-foreground">
-                  {dict.dashboard.categories.colorLabel}
-                </span>
-                <div className="flex flex-wrap gap-1">
-                  {COLOR_PALETTE.map((c) => (
-                    <button
-                      key={c.hex}
-                      type="button"
-                      aria-label={locale === "zh" ? c.zh : c.en}
-                      aria-pressed={selectedColor === c.hex}
-                      onClick={() => setSelectedColor(c.hex)}
-                      className="flex h-11 w-11 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      style={{
-                        background: `radial-gradient(circle, ${c.hex} 0 36%, transparent 38%)`,
-                        outline:
-                          selectedColor === c.hex
-                            ? "2px solid currentColor"
-                            : "none",
-                      }}
-                    />
-                  ))}
+                {/* Color circles */}
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <span className="text-xs text-muted-foreground">
+                    {dict.dashboard.categories.colorLabel}
+                  </span>
+                  <div className="flex flex-wrap gap-1">
+                    {COLOR_PALETTE.map((c) => (
+                      <button
+                        key={c.hex}
+                        type="button"
+                        aria-label={locale === "zh" ? c.zh : c.en}
+                        aria-pressed={selectedColor === c.hex}
+                        onClick={() => setSelectedColor(c.hex)}
+                        className="flex h-11 w-11 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        style={{
+                          background: `radial-gradient(circle, ${c.hex} 0 36%, transparent 38%)`,
+                          outline:
+                            selectedColor === c.hex
+                              ? "2px solid currentColor"
+                              : "none",
+                        }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </form>
+
+              {/* Existing Categories List */}
+              <div className="space-y-2 border-t pt-3">
+                <h3 className="text-xs font-semibold text-muted-foreground">
+                  {dict.dashboard.categories.existingTitle} ({categories.length}
+                  )
+                </h3>
+                <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
+                  {categories.map((cat) => {
+                    const localizedName = categoryLabel(cat, locale)
+                    return (
+                      <div
+                        key={cat.id}
+                        className="flex items-center justify-between rounded-lg border bg-card p-2 text-xs"
+                      >
+                        {editingId === cat.id ? (
+                          <div className="flex flex-1 items-center gap-1.5">
+                            <label
+                              htmlFor={`rename-cat-${cat.id}`}
+                              className="sr-only"
+                            >
+                              {format(dict.dashboard.categories.renameAria, {
+                                name: localizedName,
+                              })}
+                            </label>
+                            <Input
+                              id={`rename-cat-${cat.id}`}
+                              value={editName}
+                              onChange={(e) => setEditName(e.target.value)}
+                              className="min-h-11 text-base sm:text-sm"
+                              autoFocus
+                            />
+                            <Button
+                              type="button"
+                              size="sm"
+                              className="min-h-11 px-3 text-xs"
+                              onClick={() => handleUpdate(cat.id)}
+                            >
+                              {dict.common.actions.save}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="min-h-11 px-3 text-xs"
+                              onClick={() => setEditingId(null)}
+                            >
+                              {dict.common.actions.cancel}
+                            </Button>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-2 pl-1">
+                            <span
+                              className="h-2 w-2 shrink-0 rounded-full"
+                              style={{
+                                backgroundColor: cat.colorCode || "#8B5CF6",
+                              }}
+                            />
+                            <span className="text-sm font-medium text-foreground">
+                              {localizedName}
+                            </span>
+                          </div>
+                        )}
+
+                        {editingId !== cat.id && (
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              aria-label={format(
+                                dict.dashboard.categories.renameAria,
+                                { name: localizedName }
+                              )}
+                              onClick={() => {
+                                setEditingId(cat.id)
+                                setEditName(cat.name)
+                              }}
+                              className="min-h-11 rounded-md px-3 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+                            >
+                              {dict.common.actions.rename}
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={format(
+                                dict.dashboard.categories.deleteAria,
+                                { name: localizedName }
+                              )}
+                              onClick={(event) => {
+                                deleteTrigger.current = event.currentTarget
+                                setDeletingTarget({
+                                  id: cat.id,
+                                  name: localizedName,
+                                })
+                              }}
+                              className="min-h-11 rounded-md px-3 text-xs text-red-600 hover:bg-red-500/10 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
+                            >
+                              {dict.common.actions.delete}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
                 </div>
               </div>
-            </form>
-
-            {/* Existing Categories List */}
-            <div className="space-y-2 border-t pt-3">
-              <h3 className="text-xs font-semibold text-muted-foreground">
-                {dict.dashboard.categories.existingTitle} ({categories.length})
-              </h3>
-              <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
-                {categories.map((cat) => {
-                  const localizedName = categoryLabel(cat, locale)
-                  return (
-                    <div
-                      key={cat.id}
-                      className="flex items-center justify-between rounded-lg border bg-card p-2 text-xs"
-                    >
-                      {editingId === cat.id ? (
-                        <div className="flex flex-1 items-center gap-1.5">
-                          <label
-                            htmlFor={`rename-cat-${cat.id}`}
-                            className="sr-only"
-                          >
-                            {format(dict.dashboard.categories.renameAria, {
-                              name: localizedName,
-                            })}
-                          </label>
-                          <Input
-                            id={`rename-cat-${cat.id}`}
-                            value={editName}
-                            onChange={(e) => setEditName(e.target.value)}
-                            className="min-h-11 text-base sm:text-sm"
-                            autoFocus
-                          />
-                          <Button
-                            type="button"
-                            size="sm"
-                            className="min-h-11 px-3 text-xs"
-                            onClick={() => handleUpdate(cat.id)}
-                          >
-                            {dict.common.actions.save}
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            className="min-h-11 px-3 text-xs"
-                            onClick={() => setEditingId(null)}
-                          >
-                            {dict.common.actions.cancel}
-                          </Button>
-                        </div>
-                      ) : (
-                        <div className="flex items-center gap-2 pl-1">
-                          <span
-                            className="h-2 w-2 shrink-0 rounded-full"
-                            style={{
-                              backgroundColor: cat.colorCode || "#8B5CF6",
-                            }}
-                          />
-                          <span className="text-sm font-medium text-foreground">
-                            {localizedName}
-                          </span>
-                        </div>
-                      )}
-
-                      {editingId !== cat.id && (
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            aria-label={format(
-                              dict.dashboard.categories.renameAria,
-                              { name: localizedName }
-                            )}
-                            onClick={() => {
-                              setEditingId(cat.id)
-                              setEditName(cat.name)
-                            }}
-                            className="min-h-11 rounded-md px-3 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
-                          >
-                            {dict.common.actions.rename}
-                          </button>
-                          <button
-                            type="button"
-                            aria-label={format(
-                              dict.dashboard.categories.deleteAria,
-                              { name: localizedName }
-                            )}
-                            onClick={() =>
-                              setDeletingTarget({
-                                id: cat.id,
-                                name: localizedName,
-                              })
-                            }
-                            className="min-h-11 rounded-md px-3 text-xs text-red-600 hover:bg-red-500/10 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
-                          >
-                            {dict.common.actions.delete}
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
             </div>
-          </div>
 
-          <DialogFooter className="border-t pt-3">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="min-h-11"
-              onClick={() => {
-                if (!isLoading) onOpenChange(false)
-              }}
-              disabled={isLoading}
-            >
-              {dict.dashboard.categories.doneButton}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <ConfirmDialog
-        open={Boolean(deletingTarget)}
-        onOpenChange={(next) => {
-          if (!next) setDeletingTarget(null)
-        }}
-        title={
-          deletingTarget
-            ? format(dict.dashboard.categories.deleteConfirmPrompt, {
-                name: deletingTarget.name,
-              })
-            : ""
-        }
-        variant="destructive"
-        isLoading={isLoading}
-        onConfirm={handleConfirmDelete}
-      />
-    </>
+            <DialogFooter className="border-t pt-3">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-11"
+                onClick={() => {
+                  if (!isLoading) onOpenChange(false)
+                }}
+                disabled={isLoading}
+              >
+                {dict.dashboard.categories.doneButton}
+              </Button>
+            </DialogFooter>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   )
 }

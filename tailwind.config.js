@@ -60,6 +60,22 @@ module.exports = {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        "state-complete": {
+          DEFAULT: "hsl(var(--state-complete) / <alpha-value>)",
+          solid: "hsl(var(--state-complete-solid) / <alpha-value>)",
+          ink: "hsl(var(--state-complete-ink) / <alpha-value>)",
+          foreground: "hsl(var(--state-complete-foreground) / <alpha-value>)",
+          glow: "hsl(var(--state-complete-glow) / <alpha-value>)",
+        },
+        "state-micro": {
+          DEFAULT: "hsl(var(--state-micro) / <alpha-value>)",
+          foreground: "hsl(var(--state-micro-foreground) / <alpha-value>)",
+        },
+        "state-rest": {
+          DEFAULT: "hsl(var(--state-rest) / <alpha-value>)",
+          ink: "hsl(var(--state-rest-ink) / <alpha-value>)",
+          foreground: "hsl(var(--state-rest-foreground) / <alpha-value>)",
+        },
       },
       borderRadius: {
         lg: "var(--radius)",

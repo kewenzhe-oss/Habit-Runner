@@ -278,16 +278,16 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
       return "bg-transparent border border-dashed border-muted-foreground/30 hover:border-muted-foreground/60"
     }
     if (point.status === "REST") {
-      return "bg-purple-500 text-white dark:bg-purple-600 shadow-sm ring-1 ring-purple-400/40"
+      return "bg-state-rest text-state-rest-foreground shadow-sm ring-1 ring-state-rest/40"
     }
     if (point.actualEnergy === "HIGH") {
-      return "bg-emerald-700 text-white dark:bg-emerald-600 shadow-sm ring-1 ring-emerald-500/40"
+      return "bg-state-complete-solid text-state-complete-foreground shadow-sm ring-1 ring-state-complete-solid/40"
     }
     if (point.actualEnergy === "LOW") {
-      return "bg-amber-500 text-white dark:bg-amber-600 shadow-sm ring-1 ring-amber-400/40"
+      return "bg-state-micro text-state-micro-foreground shadow-sm ring-1 ring-state-micro/40"
     }
     if (point.actualEnergy === "NORMAL" || point.status === "COMPLETED") {
-      return "bg-emerald-500 text-white shadow-sm ring-1 ring-emerald-400/40"
+      return "bg-state-complete shadow-sm ring-1 ring-state-complete/40"
     }
     return "bg-muted/60 border border-border/80 hover:bg-muted"
   }
@@ -600,19 +600,19 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
                 {/* Heatmap Legend */}
                 <div className="flex flex-wrap items-center gap-3 pt-1 text-ui-meta text-muted-foreground">
                   <div className="flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-sm bg-emerald-700 ring-1 ring-border" />
+                    <span className="h-2.5 w-2.5 rounded-sm bg-state-complete-solid ring-1 ring-border" />
                     <span>{dict.legendHigh}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-sm bg-emerald-500 ring-1 ring-border" />
+                    <span className="h-2.5 w-2.5 rounded-sm bg-state-complete ring-1 ring-border" />
                     <span>{dict.legendNormal}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-sm bg-amber-500 ring-1 ring-border" />
+                    <span className="h-2.5 w-2.5 rounded-sm bg-state-micro ring-1 ring-border" />
                     <span>{dict.legendLow}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-sm bg-purple-500 ring-1 ring-border" />
+                    <span className="h-2.5 w-2.5 rounded-sm bg-state-rest ring-1 ring-border" />
                     <span>{dict.legendRest}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -645,14 +645,14 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
                     {energyMix.high.pct > 0 && (
                       <div
                         style={{ width: `${energyMix.high.pct}%` }}
-                        className="bg-emerald-700 transition-all dark:bg-emerald-600"
+                        className="bg-state-complete-solid transition-all"
                         title={`High: ${energyMix.high.pct}%`}
                       />
                     )}
                     {energyMix.normal.pct > 0 && (
                       <div
                         style={{ width: `${energyMix.normal.pct}%` }}
-                        className="bg-emerald-500 transition-all"
+                        className="bg-state-complete transition-all"
                         title={`Normal: ${energyMix.normal.pct}%`}
                       />
                     )}
@@ -676,7 +676,7 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
                   <div className="space-y-2 text-xs">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <span className="h-2 w-2 rounded-full bg-emerald-700 dark:bg-emerald-600" />
+                        <span className="h-2 w-2 rounded-full bg-state-complete-solid" />
                         <span className="text-muted-foreground">
                           {dict.legendHigh}
                         </span>
@@ -691,7 +691,7 @@ export function HabitTrendChart({ initialData }: HabitTrendChartProps) {
 
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                        <span className="h-2 w-2 rounded-full bg-state-complete" />
                         <span className="text-muted-foreground">
                           {dict.legendNormal}
                         </span>

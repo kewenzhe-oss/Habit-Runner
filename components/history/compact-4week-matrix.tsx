@@ -43,7 +43,7 @@ function DaySignal({ day }: { day: GlobalHeatmapDay }) {
     return (
       <span
         aria-hidden="true"
-        className="h-2 w-2 rounded-full bg-amber-950/80 dark:bg-amber-950"
+        className="h-2 w-2 rounded-full bg-state-micro-foreground dark:bg-amber-950"
       />
     )
   }
@@ -106,15 +106,15 @@ export function Compact4WeekMatrix({ days }: Compact4WeekMatrixProps) {
     }
     if (day.totalCount > 0) {
       if (day.primaryEnergy === "HIGH") {
-        return "bg-emerald-600 dark:bg-emerald-500 ring-1 ring-emerald-500/40"
+        return "bg-state-complete-solid ring-1 ring-state-complete-solid/40"
       }
       if (day.primaryEnergy === "LOW") {
-        return "bg-amber-500 dark:bg-amber-400 ring-1 ring-amber-500/40"
+        return "bg-state-micro ring-1 ring-state-micro/40"
       }
-      return "bg-emerald-500 dark:bg-emerald-400 ring-1 ring-emerald-500/30"
+      return "bg-state-complete ring-1 ring-state-complete/30"
     }
     if (day.hasRest) {
-      return "bg-purple-500 bg-[repeating-linear-gradient(135deg,rgba(255,255,255,0.45)_0_2px,transparent_2px_5px)] ring-1 ring-purple-500/30 dark:bg-purple-400"
+      return "bg-state-rest bg-[repeating-linear-gradient(135deg,rgba(255,255,255,0.35)_0_2px,transparent_2px_5px)] ring-1 ring-state-rest/30"
     }
     if (day.isToday) {
       return "border border-dashed border-primary/70 bg-primary/10"
@@ -149,7 +149,7 @@ export function Compact4WeekMatrix({ days }: Compact4WeekMatrixProps) {
       <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2 text-ui-meta text-muted-foreground">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-1.5">
-            <span className="flex h-3.5 w-3.5 items-center justify-center rounded-sm bg-emerald-600 text-white dark:bg-emerald-500">
+            <span className="flex h-3.5 w-3.5 items-center justify-center rounded-sm bg-state-complete-solid text-state-complete-foreground">
               <Icons.star className="h-2 w-2 fill-current" />
             </span>
             <span>
@@ -157,7 +157,7 @@ export function Compact4WeekMatrix({ days }: Compact4WeekMatrixProps) {
             </span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="flex h-3.5 w-3.5 items-center justify-center rounded-sm bg-emerald-500 text-white dark:bg-emerald-400">
+            <span className="flex h-3.5 w-3.5 items-center justify-center rounded-sm bg-state-complete text-state-complete-foreground">
               <Icons.check className="h-2 w-2" strokeWidth={3} />
             </span>
             <span>
@@ -165,15 +165,15 @@ export function Compact4WeekMatrix({ days }: Compact4WeekMatrixProps) {
             </span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="flex h-3.5 w-3.5 items-center justify-center rounded-sm bg-amber-500 dark:bg-amber-400">
-              <span className="h-1 w-1 rounded-full bg-amber-950/80" />
+            <span className="flex h-3.5 w-3.5 items-center justify-center rounded-sm bg-state-micro">
+              <span className="h-1 w-1 rounded-full bg-state-micro-foreground" />
             </span>
             <span>
               {heatmapDict.legendLow || (locale === "zh" ? "微行动" : "Micro")}
             </span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="flex h-3.5 w-3.5 items-center justify-center rounded-sm bg-purple-500 bg-[repeating-linear-gradient(135deg,rgba(255,255,255,0.45)_0_2px,transparent_2px_5px)] text-white dark:bg-purple-400">
+            <span className="flex h-3.5 w-3.5 items-center justify-center rounded-sm bg-state-rest text-state-rest-foreground">
               <Icons.rest className="h-2 w-2" strokeWidth={2.5} />
             </span>
             <span>

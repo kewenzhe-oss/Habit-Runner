@@ -73,9 +73,12 @@ describe("TodayCompassCard", () => {
 
     expect(screen.getByRole("heading", { name: "今日" })).toBeInTheDocument()
     expect(screen.getByText(/已记录 1\/2/)).toBeInTheDocument()
-    expect(screen.getByText("12 天")).toBeInTheDocument()
+    expect(screen.getByRole("img", { name: /连续 12 天/ })).toHaveAttribute(
+      "data-days",
+      "12"
+    )
     expect(screen.getByRole("img", { name: /本周进度/ })).toBeInTheDocument()
-    expect(screen.getByText(/另有 1 个待办任务待处理/)).toBeInTheDocument()
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
     expect(screen.queryByText("每天晨跑 20 分钟")).not.toBeInTheDocument()
   })
 
@@ -98,7 +101,7 @@ describe("TodayCompassCard", () => {
       />
     )
     const heading = screen.getByRole("heading", { name: "今日" })
-    const streak = screen.getByText("12 天")
+    const streak = screen.getByRole("img", { name: /连续 12 天/ })
     rerender(
       <TodayCompassCard
         items={[completedHabit1, mockHabit2]}
@@ -110,7 +113,54 @@ describe("TodayCompassCard", () => {
 
     expect(screen.getByRole("heading", { name: "全部完成" })).toBe(heading)
     expect(screen.getByText(/已记录 2\/2/)).toBeInTheDocument()
-    expect(screen.getByText("13 天")).toBe(streak)
+    expect(streak).toHaveAttribute("data-days", "13")
+  })
+
+  test("fills the flame immediately and increments the streak after saving", () => {
+    const completedHabit1 = {
+      ...mockHabit1,
+      todayCheckIn: {
+        id: "c_1",
+        status: "COMPLETED" as const,
+        actualEnergy: "NORMAL" as const,
+      },
+    }
+    const props = {
+      items: [completedHabit1, mockHabit2],
+      dateStr: "2026-08-28",
+      streakBeforeToday: 12,
+    }
+    const { container, rerender } = render(
+      <TodayCompassCard
+        {...props}
+        items={[
+          {
+            ...completedHabit1,
+            todayCheckIn: {
+              ...completedHabit1.todayCheckIn,
+              id: "pending-h_1",
+            },
+          },
+          mockHabit2,
+        ]}
+      />
+    )
+    const flame = container.querySelector("[data-streak-flame]")
+    expect(flame).toHaveAttribute("data-fill", "1")
+    expect(flame).toHaveAttribute("data-days", "12")
+    expect(screen.getByRole("progressbar")).toHaveAttribute(
+      "aria-valuenow",
+      "2"
+    )
+
+    expect(screen.getByRole("heading", { name: "今日" })).toBeInTheDocument()
+
+    rerender(<TodayCompassCard {...props} />)
+    expect(flame).toHaveAttribute("data-ignited")
+    expect(
+      screen.getByRole("heading", { name: "全部完成" })
+    ).toBeInTheDocument()
+    expect(flame).toHaveAttribute("data-days", "13")
   })
 
   test("counts a lapsed quit habit as recorded without calling it completed", () => {
@@ -151,7 +201,7 @@ describe("TodayCompassCard", () => {
       "aria-valuenow",
       "1"
     )
-    expect(screen.getByText("0 天")).toBeInTheDocument()
+    expect(screen.getByRole("img", { name: /连续 0 天/ })).toBeInTheDocument()
   })
 
   test("renders REST state when daily energy is set to REST", () => {
@@ -167,7 +217,7 @@ describe("TodayCompassCard", () => {
     expect(
       screen.getByRole("heading", { name: "主动休整" })
     ).toBeInTheDocument()
-    expect(screen.getByText("12 天")).toBeInTheDocument()
+    expect(screen.getByRole("img", { name: /连续 12 天/ })).toBeInTheDocument()
   })
 
   test("describes previous, current, and upcoming days to screen readers", () => {

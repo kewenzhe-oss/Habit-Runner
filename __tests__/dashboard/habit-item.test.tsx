@@ -96,7 +96,7 @@ describe("HabitItem", () => {
     const recordButton = screen.getByRole("button", {
       name: "记录“每日深度阅读”",
     })
-    expect(recordButton).toHaveTextContent("记录")
+    expect(recordButton).toHaveTextContent("每日深度阅读")
     expect(
       screen.queryByRole("button", { name: "一键完成“每日深度阅读”" })
     ).toBeNull()
@@ -110,7 +110,6 @@ describe("HabitItem", () => {
 
   test("one-tap check-in remains available for binary habits", async () => {
     const onOpenRecord = jest.fn()
-    const onCheckInLaunch = jest.fn()
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
@@ -126,7 +125,6 @@ describe("HabitItem", () => {
         item={binaryHabit}
         onOpenRecord={onOpenRecord}
         onRefresh={jest.fn()}
-        onCheckInLaunch={onCheckInLaunch}
         dateStr="2026-08-28"
       />
     )
@@ -138,11 +136,6 @@ describe("HabitItem", () => {
     })
 
     expect(onOpenRecord).not.toHaveBeenCalled()
-    expect(onCheckInLaunch).toHaveBeenCalledWith(
-      "habit_1",
-      expect.any(HTMLElement),
-      "signal"
-    )
     expect(global.fetch).toHaveBeenCalledWith(
       "/api/items/habit_1/checkin",
       expect.objectContaining({
@@ -159,8 +152,8 @@ describe("HabitItem", () => {
     )
   })
 
-  test("waits for persistence before playing the success flight", async () => {
-    const onCheckInLaunch = jest.fn()
+  test("keeps the quick control focused until persistence finishes", async () => {
+    const onSaveRefresh = jest.fn()
     let resolveRequest!: (value: unknown) => void
     global.fetch = jest.fn(
       () =>
@@ -174,15 +167,19 @@ describe("HabitItem", () => {
         item={binaryHabit}
         onOpenRecord={jest.fn()}
         onRefresh={jest.fn()}
-        onCheckInLaunch={onCheckInLaunch}
+        onSaveRefresh={onSaveRefresh}
         dateStr="2026-08-28"
       />
     )
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "一键完成“每日深度阅读”" })
-    )
-    expect(onCheckInLaunch).not.toHaveBeenCalled()
+    const button = screen.getByRole("button", {
+      name: "一键完成“每日深度阅读”",
+    })
+    button.focus()
+    fireEvent.click(button)
+    expect(button).toHaveFocus()
+    expect(button).toHaveAttribute("aria-disabled", "true")
+    expect(onSaveRefresh).not.toHaveBeenCalled()
 
     await act(async () => {
       resolveRequest({
@@ -196,11 +193,9 @@ describe("HabitItem", () => {
       })
     })
 
-    expect(onCheckInLaunch).toHaveBeenCalledWith(
-      "habit_1",
-      expect.any(HTMLElement),
-      "signal"
-    )
+    expect(button).toHaveFocus()
+    expect(button).not.toHaveAttribute("aria-disabled")
+    expect(onSaveRefresh).toHaveBeenCalledTimes(1)
   })
 
   test("keeps binary rows compact before and after a one-tap check-in", () => {
@@ -227,8 +222,8 @@ describe("HabitItem", () => {
     )
 
     expect(
-      screen.getByRole("button", { name: "记录“每日深度阅读”" })
-    ).toHaveClass("habit-row-tool")
+      screen.getByRole("button", { name: "一键完成“每日深度阅读”" })
+    ).toHaveAttribute("data-row-action")
     expect(screen.getByText("阅读20分钟")).toBeInTheDocument()
 
     rerender(
@@ -239,7 +234,9 @@ describe("HabitItem", () => {
       />
     )
 
-    expect(screen.getByText("已完成")).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: "撤销今日“每日深度阅读”的记录" })
+    ).toHaveAttribute("aria-pressed", "true")
     expect(screen.queryByText(/阅读20分钟/)).not.toBeInTheDocument()
   })
 
@@ -333,7 +330,7 @@ describe("HabitItem", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   })
 
-  test("restores keyboard focus after a one-tap check-in finishes", async () => {
+  test("a one-tap check-in leaves focus where the user moved it", async () => {
     let resolveFetch: ((value: unknown) => void) | undefined
     global.fetch = jest.fn(
       () =>
@@ -356,9 +353,8 @@ describe("HabitItem", () => {
     })
     toggle.focus()
     fireEvent.click(toggle)
-    expect(toggle).toBeDisabled()
+    expect(toggle).toHaveAttribute("aria-disabled", "true")
 
-    toggle.removeAttribute("disabled")
     toggle.blur()
     expect(toggle).not.toHaveFocus()
 
@@ -374,11 +370,10 @@ describe("HabitItem", () => {
       })
     })
 
-    await waitFor(() => expect(toggle).toHaveFocus())
+    expect(toggle).not.toHaveFocus()
   })
 
   test("one-tap undo sends DELETE when habit is already checked in", async () => {
-    const onCheckInUndo = jest.fn()
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
@@ -406,7 +401,6 @@ describe("HabitItem", () => {
         item={completedMock}
         onOpenRecord={jest.fn()}
         onRefresh={jest.fn()}
-        onCheckInUndo={onCheckInUndo}
         dateStr="2026-08-28"
       />
     )
@@ -421,7 +415,6 @@ describe("HabitItem", () => {
       fireEvent.click(undoBtn)
     })
 
-    expect(onCheckInUndo).toHaveBeenCalledWith("habit_1")
     expect(global.fetch).toHaveBeenCalledWith(
       "/api/items/habit_1/checkin?date=2026-08-28&expectedCheckInId=c1&expectedVersion=6",
       expect.objectContaining({
@@ -433,7 +426,7 @@ describe("HabitItem", () => {
     )
   })
 
-  test("keeps the row body non-interactive and exposes record as a real button", () => {
+  test("opens the same record sheet from the row title or goal", () => {
     const onOpenRecord = jest.fn()
     render(
       <HabitItem
@@ -444,7 +437,12 @@ describe("HabitItem", () => {
     )
 
     fireEvent.click(screen.getByText(/目标 20 分钟/))
-    expect(onOpenRecord).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText("每日深度阅读"))
+    expect(onOpenRecord).toHaveBeenCalledTimes(2)
+    expect(onOpenRecord).toHaveBeenCalledWith(
+      mockHabit,
+      screen.getByRole("button", { name: "记录“每日深度阅读”" })
+    )
   })
 
   test("does not open a second record flow while a save is pending", () => {
@@ -607,6 +605,92 @@ describe("HabitItem", () => {
       })
     )
     expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  test("closes a new amount record while saving and restores a failed draft", async () => {
+    const second = { ...mockHabit, id: "habit_2", title: "晨间练习" }
+    const send = new Map<string, (response: unknown) => void>()
+    global.fetch = jest.fn(
+      (url: string) =>
+        new Promise((resolve) => {
+          send.set(url, resolve)
+        })
+    ) as jest.Mock
+    const onMutate: MutateDashboardItem = jest.fn(
+      async (_item, _optimistic, save) => {
+        await save()
+      }
+    )
+    function Harness() {
+      const [item, setItem] = React.useState(mockHabit)
+      const [open, setOpen] = React.useState(true)
+      return (
+        <>
+          <button
+            onClick={() => {
+              setItem(mockHabit)
+              setOpen(true)
+            }}
+          >
+            第一条
+          </button>
+          <button
+            onClick={() => {
+              setItem(second)
+              setOpen(true)
+            }}
+          >
+            第二条
+          </button>
+          <RecordActionModal
+            item={item}
+            open={open}
+            onOpenChange={setOpen}
+            onSuccess={jest.fn()}
+            onMutate={onMutate}
+            dateStr="2026-08-28"
+            saveNewAmountsInBackground
+          />
+        </>
+      )
+    }
+
+    render(<Harness />)
+    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "7" } })
+    fireEvent.click(screen.getByRole("button", { name: "保存记录" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    expect(onMutate).toHaveBeenCalledWith(
+      mockHabit,
+      expect.objectContaining({
+        todayCheckIn: expect.objectContaining({
+          id: "pending-habit_1",
+          actualAmount: 7,
+        }),
+      }),
+      expect.any(Function)
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "第二条" }))
+    expect(screen.getByRole("spinbutton")).toHaveValue(null)
+    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "3" } })
+    fireEvent.click(screen.getByRole("button", { name: "保存记录" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    expect(send.size).toBe(2)
+
+    await act(async () => {
+      send.get("/api/items/habit_1/checkin")?.({ ok: false, status: 400 })
+      send.get("/api/items/habit_2/checkin")?.({
+        ok: true,
+        json: async () => ({
+          id: "saved",
+          status: "COMPLETED",
+          actualAmount: 3,
+        }),
+      })
+    })
+    fireEvent.click(screen.getByRole("button", { name: "第一条" }))
+    expect(screen.getByRole("spinbutton")).toHaveValue(7)
+    expect(screen.getByRole("button", { name: "保存记录" })).toBeEnabled()
   })
 
   test("sends the record version so an older sheet cannot overwrite a newer tab", async () => {
@@ -1407,7 +1491,9 @@ describe("HabitItem", () => {
     await user.click(screen.getByRole("menuitem", { name: "删除" }))
     await user.click(screen.getByRole("button", { name: "删除" }))
 
-    const secondTask = screen.getByRole("link", { name: "第二项行动" })
+    const secondTask = screen.getByRole("button", {
+      name: "一键完成“第二项行动”",
+    })
     await waitFor(() => expect(secondTask).toHaveFocus())
     expect(screen.queryByText("每日深度阅读")).not.toBeInTheDocument()
   })
@@ -1467,7 +1553,7 @@ describe("HabitItem", () => {
     expect(screen.queryByText("每日深度阅读")).not.toBeInTheDocument()
   })
 
-  test("renders external tool link icon with domain tooltip and target blank when toolLinks exist", () => {
+  test("keeps external tool links available in the row menu", async () => {
     const habitWithTool: TodayItemDTO = {
       ...mockHabit,
       toolLinks: [
@@ -1491,7 +1577,9 @@ describe("HabitItem", () => {
       />
     )
 
-    const linkEl = screen.getByTitle("Selah Bible (readselah.org)")
+    const user = userEvent.setup()
+    await user.click(screen.getByRole("button", { name: /更多操作/ }))
+    const linkEl = screen.getByRole("menuitem", { name: "Selah Bible" })
     expect(linkEl).toBeInTheDocument()
     expect(linkEl).toHaveAttribute(
       "href",
@@ -1499,9 +1587,5 @@ describe("HabitItem", () => {
     )
     expect(linkEl).toHaveAttribute("target", "_blank")
     expect(linkEl).toHaveAttribute("rel", "noopener noreferrer")
-    expect(linkEl).toHaveAttribute(
-      "aria-label",
-      expect.stringContaining("readselah.org")
-    )
   })
 })

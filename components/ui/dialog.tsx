@@ -35,6 +35,7 @@ const DialogContent = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
     closeLabel?: string
     closeDisabled?: boolean
+    overlayClassName?: string
     getReturnFocus?: () => HTMLElement | null | undefined
   }
 >(
@@ -44,6 +45,7 @@ const DialogContent = React.forwardRef<
       children,
       closeLabel,
       closeDisabled = false,
+      overlayClassName,
       getReturnFocus,
       onCloseAutoFocus,
       ...props
@@ -56,7 +58,7 @@ const DialogContent = React.forwardRef<
 
     return (
       <DialogPortal>
-        <DialogOverlay />
+        <DialogOverlay className={overlayClassName} />
         <DialogPrimitive.Content
           ref={ref}
           onCloseAutoFocus={(event) => {

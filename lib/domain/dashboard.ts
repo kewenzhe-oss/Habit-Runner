@@ -38,6 +38,11 @@ export function isHabitRecordedForToday(item: TodayItemDTO) {
   )
 }
 
+export function isProvisionalCheckIn(item: TodayItemDTO) {
+  const id = item.todayCheckIn?.id
+  return id === `pending-${item.id}` || id === `pending-restore-${item.id}`
+}
+
 export function isHabitInTodayFocus(item: TodayItemDTO) {
   return (
     item.type === "QUIT_HABIT" ||

@@ -36,6 +36,7 @@ import {
   RiDoubleQuotesL, // quotes
   RiDownload2Line, // download
   RiDropLine, // drop
+  RiEditLine, // edit
   RiEqualizer2Line, // mixer
   RiErrorWarningLine, // warning
   RiExternalLinkLine, // externalLink
@@ -111,6 +112,7 @@ const icons = {
   fireFill: RiFireFill,
   statsBar: RiBarChartLine,
   mixer: RiEqualizer2Line,
+  edit: RiEditLine,
   check: RiCheckLine,
   star: RiStarLine,
   externalLink: RiExternalLinkLine,

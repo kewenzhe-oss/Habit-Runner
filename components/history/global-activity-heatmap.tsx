@@ -34,16 +34,16 @@ function getColorClass(day: GlobalHeatmapDay) {
 
   if (day.totalCount > 0) {
     if (day.primaryEnergy === "HIGH") {
-      return "bg-emerald-700 ring-1 ring-emerald-700/45 dark:bg-emerald-500"
+      return "bg-state-complete-solid ring-1 ring-state-complete-solid/45"
     }
     if (day.primaryEnergy === "LOW") {
-      return "bg-amber-500 ring-1 ring-amber-600/40 dark:bg-amber-400"
+      return "bg-state-micro ring-1 ring-state-micro/40"
     }
-    return "bg-emerald-500 ring-1 ring-emerald-600/35 dark:bg-emerald-400"
+    return "bg-state-complete ring-1 ring-state-complete/35"
   }
 
   if (day.hasRest) {
-    return "bg-purple-500 bg-[repeating-linear-gradient(135deg,rgba(255,255,255,0.45)_0_2px,transparent_2px_5px)] ring-1 ring-purple-500/40 dark:bg-purple-400"
+    return "bg-state-rest bg-[repeating-linear-gradient(135deg,rgba(255,255,255,0.35)_0_2px,transparent_2px_5px)] ring-1 ring-state-rest/40"
   }
 
   if (day.isToday) {
@@ -60,7 +60,7 @@ function DaySignal({ day }: { day: GlobalHeatmapDay }) {
     return (
       <Icons.star
         aria-hidden="true"
-        className="h-2.5 w-2.5 fill-current text-white"
+        className="h-2.5 w-2.5 fill-current text-state-complete-foreground"
       />
     )
   }
@@ -69,7 +69,7 @@ function DaySignal({ day }: { day: GlobalHeatmapDay }) {
     return (
       <span
         aria-hidden="true"
-        className="h-1.5 w-1.5 rounded-full bg-amber-950/80 dark:bg-amber-950"
+        className="h-1.5 w-1.5 rounded-full bg-state-micro-foreground"
       />
     )
   }
@@ -293,11 +293,11 @@ export function GlobalActivityHeatmap({
                   className={cn(
                     "flex h-3.5 w-3.5 items-center justify-center rounded-sm",
                     state === "HIGH" &&
-                      "bg-emerald-700 text-white dark:bg-emerald-500",
-                    state === "NORMAL" && "bg-emerald-500 dark:bg-emerald-400",
-                    state === "LOW" && "bg-amber-500 dark:bg-amber-400",
+                      "bg-state-complete-solid text-state-complete-foreground",
+                    state === "NORMAL" && "bg-state-complete",
+                    state === "LOW" && "bg-state-micro",
                     state === "REST" &&
-                      "bg-purple-500 bg-[repeating-linear-gradient(135deg,rgba(255,255,255,0.45)_0_2px,transparent_2px_5px)] text-white dark:bg-purple-400",
+                      "bg-state-rest bg-[repeating-linear-gradient(135deg,rgba(255,255,255,0.35)_0_2px,transparent_2px_5px)]",
                     state === "EMPTY" && "border border-border bg-muted/60"
                   )}
                   aria-hidden="true"
@@ -306,7 +306,7 @@ export function GlobalActivityHeatmap({
                     <Icons.star className="h-2 w-2 fill-current" />
                   )}
                   {state === "LOW" && (
-                    <span className="h-1 w-1 rounded-full bg-amber-950/80" />
+                    <span className="h-1 w-1 rounded-full bg-state-micro-foreground" />
                   )}
                 </span>
                 <span>{label}</span>
@@ -451,7 +451,7 @@ export function GlobalActivityHeatmap({
                         </div>
 
                         {day.hasRest && day.totalCount > 0 && (
-                          <p className="rounded-md border border-purple-500/20 bg-purple-500/10 px-2 py-1.5 text-purple-700 dark:text-purple-300">
+                          <p className="rounded-md border border-state-rest/20 bg-state-rest/10 px-2 py-1.5 text-state-rest-ink">
                             {heatmapDict.restAlsoRecorded}
                           </p>
                         )}

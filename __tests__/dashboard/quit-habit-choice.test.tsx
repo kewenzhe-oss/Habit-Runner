@@ -5,6 +5,13 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { useDashboardItems } from "@/hooks/use-dashboard-items"
 import { HabitItem } from "@/components/dashboard/habit-item"
 
+jest.mock("@/components/ui/use-toast", () => ({
+  toast: jest.fn(),
+}))
+
+const toastMock = jest.requireMock("@/components/ui/use-toast")
+  .toast as jest.Mock
+
 const quitHabit: TodayItemDTO = {
   id: "quit_habit_1",
   title: "停止睡前刷手机",
@@ -56,6 +63,7 @@ function QuitHabitHarness({
 
 afterEach(() => {
   jest.restoreAllMocks()
+  toastMock.mockClear()
 })
 
 it("changes a recorded KEPT choice to LAPSED through quit-status", async () => {
@@ -74,7 +82,9 @@ it("changes a recorded KEPT choice to LAPSED through quit-status", async () => {
 
   const kept = screen.getByRole("button", { name: /：今天达成目标/ })
   const lapsed = screen.getByRole("button", { name: /：今天未达成目标/ })
-  expect(screen.getByText(/今天做到了吗？/)).toBeInTheDocument()
+  expect(
+    screen.getByRole("link", { name: quitHabit.title })
+  ).toBeInTheDocument()
   expect(screen.getByRole("status")).toHaveTextContent("已记录：做到了")
   expect(kept).toHaveAttribute("aria-pressed", "true")
   expect(lapsed).toHaveAttribute("aria-pressed", "false")
@@ -83,7 +93,7 @@ it("changes a recorded KEPT choice to LAPSED through quit-status", async () => {
 
   expect(lapsed).toHaveAttribute("aria-pressed", "true")
   expect(kept).toHaveAttribute("aria-pressed", "false")
-  expect(lapsed).toBeDisabled()
+  expect(lapsed).toHaveAttribute("aria-disabled", "true")
   expect(screen.getByRole("status")).toHaveTextContent("保存中")
   expect(global.fetch).toHaveBeenCalledWith(
     "/api/items/quit_habit_1/quit-status",
@@ -114,6 +124,7 @@ it("changes a recorded KEPT choice to LAPSED through quit-status", async () => {
     await request.promise
   })
   expect(screen.getByRole("status")).toHaveTextContent("已记录：没做到")
+  expect(toastMock).not.toHaveBeenCalled()
 })
 
 it("changes a recorded LAPSED choice to KEPT through quit-status", async () => {

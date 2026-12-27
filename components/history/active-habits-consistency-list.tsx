@@ -71,16 +71,16 @@ function ThisWeekTraceBar({
         if (day.status === "COMPLETED" || day.status === "KEPT") {
           dotClass =
             day.actualEnergy === "HIGH"
-              ? "bg-emerald-500"
+              ? "bg-state-complete-solid"
               : day.actualEnergy === "LOW"
-                ? "bg-amber-400"
-                : "bg-emerald-500"
+                ? "bg-state-micro"
+                : "bg-state-complete"
           statusTitle += `: ${locale === "zh" ? "已完成" : "Done"}`
         } else if (day.status === "REST") {
-          dotClass = "bg-muted-foreground/35"
+          dotClass = "bg-state-rest"
           statusTitle += `: ${locale === "zh" ? "休整" : "Rest"}`
         } else if (day.status === "LAPSED") {
-          dotClass = "bg-orange-400/60"
+          dotClass = "bg-muted-foreground/55"
           statusTitle += `: ${locale === "zh" ? "中断" : "Lapsed"}`
         } else if (isToday) {
           dotClass =

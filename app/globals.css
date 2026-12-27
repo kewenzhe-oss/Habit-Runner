@@ -4,110 +4,114 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 240 10% 3.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 240 10% 3.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 240 10% 3.9%;
-    --primary: 240 5.9% 10%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 240 4.8% 95.9%;
-    --secondary-foreground: 240 5.9% 10%;
-    --muted: 240 4.8% 95.9%;
-    --muted-foreground: 240 3.8% 46.1%;
-    --accent: 240 4.8% 95.9%;
-    --accent-foreground: 240 5.9% 10%;
+    --background: 38 29% 95%;
+    --foreground: 27 16% 11%;
+    --card: 36 100% 99%;
+    --card-foreground: var(--foreground);
+    --popover: 30 100% 99%;
+    --popover-foreground: var(--foreground);
+    --primary: var(--foreground);
+    --primary-foreground: 36 100% 99%;
+    --secondary: 32 37% 93%;
+    --secondary-foreground: var(--foreground);
+    --muted: 34 29% 91%;
+    --muted-foreground: 26 11% 39%;
+    --accent: 29 58% 92%;
+    --accent-foreground: var(--foreground);
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
-    --border: 240 5.9% 90%;
-    --input: 240 5.9% 90%;
-    --ring: 240 5.9% 10%;
+    --border: 30 26% 85%;
+    --input: 28 24% 78%;
+    --ring: 15 70% 36%;
     --radius: 0.5rem;
-    --state-complete: 142 76% 36%;
-    --state-complete-solid: 142 72% 29%;
-    --state-micro: 38 92% 45%;
-    --state-rest: 262 64% 55%;
-    --state-lapsed: 215 16% 52%;
+    --state-complete: 17 81% 50%;
+    --state-complete-solid: 15 79% 39%;
+    --state-complete-ink: 15 80% 33%;
+    --state-complete-foreground: 25 100% 98%;
+    --state-complete-glow: 27 100% 74%;
+    --state-micro: 39 85% 57%;
+    --state-micro-foreground: 36 74% 17%;
+    --state-rest: 264 31% 53%;
+    --state-rest-ink: 264 47% 33%;
+    --state-rest-foreground: 36 100% 99%;
+    --state-lapsed: 27 9% 44%;
   }
 
   .dark {
-    --background: 0 0% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 0 0% 5.5%;
-    --card-foreground: 0 0% 98%;
-    --popover: 0 0% 5.5%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 240 5.9% 10%;
-    --secondary: 0 0% 14.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 0 0% 14.9%;
-    --muted-foreground: 0 0% 65%;
-    --accent: 0 0% 14.9%;
-    --accent-foreground: 0 0% 98%;
+    --background: 34 18% 8%;
+    --foreground: 33 64% 95%;
+    --card: 30 18% 11%;
+    --card-foreground: var(--foreground);
+    --popover: 28 21% 12%;
+    --popover-foreground: var(--foreground);
+    --primary: var(--foreground);
+    --primary-foreground: 27 16% 11%;
+    --secondary: 26 20% 14%;
+    --secondary-foreground: var(--foreground);
+    --muted: 27 23% 16%;
+    --muted-foreground: 28 17% 68%;
+    --accent: 22 24% 18%;
+    --accent-foreground: var(--foreground);
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 16%;
-    --input: 0 0% 16%;
-    --ring: 240 4.9% 83.9%;
-    --state-complete: 142 69% 46%;
-    --state-complete-solid: 142 72% 29%;
-    --state-micro: 38 92% 55%;
-    --state-rest: 263 70% 65%;
-    --state-lapsed: 215 16% 58%;
+    --border: 26 21% 22%;
+    --input: 24 19% 35%;
+    --ring: 18 100% 77%;
+    --state-complete: 18 90% 65%;
+    --state-complete-solid: 18 88% 66%;
+    --state-complete-ink: 19 100% 78%;
+    --state-complete-foreground: 16 59% 10%;
+    --state-complete-glow: 29 100% 75%;
+    --state-micro: 37 69% 60%;
+    --state-micro-foreground: 35 66% 11%;
+    --state-rest: 264 44% 71%;
+    --state-rest-ink: 264 65% 85%;
+    --state-rest-foreground: 264 38% 14%;
+    --state-lapsed: 27 18% 61%;
   }
 }
 
 @layer utilities {
-  @keyframes compass-glow {
-    0%,
-    100% {
-      opacity: 0.45;
-      transform: scale(0.96);
-    }
-    50% {
-      opacity: 0.8;
-      transform: scale(1.06);
-    }
-  }
-
-  @keyframes compass-sheen {
+  @keyframes flame-sheen {
     0% {
       opacity: 0;
-      transform: translateX(0) skewX(-12deg);
+      transform: translateX(0) skewX(-14deg);
     }
     22% {
       opacity: 1;
     }
     100% {
       opacity: 0;
-      transform: translateX(520%) skewX(-12deg);
+      transform: translateX(165px) skewX(-14deg);
     }
   }
 
-  @keyframes compass-badge {
-    0% {
-      transform: scale(0.72) rotate(-8deg);
-    }
-    58% {
-      transform: scale(1.08) rotate(2deg);
-    }
-    100% {
-      transform: scale(1) rotate(0);
+  .streak-flame-level {
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes habit-check {
+    45% {
+      transform: scale(1.12);
     }
   }
 
-  .animate-compass-glow {
-    animation: compass-glow 1.8s ease-in-out both;
+  .animate-habit-check {
+    animation: habit-check 160ms ease-out;
   }
 
-  .animate-compass-sheen {
-    animation: compass-sheen 1.4s ease-out 120ms both;
+  .streak-flame-glow {
+    background: radial-gradient(
+      ellipse at 50% 74%,
+      hsl(var(--state-complete-glow) / 0.52),
+      transparent 71%
+    );
+    filter: blur(0.625rem);
+    transform: scale(1.6);
   }
 
-  .animate-compass-badge {
-    animation: compass-badge 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  .streak-flame-sheen {
+    animation: flame-sheen 760ms ease-out 80ms both;
   }
 
   @keyframes wedge-bloom {
@@ -142,10 +146,10 @@
 
   @keyframes flame-ignite {
     0% {
-      transform: scale(0.8);
+      transform: scale(1);
     }
     55% {
-      transform: scale(1.22);
+      transform: scale(1.12);
     }
     100% {
       transform: scale(1);
@@ -153,15 +157,16 @@
   }
 
   .animate-wedge-bloom {
-    animation: wedge-bloom 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: wedge-bloom 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   .animate-check-spring {
     animation: check-spring 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
-  .animate-flame-ignite {
-    animation: flame-ignite 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  [data-ignited] .streak-flame-art {
+    animation: flame-ignite 490ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    transform-origin: 50% 72%;
   }
 }
 
@@ -172,122 +177,55 @@
 
   .habit-row {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    column-gap: 0.625rem;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    min-height: 3.5rem;
+  }
+
+  .habit-row-primary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    min-height: 3.5rem;
+    width: 100%;
     align-items: center;
+    column-gap: 0.75rem;
+    padding: 0.375rem 0.75rem;
+    text-align: start;
   }
 
-  .habit-row-title,
-  .habit-row-detail,
-  .habit-row-actions {
-    grid-column: 2;
+  .habit-row-detail {
+    grid-column: 1;
+    grid-row: 2;
   }
 
-  .habit-row-priority,
-  .habit-row-tool,
-  .habit-row-record-text {
+  .habit-row-detail:empty {
     display: none;
   }
 
-  @container habit-rows (min-width: 15rem) {
-    .habit-row {
-      grid-template-columns: auto minmax(0, 1fr) auto;
-    }
+  .habit-row-indicator {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
 
-    .habit-row-icon {
-      grid-row: 1 / span 2;
-    }
+  .habit-row-menu {
+    margin-block: 0.375rem;
+    margin-inline-end: 0.125rem;
+  }
 
-    .habit-row-title {
-      grid-column: 2 / -1;
+  @container habit-rows (min-width: 18rem) {
+    .habit-row-primary {
+      grid-template-columns: minmax(0, 1fr) minmax(5.5rem, 38%) auto;
     }
 
     .habit-row-detail {
-      grid-row: 2;
-    }
-
-    .habit-row-actions {
-      grid-column: 3;
-      grid-row: 2;
-    }
-
-    .habit-row-quit .habit-row-actions {
-      display: contents;
-    }
-
-    .habit-row-quit .habit-row-title {
       grid-column: 2;
-    }
-
-    .habit-row-quit .habit-row-detail {
-      grid-column: 2 / -1;
-    }
-
-    .habit-row-quit .habit-row-menu {
-      grid-column: 3;
       grid-row: 1;
+      text-align: end;
     }
 
-    .habit-row-quit .habit-row-choices {
-      grid-column: 2 / -1;
-    }
-  }
-
-  @container habit-rows (min-width: 17rem) {
-    .habit-row-title {
-      grid-column: 2;
-    }
-
-    .habit-row-detail {
-      grid-column: 2 / -1;
-    }
-
-    .habit-row-actions {
-      grid-row: 1;
-    }
-  }
-
-  @container habit-rows (min-width: 28rem) {
-    .habit-row .habit-row-detail {
-      grid-column: 2;
-    }
-
-    .habit-row-actions {
-      grid-row: 1 / span 2;
-      justify-content: flex-end;
-    }
-
-    .habit-row-quit .habit-row-actions {
-      display: flex;
-    }
-
-    .habit-row-priority,
-    .habit-row-tool {
-      display: inline-flex;
-    }
-
-    .habit-row-card-record {
-      min-inline-size: 5rem;
-    }
-
-    .habit-row-record-icon {
-      display: none;
-    }
-
-    .habit-row-record-text {
-      display: inline;
-    }
-  }
-
-  @container today-compass (min-width: 8rem) {
-    .today-energy-options {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  @container today-compass (min-width: 16rem) {
-    .today-energy-options {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+    .habit-row-indicator {
+      grid-column: 3;
     }
   }
 
@@ -420,10 +358,9 @@
 
     .animate-wedge-bloom,
     .animate-check-spring,
-    .animate-flame-ignite,
-    .animate-compass-glow,
-    .animate-compass-sheen,
-    .animate-compass-badge,
+    [data-ignited] .streak-flame-art,
+    .streak-flame-sheen,
+    .animate-habit-check,
     .animate-pulse {
       animation: none !important;
       transform: none !important;
