@@ -83,6 +83,7 @@
   },
   "actions": {
     "filter": "筛选",
+    "categoryFilterTitle": "分类",
     "showAll": "显示全部",
     "showCore": "只看核心事项",
     "manageCategories": "管理分类",

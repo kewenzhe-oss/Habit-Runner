@@ -6,6 +6,7 @@ import Link from "next/link"
 import { EnergyLevel, TodayItemDTO } from "@/types"
 
 import { fetchWithNetworkRetry } from "@/lib/api/fetch"
+import { categoryLabel } from "@/lib/category-label"
 import {
   isHabitInTodayFocus,
   isHabitRecordedForToday,
@@ -72,7 +73,7 @@ export function HabitList({
   streakBeforeToday = 0,
   initialQuote,
 }: HabitListProps) {
-  const { dict, format } = useI18n()
+  const { dict, format, locale } = useI18n()
   const openQuickAdd = React.useContext(QuickAddContext)
   const secDict = dict.dashboard.sections
   const [energy, setEnergy] = React.useState(dailyEnergy)
@@ -352,6 +353,15 @@ export function HabitList({
             (item.type === "TODO" || isHabitInTodayFocus(item)) &&
             (item.customCategory || item.layer) !== selectedCategory
         ).length
+  const selectedCategoryLabel =
+    selectedCategory === "ALL"
+      ? ""
+      : categoryLabel(
+          categories.find((category) => category.name === selectedCategory) ?? {
+            name: selectedCategory,
+          },
+          locale
+        )
   const filterAnnouncement =
     selectedCategory === "ALL"
       ? format(dict.dashboard.actions.filterSummary, {
@@ -359,7 +369,7 @@ export function HabitList({
           hidden: showAllEnergy ? 0 : hiddenHabitsCount,
         })
       : format(dict.dashboard.actions.filterSummaryCategory, {
-          category: selectedCategory,
+          category: selectedCategoryLabel,
           visible: visibleItemCount,
           hidden: categoryHiddenCount + (showAllEnergy ? 0 : hiddenHabitsCount),
         })

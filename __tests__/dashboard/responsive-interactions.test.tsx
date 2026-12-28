@@ -288,9 +288,22 @@ it("announces both category-hidden and energy-hidden items without a negative co
   )
 
   fireEvent.click(screen.getByRole("button", { name: "筛选" }))
-  fireEvent.change(screen.getByRole("combobox"), {
-    target: { value: "学习与输入" },
+  expect(screen.queryByRole("combobox")).not.toBeInTheDocument()
+  const allCategories = screen.getByRole("menuitemradio", { name: "全部分类" })
+  const studyCategory = screen.getByRole("menuitemradio", {
+    name: "学习与输入",
   })
+  expect(allCategories).toBeChecked()
+  expect(allCategories).toHaveFocus()
+
+  fireEvent.keyDown(allCategories, { key: "ArrowDown" })
+  expect(studyCategory).toHaveFocus()
+  expect(allCategories).toBeChecked()
+  expect(
+    screen.getByRole("menuitemradio", { name: "全部分类" })
+  ).toBeInTheDocument()
+
+  fireEvent.click(studyCategory)
 
   expect(screen.getByRole("status")).toHaveTextContent(
     "分类“学习与输入”：当前显示 1 项；另有 2 项已收起。"

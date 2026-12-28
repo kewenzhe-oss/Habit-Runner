@@ -161,31 +161,102 @@ export function CategoryFilterToolbar({
   onOpenManager: () => void
 }) {
   const { dict, locale } = useI18n()
+  const groupLabelId = React.useId()
+  const optionRefs = React.useRef<Array<HTMLButtonElement | null>>([])
+  const options = [
+    {
+      value: "ALL",
+      label: dict.dashboard.categories.allCategories,
+    },
+    ...categories.map((category) => ({
+      value: category.name,
+      label: categoryLabel(category, locale),
+    })),
+  ]
+  const selectedOptionIndex = Math.max(
+    0,
+    options.findIndex((option) => option.value === selectedCategory)
+  )
+
+  const focusOption = (
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    index: number
+  ) => {
+    let nextIndex: number | undefined
+
+    if (event.key === "ArrowDown" || event.key === "ArrowRight") {
+      nextIndex = (index + 1) % options.length
+    } else if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
+      nextIndex = (index - 1 + options.length) % options.length
+    } else if (event.key === "Home") {
+      nextIndex = 0
+    } else if (event.key === "End") {
+      nextIndex = options.length - 1
+    }
+
+    if (nextIndex === undefined) return
+
+    event.preventDefault()
+    optionRefs.current[nextIndex]?.focus()
+  }
 
   return (
-    <div className="space-y-1">
-      <label className="grid gap-1 text-ui-meta font-medium text-muted-foreground">
-        {dict.dashboard.categories.allCategories}
-        <select
-          value={selectedCategory}
-          onChange={(event) => onSelectCategory(event.currentTarget.value)}
-          className="min-h-11 min-w-0 rounded-md border border-input bg-background px-2 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <option value="ALL">{dict.dashboard.categories.allCategories}</option>
-          {categories.map((category) => (
-            <option key={category.id} value={category.name}>
-              {categoryLabel(category, locale)}
-            </option>
-          ))}
-        </select>
-      </label>
+    <div className="space-y-2">
+      <p
+        id={groupLabelId}
+        className="mb-1 px-2 text-ui-meta font-medium text-muted-foreground"
+      >
+        {dict.dashboard.actions.categoryFilterTitle}
+      </p>
+      <div
+        role="menu"
+        aria-labelledby={groupLabelId}
+        className="-mx-2 max-h-72 overflow-y-auto overscroll-contain"
+      >
+        {options.map((option, index) => {
+          const checked = selectedCategory === option.value
+
+          return (
+            <button
+              key={option.value}
+              ref={(node) => {
+                optionRefs.current[index] = node
+              }}
+              type="button"
+              role="menuitemradio"
+              aria-checked={checked}
+              tabIndex={index === selectedOptionIndex ? 0 : -1}
+              title={option.label}
+              onClick={() => onSelectCategory(option.value)}
+              onKeyDown={(event) => focusOption(event, index)}
+              className={cn(
+                "flex min-h-11 w-full items-center gap-2 rounded-md px-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                checked
+                  ? "bg-muted/70 font-medium text-foreground"
+                  : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+              )}
+            >
+              <span className="min-w-0 flex-1 truncate">{option.label}</span>
+              <Icons.check
+                aria-hidden="true"
+                className={cn(
+                  "size-4 shrink-0",
+                  checked ? "opacity-100" : "opacity-0"
+                )}
+              />
+            </button>
+          )
+        })}
+      </div>
       <button
         type="button"
         onClick={onOpenManager}
         aria-haspopup="dialog"
-        className="min-h-11 rounded-md px-1 text-ui-meta font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex min-h-11 w-full items-center gap-2 border-t border-border/70 px-2 pt-2 text-left text-ui-meta font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        {dict.dashboard.actions.manageCategories}
+        <Icons.settings aria-hidden="true" className="size-4 shrink-0" />
+        <span>{dict.dashboard.actions.manageCategories}</span>
+        <Icons.next aria-hidden="true" className="ml-auto size-4 shrink-0" />
       </button>
     </div>
   )

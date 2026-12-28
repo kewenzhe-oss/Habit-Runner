@@ -312,11 +312,13 @@ export function TodayCompassCard({
                 ref={filterTrigger}
                 type="button"
                 className="inline-flex min-h-11 min-w-0 max-w-24 items-center gap-1.5 rounded-md px-1.5 text-ui-meta font-medium text-muted-foreground hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-w-48"
+                aria-haspopup="menu"
                 aria-label={
                   selectedCategory === "ALL"
                     ? undefined
                     : `${dict.dashboard.actions.filter}: ${filterLabel}`
                 }
+                title={filterLabel}
               >
                 <span className="truncate">{filterLabel}</span>
                 <Icons.mixer
@@ -328,7 +330,7 @@ export function TodayCompassCard({
             <PopoverContent
               aria-label={dict.dashboard.actions.filter}
               align="end"
-              className="w-[min(20rem,calc(100vw-1.5rem))] space-y-3 rounded-xl"
+              className="w-[min(20rem,calc(100vw-1.5rem))] rounded-xl p-3"
               onCloseAutoFocus={(event) => {
                 if (openingCategoryManager.current) {
                   event.preventDefault()

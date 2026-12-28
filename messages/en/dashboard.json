@@ -83,6 +83,7 @@
   },
   "actions": {
     "filter": "Filter",
+    "categoryFilterTitle": "Category",
     "showAll": "Show all",
     "showCore": "Show core items",
     "manageCategories": "Manage Categories",
