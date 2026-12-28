@@ -6,13 +6,19 @@ import Link from "next/link"
 import { EnergyLevel, TodayItemDTO } from "@/types"
 
 import { fetchWithNetworkRetry } from "@/lib/api/fetch"
-import { isTodoCompleted, recommendForEnergy } from "@/lib/domain/dashboard"
+import {
+  isHabitInTodayFocus,
+  isHabitRecordedForToday,
+  isTodoCompleted,
+  recommendForEnergy,
+} from "@/lib/domain/dashboard"
 import { getBrowserToday } from "@/lib/domain/date"
 import { useI18n } from "@/lib/i18n"
 import type { QuoteItem } from "@/lib/quotes"
 import { useDashboardItems } from "@/hooks/use-dashboard-items"
 import { useLocalMigration } from "@/hooks/use-local-migration"
 import { dismissToast } from "@/components/ui/use-toast"
+import { QuickAddContext } from "@/components/dashboard/quick-add-provider"
 import { Icons } from "@/components/icons"
 import { LocalMigrationBanner } from "@/components/migration/local-migration-banner"
 
@@ -67,6 +73,7 @@ export function HabitList({
   initialQuote,
 }: HabitListProps) {
   const { dict, format } = useI18n()
+  const openQuickAdd = React.useContext(QuickAddContext)
   const secDict = dict.dashboard.sections
   const [energy, setEnergy] = React.useState(dailyEnergy)
   const [effectiveDate, setEffectiveDate] = React.useState(
@@ -341,19 +348,35 @@ export function HabitList({
     selectedCategory === "ALL"
       ? 0
       : items.filter(
-          (item) => (item.customCategory || item.layer) !== selectedCategory
+          (item) =>
+            (item.type === "TODO" || isHabitInTodayFocus(item)) &&
+            (item.customCategory || item.layer) !== selectedCategory
         ).length
   const filterAnnouncement =
     selectedCategory === "ALL"
       ? format(dict.dashboard.actions.filterSummary, {
           visible: visibleItemCount,
-          hidden: hiddenHabitsCount,
+          hidden: showAllEnergy ? 0 : hiddenHabitsCount,
         })
       : format(dict.dashboard.actions.filterSummaryCategory, {
           category: selectedCategory,
           visible: visibleItemCount,
-          hidden: categoryHiddenCount + hiddenHabitsCount,
+          hidden: categoryHiddenCount + (showAllEnergy ? 0 : hiddenHabitsCount),
         })
+
+  const nextUnrecorded = activeHabits.find(
+    (item) => !isHabitRecordedForToday(item) && !pendingIds.has(item.id)
+  )
+  const jumpToNextRecord = () => {
+    const row = Array.from(
+      listContainerRef.current?.querySelectorAll<HTMLElement>(
+        "[data-flip-id]"
+      ) ?? []
+    ).find((element) => element.dataset.flipId === nextUnrecorded?.id)
+    const control = row?.querySelector<HTMLElement>("[data-row-action]")
+    control?.focus({ preventScroll: true })
+    row?.scrollIntoView({ block: "center" })
+  }
 
   const getRecordReturnFocus = () => {
     const originalTrigger = recordTriggerRef.current
@@ -404,6 +427,7 @@ export function HabitList({
           dailyEnergy={energy}
           dateStr={effectiveDate}
           onEnergyChange={setEnergy}
+          onJumpToNextRecord={nextUnrecorded ? jumpToNextRecord : undefined}
           initialNote={dailyEnergyNote}
           streakBeforeToday={currentStreakBeforeToday}
           categories={categories}
@@ -455,13 +479,25 @@ export function HabitList({
                   {dict.dashboard.actions.resetFilters}
                 </button>
               )}
-              <Link
-                href="/items/new"
-                className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-              >
-                <Icons.add className="h-4 w-4" />
-                {dict.dashboard.actions.newAction}
-              </Link>
+              {openQuickAdd ? (
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  onClick={(event) => openQuickAdd(event.currentTarget)}
+                  className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+                >
+                  <Icons.add className="h-4 w-4" aria-hidden="true" />
+                  {dict.dashboard.actions.newAction}
+                </button>
+              ) : (
+                <Link
+                  href="/items/new"
+                  className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+                >
+                  <Icons.add className="h-4 w-4" aria-hidden="true" />
+                  {dict.dashboard.actions.newAction}
+                </Link>
+              )}
             </div>
           ) : (
             <>

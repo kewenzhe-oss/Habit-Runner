@@ -187,6 +187,8 @@
       "exportSuccess": "备份已导出",
       "exportError": "导出失败，请稍后重试。",
       "importSuccess": "备份已合并",
+      "previewTitle": "确认导入备份",
+      "previewSummary": "事项将新增 {itemsAdded} 个，匹配现有事项 {itemsMatched} 个。记录将新增 {checkInsAdded} 条，跳过重复记录 {checkInsSkipped} 条。",
       "importSummary": "已新增 {items} 个事项、{checkIns} 条记录。",
       "importError": "无法合并，请检查备份文件后重试。"
     },

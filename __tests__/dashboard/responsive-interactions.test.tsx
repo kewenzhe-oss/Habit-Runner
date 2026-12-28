@@ -2,6 +2,7 @@ import type { TodayItemDTO } from "@/types"
 import { act, fireEvent, render, screen } from "@testing-library/react"
 
 import { HabitList } from "@/components/dashboard/habit-list"
+import { QuickAddContext } from "@/components/dashboard/quick-add-provider"
 import { TodayCompassCard } from "@/components/dashboard/today-compass-card"
 
 const mockDismissToast = jest.fn()
@@ -135,7 +136,7 @@ it("changes energy and filtering together before the request finishes, and rolls
       dateStr="2026-10-20"
     />
   )
-  fireEvent.click(screen.getByRole("button", { name: "筛选" }))
+  fireEvent.click(screen.getByRole("button", { name: "今日精力：日常" }))
   fireEvent.click(screen.getByRole("button", { name: "微行动" }))
   expect(screen.getByRole("button", { name: "微行动" })).toHaveAttribute(
     "aria-pressed",
@@ -181,7 +182,7 @@ it("saves energy without a second network request", async () => {
       onEnergyChange={onChange}
     />
   )
-  fireEvent.click(screen.getByRole("button", { name: "筛选" }))
+  fireEvent.click(screen.getByRole("button", { name: "今日精力：日常" }))
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name: "微行动" }))
   })
@@ -294,4 +295,90 @@ it("announces both category-hidden and energy-hidden items without a negative co
   expect(screen.getByRole("status")).toHaveTextContent(
     "分类“学习与输入”：当前显示 1 项；另有 2 项已收起。"
   )
+})
+
+it("jumps only on request to the first visible unrecorded routine", () => {
+  const reading: TodayItemDTO = {
+    ...todo,
+    id: "reading",
+    type: "HABIT",
+    unitType: "BINARY",
+    title: "阅读",
+  }
+  render(
+    <HabitList
+      initialItems={[
+        {
+          ...reading,
+          id: "completed",
+          sortOrder: 0,
+          title: "散步",
+          todayCheckIn: {
+            id: "saved",
+            status: "COMPLETED",
+            actualEnergy: "NORMAL",
+          },
+        },
+        { ...reading, sortOrder: 1 },
+      ]}
+      dateStr="2026-10-20"
+    />
+  )
+
+  const next = screen.getByRole("button", { name: /一键完成“阅读”/ })
+  const row = next.closest("article")!
+  row.scrollIntoView = jest.fn()
+  fireEvent.click(screen.getByRole("button", { name: /前往下一项未记录日常/ }))
+
+  expect(next).toHaveFocus()
+  expect(row.scrollIntoView).toHaveBeenCalledWith({ block: "center" })
+  expect(screen.getByText("散步").closest("article")?.nextElementSibling).toBe(
+    row
+  )
+})
+
+it("counts only the routines that expand in low energy mode", () => {
+  const high: TodayItemDTO = {
+    ...todo,
+    id: "high",
+    type: "HABIT",
+    title: "今日要做",
+    priority: "HIGH",
+  }
+  render(
+    <HabitList
+      initialItems={[
+        high,
+        { ...high, id: "normal", title: "今日可做", priority: "NORMAL" },
+        {
+          ...high,
+          id: "off-schedule",
+          title: "明日才做",
+          priority: "NORMAL",
+          isScheduledToday: false,
+        },
+      ]}
+      dailyEnergy="LOW"
+      dateStr="2026-10-20"
+    />
+  )
+
+  expect(screen.getByRole("status")).toHaveTextContent("另有 1 项已收起")
+  fireEvent.click(screen.getByRole("button", { name: "显示全部" }))
+  expect(screen.getByText("今日可做")).toBeVisible()
+  expect(screen.queryByText("明日才做")).not.toBeInTheDocument()
+  expect(screen.getByRole("status")).toHaveTextContent("另有 0 项已收起")
+})
+
+it("opens the shared quick-add sheet from the empty dashboard", () => {
+  const openQuickAdd = jest.fn()
+  render(
+    <QuickAddContext.Provider value={openQuickAdd}>
+      <HabitList initialItems={[]} dateStr="2026-10-20" />
+    </QuickAddContext.Provider>
+  )
+
+  const button = screen.getByRole("button", { name: "新增事项" })
+  fireEvent.click(button)
+  expect(openQuickAdd).toHaveBeenCalledWith(button)
 })

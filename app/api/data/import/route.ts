@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth/next"
 import {
   BackupImportError,
   importUserData,
+  previewUserDataImport,
   type UserBackupData,
 } from "@/lib/api/data-sync"
 import {
@@ -32,6 +33,16 @@ export async function POST(req: Request) {
         },
         { status: 422 }
       )
+    }
+
+    if (new URL(req.url).searchParams.get("preview") === "1") {
+      const preview = await previewUserDataImport(
+        session.user.id,
+        parsed.data as UserBackupData
+      )
+      return NextResponse.json(preview, {
+        headers: { "Cache-Control": "private, no-store" },
+      })
     }
 
     const result = await importUserData(

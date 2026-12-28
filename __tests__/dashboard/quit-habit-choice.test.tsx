@@ -82,9 +82,9 @@ it("changes a recorded KEPT choice to LAPSED through quit-status", async () => {
 
   const kept = screen.getByRole("button", { name: /：今天达成目标/ })
   const lapsed = screen.getByRole("button", { name: /：今天未达成目标/ })
-  expect(
-    screen.getByRole("link", { name: quitHabit.title })
-  ).toBeInTheDocument()
+  expect(kept).toContainElement(screen.getByText(quitHabit.title))
+  expect(kept.querySelector(".w-16")).toBeInTheDocument()
+  expect(lapsed.querySelector(".w-16")).toBeInTheDocument()
   expect(screen.getByRole("status")).toHaveTextContent("已记录：做到了")
   expect(kept).toHaveAttribute("aria-pressed", "true")
   expect(lapsed).toHaveAttribute("aria-pressed", "false")

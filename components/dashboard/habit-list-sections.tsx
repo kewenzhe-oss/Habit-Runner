@@ -44,39 +44,32 @@ export function partitionDashboardItems(
           (item) => (item.customCategory || item.layer) === selectedCategory
         )
 
-  const shouldFilterLowEnergy = isLowEnergyMode && !showAllEnergy
-  const todayFocusItems = categoryFiltered.filter(isHabitInTodayFocus)
-  const hasHighPriorityHabit = todayFocusItems.some(
-    (i) => i.type === "HABIT" && i.priority === "HIGH"
+  const todayHabits = categoryFiltered.filter(
+    (item) => item.type !== "TODO" && isHabitInTodayFocus(item)
   )
-  const shouldFilterLowEnergyHabits =
-    shouldFilterLowEnergy && hasHighPriorityHabit
-  const energyFiltered = shouldFilterLowEnergyHabits
-    ? todayFocusItems.filter(
-        (i) =>
-          i.type === "QUIT_HABIT" ||
-          (i.type === "HABIT" && i.priority === "HIGH")
-      )
-    : todayFocusItems
+  const openTodos = categoryFiltered.filter(
+    (item) =>
+      item.type === "TODO" &&
+      (!isTodoCompleted(item) || recentlyCompletedTodoIds.has(item.id))
+  )
+  const hasHighPriorityHabit = todayHabits.some(
+    (item) => item.type === "HABIT" && item.priority === "HIGH"
+  )
+  const coreHabits = todayHabits.filter(
+    (item) =>
+      !hasHighPriorityHabit ||
+      item.type === "QUIT_HABIT" ||
+      item.priority === "HIGH"
+  )
+  const coreTodos = openTodos.filter(
+    (item) => item.priority === "HIGH" || recentlyCompletedTodoIds.has(item.id)
+  )
 
-  const allHabits = sortWithinStatusGroup(
-    energyFiltered.filter((i) => i.type === "HABIT" || i.type === "QUIT_HABIT")
+  const showCore = isLowEnergyMode && !showAllEnergy
+  const activeHabits = sortWithinStatusGroup(
+    showCore ? coreHabits : todayHabits
   )
-  // Keep routines in one stable order. Moving a row to a completed section
-  // during a save causes the restored dialog focus to scroll the page and
-  // breaks the user's spatial context.
-  const activeHabits = allHabits
-
-  const pendingTodos = sortWithinStatusGroup(
-    categoryFiltered.filter(
-      (i) =>
-        i.type === "TODO" &&
-        (!isTodoCompleted(i) || recentlyCompletedTodoIds.has(i.id)) &&
-        (!shouldFilterLowEnergy ||
-          i.priority === "HIGH" ||
-          recentlyCompletedTodoIds.has(i.id))
-    )
-  )
+  const pendingTodos = sortWithinStatusGroup(showCore ? coreTodos : openTodos)
 
   const completedTodos = categoryFiltered
     .filter(
@@ -92,13 +85,10 @@ export function partitionDashboardItems(
     })
 
   const hiddenHabitsCount = isLowEnergyMode
-    ? categoryFiltered.filter(
-        (i) =>
-          (hasHighPriorityHabit &&
-            i.type === "HABIT" &&
-            i.priority !== "HIGH") ||
-          (i.type === "TODO" && i.priority !== "HIGH" && !isTodoCompleted(i))
-      ).length
+    ? todayHabits.length -
+      coreHabits.length +
+      openTodos.length -
+      coreTodos.length
     : 0
 
   return {
@@ -171,7 +161,6 @@ export function CategoryFilterToolbar({
   onOpenManager: () => void
 }) {
   const { dict, locale } = useI18n()
-  if (categories.length === 0) return null
 
   return (
     <div className="space-y-1">

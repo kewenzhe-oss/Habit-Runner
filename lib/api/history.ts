@@ -3,6 +3,7 @@ import { CheckInStatus, EnergyLevel, ItemType, Layer } from "@/types"
 import { calculateItemStreaks } from "@/lib/api/checkin"
 import { getUserItems } from "@/lib/api/items"
 import { db } from "@/lib/db"
+import { getHabitRecordingUnit } from "@/lib/domain/checkin"
 import {
   addCalendarDays,
   calendarDayOfWeek,
@@ -14,6 +15,13 @@ import {
 
 export type HistoryStage = "STARTER" | "FORMING" | "MATURE"
 
+export type HistoryActionDetail = {
+  status: CheckInStatus
+  actualEnergy?: EnergyLevel | null
+  actualAmount?: number | null
+  unitLabel?: string | null
+}
+
 export type GlobalHeatmapDay = {
   dateStr: string
   dayOfWeek: number // 1 is Mon, ..., 7 is Sun
@@ -23,23 +31,16 @@ export type GlobalHeatmapDay = {
   hasRest: boolean
   primaryEnergy: EnergyLevel | null
   statusSummary: CheckInStatus | null
-  actions: Array<{
-    title: string
-    type: ItemType
-    status: CheckInStatus
-    actualEnergy?: EnergyLevel | null
-  }>
+  actions: Array<HistoryActionDetail & { title: string; type: ItemType }>
 }
 
-export type RecentActionRecord = {
+export type RecentActionRecord = HistoryActionDetail & {
   id: string
   itemId: string
   title: string
   date: string
   dayOfWeekZh: string
   dayOfWeekEn: string
-  status: CheckInStatus
-  actualEnergy?: EnergyLevel | null
   actionText?: string | null
 }
 
@@ -104,32 +105,63 @@ const WEEKDAY_NAMES_ZH = [
 ]
 const WEEKDAY_NAMES_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 
-type WindowCheckInRow = {
+const historyItemSelection = {
+  id: true,
+  title: true,
+  type: true,
+  unitType: true,
+  targetAmount: true,
+  unitLabel: true,
+  actionPresets: {
+    where: { energyLevel: "NORMAL" as const },
+    select: { energyLevel: true, actionText: true, description: true },
+  },
+} as const
+
+type HistoryCheckInRow = {
   id: string
   itemId: string
   date: string
-  status: string
-  actualEnergy: string | null
+  status: CheckInStatus
+  actualEnergy: EnergyLevel | null
+  actualAmount?: number | null
+  actionText?: string | null
   item: {
     id: string
     title: string
-    type: string
-    layer: string
+    type: ItemType
+    unitType?: string | null
+    targetAmount?: number | null
+    unitLabel?: string | null
+    actionPresets?: NonNullable<
+      Parameters<typeof getHabitRecordingUnit>[0]
+    >["actionPresets"]
   }
 }
 
-type LatestActionRow = {
-  id: string
-  itemId: string
-  date: string
-  status: string
-  actualEnergy: string | null
-  actionText: string | null
-  item: {
-    id: string
-    title: string
-    type: string
+function getActionDetail(row: HistoryCheckInRow): HistoryActionDetail {
+  const { item, status, actualEnergy, actualAmount, actionText } = row
+  const detail = { status, actualEnergy }
+  if (item.type !== "HABIT" || status !== "COMPLETED" || actualAmount == null) {
+    return detail
   }
+
+  // Generated measurement text keeps the unit that was in use when this was recorded.
+  const saved = actionText?.match(
+    /^(?:完成|Completed) (\S+) (.+) \(\d+%(?: ·)? (?:HIGH|NORMAL|LOW)\)$/
+  )
+  if (saved && Number(saved[1]) === actualAmount) {
+    return { ...detail, actualAmount, unitLabel: saved[2].trim() }
+  }
+  if (actionText && /^(?:已完成|Completed)[:：]/.test(actionText)) return detail
+
+  const unit = getHabitRecordingUnit(
+    { ...item, actionPresets: item.actionPresets ?? [] },
+    "zh"
+  )
+  return unit.unitType === "BINARY"
+    ? detail
+    : { ...detail, actualAmount, unitLabel: unit.unitLabel }
 }
 
 type CompletedTodoRow = {
@@ -143,10 +175,10 @@ type CompletedTodoRow = {
   checkIns: Array<{ date: string }>
 }
 
-function indexWindowCheckIns(windowCheckIns: WindowCheckInRow[]) {
-  const dateCheckInsMap = new Map<string, WindowCheckInRow[]>()
+function indexWindowCheckIns(windowCheckIns: HistoryCheckInRow[]) {
+  const dateCheckInsMap = new Map<string, HistoryCheckInRow[]>()
   const itemCheckInCountMap = new Map<string, number>()
-  const itemRecentMap = new Map<string, Map<string, WindowCheckInRow>>()
+  const itemRecentMap = new Map<string, Map<string, HistoryCheckInRow>>()
 
   for (const c of windowCheckIns) {
     const list = dateCheckInsMap.get(c.date)
@@ -212,7 +244,7 @@ function resolveDayPrimaryEnergy(
 function buildHeatmapDays(
   heatmapDates: string[],
   todayStr: string,
-  dateCheckInsMap: Map<string, WindowCheckInRow[]>
+  dateCheckInsMap: Map<string, HistoryCheckInRow[]>
 ): GlobalHeatmapDay[] {
   return heatmapDates.map((dateStr, idx) => {
     const checkInsOnDate = dateCheckInsMap.get(dateStr) || []
@@ -239,9 +271,8 @@ function buildHeatmapDays(
       }
       return {
         title: c.item.title,
-        type: c.item.type as ItemType,
-        status: c.status as CheckInStatus,
-        actualEnergy: (c.actualEnergy as EnergyLevel) || null,
+        type: c.item.type,
+        ...getActionDetail(c),
       }
     })
 
@@ -276,7 +307,7 @@ function buildHeatmapDays(
 }
 
 function formatRecentActions(
-  latestActions: LatestActionRow[]
+  latestActions: HistoryCheckInRow[]
 ): RecentActionRecord[] {
   return latestActions.map((a) => {
     const rawDow = calendarDayOfWeek(a.date)
@@ -287,8 +318,7 @@ function formatRecentActions(
       date: a.date,
       dayOfWeekZh: WEEKDAY_NAMES_ZH[rawDow] || "",
       dayOfWeekEn: WEEKDAY_NAMES_EN[rawDow] || "",
-      status: a.status as CheckInStatus,
-      actualEnergy: (a.actualEnergy as EnergyLevel) || null,
+      ...getActionDetail(a),
       actionText: a.actionText,
     }
   })
@@ -298,7 +328,7 @@ async function buildActiveHabitSummaries(
   habitItems: Awaited<ReturnType<typeof getUserItems>>,
   todayStr: string,
   thisWeekDates: string[],
-  itemRecentMap: Map<string, Map<string, WindowCheckInRow>>,
+  itemRecentMap: Map<string, Map<string, HistoryCheckInRow>>,
   itemAllTimeCountMap: Map<string, number>,
   item120CheckInsMap: Map<string, Array<{ date: string; status: string }>>
 ): Promise<{ activeItems: HistoryItemSummary[]; maxCurrentStreak: number }> {
@@ -471,7 +501,7 @@ export async function getActivityHistoryData(
       item: { type: { in: ["HABIT", "QUIT_HABIT"] } },
     },
     include: {
-      item: { select: { id: true, title: true, type: true } },
+      item: { select: historyItemSelection },
     },
     orderBy: [{ date: "desc" }, { createdAt: "desc" }],
     take: 6,
@@ -499,7 +529,7 @@ export async function getActivityHistoryData(
     },
     include: {
       item: {
-        select: { id: true, title: true, type: true, layer: true },
+        select: historyItemSelection,
       },
     },
     orderBy: { date: "asc" },
@@ -518,7 +548,7 @@ export async function getActivityHistoryData(
   })
 
   const windowIndexPromise = windowCheckInsPromise.then((windowCheckIns) =>
-    indexWindowCheckIns(windowCheckIns as WindowCheckInRow[])
+    indexWindowCheckIns(windowCheckIns)
   )
   const itemAllTimeCountMapPromise = itemAllTimeCountPromise.then(
     (rows) => new Map(rows.map((row) => [row.itemId, Number(row.count)]))
@@ -557,7 +587,7 @@ export async function getActivityHistoryData(
 
   const heatmapDays = buildHeatmapDays(heatmapDates, todayStr, dateCheckInsMap)
   const thisWeekDays = heatmapDays.slice(-7)
-  const recentActions = formatRecentActions(latestActions as LatestActionRow[])
+  const recentActions = formatRecentActions(latestActions)
   const { activeItems, maxCurrentStreak } = await activeHabitSummariesPromise
   const completedTodos = mapCompletedTodos(
     recentCompletedTodos as CompletedTodoRow[],

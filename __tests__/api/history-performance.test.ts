@@ -92,7 +92,7 @@ describe("getActivityHistoryData query scheduling", () => {
       earliestCheckIn.promise
     )
     ;(db.checkIn.findMany as jest.Mock).mockImplementation((args: any) => {
-      if (args.include?.item?.select?.layer) return windowCheckIns.promise
+      if (args.where?.date?.gte && args.include) return windowCheckIns.promise
       if (args.include?.item) return latestActions.promise
       return batchCheckIns120.promise
     })
@@ -135,11 +135,14 @@ describe("getActivityHistoryData query scheduling", () => {
         date: "2026-10-21",
         status: "COMPLETED",
         actualEnergy: "HIGH",
+        actualAmount: 20,
+        actionText: "Completed 20 pages (100% · HIGH)",
         item: {
           id: "habit-1",
           title: "Read",
           type: "HABIT",
-          layer: "LIFE",
+          unitType: "COUNT",
+          unitLabel: "chapters",
         },
       },
       {
@@ -234,6 +237,9 @@ describe("getActivityHistoryData query scheduling", () => {
         },
       ],
     })
+    expect(
+      history.heatmapDays.find((day) => day.isToday)?.actions
+    ).toMatchObject([{ actualAmount: 20, unitLabel: "pages" }])
     expect(history.heatmapDays).toHaveLength(112)
     expect(history.thisWeekDays.map((day) => day.dateStr)).toEqual([
       "2026-10-19",

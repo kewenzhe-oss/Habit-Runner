@@ -1,27 +1,19 @@
 "use client"
 
 import * as React from "react"
-import dynamic from "next/dynamic"
 import Image from "next/image"
 import Link from "next/link"
-import { usePathname, useRouter } from "next/navigation"
+import { usePathname } from "next/navigation"
 import { User } from "next-auth"
 
 import { siteConfig } from "@/config/site"
 import { getDictionary, Locale, useI18n } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
+import { QuickAddContext } from "@/components/dashboard/quick-add-provider"
 import { Icons } from "@/components/icons"
 import { NavigationPending } from "@/components/layout/navigation-pending"
 import { ModeToggle } from "@/components/mode-toggle"
 import { UserNavDisplay } from "@/components/user/user-nav-display"
-
-const QuickAddHabitModal = dynamic(
-  () =>
-    import("@/components/dashboard/quick-add-habit-modal").then(
-      (mod) => mod.QuickAddHabitModal
-    ),
-  { ssr: false }
-)
 
 interface NavbarProps extends React.HTMLAttributes<HTMLDivElement> {
   user: Pick<User, "name" | "image" | "email">
@@ -37,11 +29,8 @@ export default function Navbar({
   variant = "app",
 }: NavbarProps) {
   const pathname = usePathname()
-  const router = useRouter()
   const i18n = useI18n()
-  const [quickAddOpen, setQuickAddOpen] = React.useState(false)
-  const [quickAddMounted, setQuickAddMounted] = React.useState(false)
-  const quickAddTriggerRef = React.useRef<HTMLButtonElement>(null)
+  const openQuickAdd = React.useContext(QuickAddContext)
 
   const activeLocale = explicitLocale ?? i18n.locale
   const dict = explicitLocale ? getDictionary(explicitLocale) : i18n.dict
@@ -198,32 +187,17 @@ export default function Navbar({
                 <Icons.next className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             ) : (
-              <>
-                <button
-                  ref={quickAddTriggerRef}
-                  type="button"
-                  aria-haspopup="dialog"
-                  onClick={() => {
-                    setQuickAddMounted(true)
-                    setQuickAddOpen(true)
-                  }}
-                  className="app-navbar-action inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 active:bg-primary/80"
-                >
-                  <Icons.add className="h-3.5 w-3.5" />
-                  <span className="[overflow-wrap:anywhere]">
-                    {dict.nav.actions.addItem}
-                  </span>
-                </button>
-                {quickAddMounted && (
-                  <QuickAddHabitModal
-                    open={quickAddOpen}
-                    onOpenChange={setQuickAddOpen}
-                    getReturnFocus={() => quickAddTriggerRef.current}
-                    isAuthenticated={isAuthenticated}
-                    onSuccess={() => router.refresh()}
-                  />
-                )}
-              </>
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                onClick={(event) => openQuickAdd?.(event.currentTarget)}
+                className="app-navbar-action inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 active:bg-primary/80"
+              >
+                <Icons.add className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="[overflow-wrap:anywhere]">
+                  {dict.nav.actions.addItem}
+                </span>
+              </button>
             )}
             {(variant !== "public" || isAuthenticated) && (
               <div className="app-navbar-icon-button">

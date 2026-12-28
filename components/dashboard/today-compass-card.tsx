@@ -41,6 +41,7 @@ interface TodayCompassCardProps {
   selectedCategory?: string
   onSelectCategory?: (name: string) => void
   onOpenCategories?: (trigger: HTMLButtonElement) => void
+  onJumpToNextRecord?: () => void
   streakBeforeToday?: number
 }
 
@@ -55,6 +56,7 @@ export function TodayCompassCard({
   selectedCategory = "ALL",
   onSelectCategory,
   onOpenCategories,
+  onJumpToNextRecord,
   streakBeforeToday = 0,
 }: TodayCompassCardProps) {
   const { dict, format, locale } = useI18n()
@@ -66,6 +68,7 @@ export function TodayCompassCard({
   )
   const [isSavingEnergy, setIsSavingEnergy] = React.useState(false)
   const [filterOpen, setFilterOpen] = React.useState(false)
+  const [energyOpen, setEnergyOpen] = React.useState(false)
   const filterTrigger = React.useRef<HTMLButtonElement>(null)
   const openingCategoryManager = React.useRef(false)
 
@@ -202,9 +205,14 @@ export function TodayCompassCard({
         )
       : dict.dashboard.actions.filter
 
+  const energyLabel = energy
+    ? dict.common.energy[energy.toLowerCase() as Lowercase<EnergyLevel>]
+    : dict.dashboard.energySelector.unset
+  const energyLabelId = React.useId()
+
   return (
     <div data-completion-state={state.toLowerCase()}>
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+      <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <p className="text-ui-meta text-muted-foreground">
             {formattedTodayLabel}
@@ -213,99 +221,140 @@ export function TodayCompassCard({
             {headerTitle}
           </Heading>
         </div>
-        <Popover open={filterOpen} onOpenChange={setFilterOpen}>
-          <PopoverTrigger asChild>
-            <button
-              ref={filterTrigger}
-              type="button"
-              className="inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded-md px-1.5 text-ui-meta font-medium text-muted-foreground hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label={
-                selectedCategory === "ALL"
-                  ? undefined
-                  : `${dict.dashboard.actions.filter}: ${filterLabel}`
-              }
-            >
-              <span className="truncate">{filterLabel}</span>
-              <Icons.mixer
-                aria-hidden="true"
-                className="size-4 shrink-0 text-muted-foreground"
-              />
-            </button>
-          </PopoverTrigger>
-          <PopoverContent
-            aria-label={dict.dashboard.actions.filter}
-            align="end"
-            className="w-[min(20rem,calc(100vw-1.5rem))] space-y-3 rounded-xl"
-            onCloseAutoFocus={(event) => {
-              if (openingCategoryManager.current) {
-                event.preventDefault()
-                openingCategoryManager.current = false
-              }
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          <Popover
+            open={energyOpen}
+            onOpenChange={(open) => {
+              setEnergyOpen(open)
+              if (open) setFilterOpen(false)
             }}
           >
-            {onSelectCategory && (
-              <CategoryFilterToolbar
-                categories={categories}
-                selectedCategory={selectedCategory}
-                onSelectCategory={(name) => {
-                  onSelectCategory(name)
-                  setFilterOpen(false)
-                }}
-                onOpenManager={() => {
-                  if (!filterTrigger.current || !onOpenCategories) return
-                  openingCategoryManager.current = true
-                  setFilterOpen(false)
-                  onOpenCategories(filterTrigger.current)
-                }}
-              />
-            )}
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center justify-between gap-x-2">
-                <span
-                  id="today-energy-label"
-                  className="text-ui-meta font-medium text-muted-foreground"
-                >
-                  {dict.dashboard.energySelector.title}
-                </span>
-                {isSavingEnergy && (
-                  <span
-                    role="status"
-                    className="text-ui-meta text-muted-foreground"
-                  >
-                    {dict.dashboard.energySelector.saving}
-                  </span>
-                )}
-              </div>
-              <div
-                role="group"
-                aria-labelledby="today-energy-label"
-                className="grid grid-cols-2 gap-1 rounded-lg bg-muted/60 p-1"
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                aria-label={
+                  energy
+                    ? format(dict.dashboard.energySelector.trigger, {
+                        energy: energyLabel,
+                      })
+                    : dict.dashboard.energySelector.title
+                }
+                className="inline-flex min-h-11 items-center gap-1 rounded-md px-1.5 text-ui-meta font-medium text-muted-foreground hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                {(["HIGH", "NORMAL", "LOW", "REST"] as const).map((level) => (
-                  <button
-                    key={level}
-                    type="button"
-                    aria-pressed={energy === level}
-                    disabled={isSavingEnergy}
-                    onClick={() => saveEnergy(level)}
-                    className={cn(
-                      "min-h-11 rounded-md px-2 text-ui-meta font-medium [overflow-wrap:anywhere] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
-                      energy === level
-                        ? "bg-card text-foreground"
-                        : "text-muted-foreground hover:text-foreground"
-                    )}
+                <Icons.highEnergy
+                  aria-hidden="true"
+                  className="size-4 shrink-0"
+                />
+                <span>{energyLabel}</span>
+              </button>
+            </PopoverTrigger>
+            <PopoverContent
+              aria-labelledby={energyLabelId}
+              align="end"
+              className="w-[min(17rem,calc(100vw-1.5rem))] rounded-xl"
+            >
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center justify-between gap-x-2">
+                  <span
+                    id={energyLabelId}
+                    className="text-ui-meta font-medium text-muted-foreground"
                   >
-                    {
-                      dict.common.energy[
-                        level.toLowerCase() as Lowercase<EnergyLevel>
-                      ]
-                    }
-                  </button>
-                ))}
+                    {dict.dashboard.energySelector.title}
+                  </span>
+                  {isSavingEnergy && (
+                    <span
+                      role="status"
+                      className="text-ui-meta text-muted-foreground"
+                    >
+                      {dict.dashboard.energySelector.saving}
+                    </span>
+                  )}
+                </div>
+                <div
+                  role="group"
+                  aria-labelledby={energyLabelId}
+                  className="grid grid-cols-2 gap-1 rounded-lg bg-muted/60 p-1"
+                >
+                  {(["HIGH", "NORMAL", "LOW", "REST"] as const).map((level) => (
+                    <button
+                      key={level}
+                      type="button"
+                      aria-pressed={energy === level}
+                      disabled={isSavingEnergy}
+                      onClick={() => saveEnergy(level)}
+                      className={cn(
+                        "min-h-11 rounded-md px-2 text-ui-meta font-medium [overflow-wrap:anywhere] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
+                        energy === level
+                          ? "bg-card text-foreground"
+                          : "text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      {
+                        dict.common.energy[
+                          level.toLowerCase() as Lowercase<EnergyLevel>
+                        ]
+                      }
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
-          </PopoverContent>
-        </Popover>
+            </PopoverContent>
+          </Popover>
+          <Popover
+            open={filterOpen}
+            onOpenChange={(open) => {
+              setFilterOpen(open)
+              if (open) setEnergyOpen(false)
+            }}
+          >
+            <PopoverTrigger asChild>
+              <button
+                ref={filterTrigger}
+                type="button"
+                className="inline-flex min-h-11 min-w-0 max-w-24 items-center gap-1.5 rounded-md px-1.5 text-ui-meta font-medium text-muted-foreground hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-w-48"
+                aria-label={
+                  selectedCategory === "ALL"
+                    ? undefined
+                    : `${dict.dashboard.actions.filter}: ${filterLabel}`
+                }
+              >
+                <span className="truncate">{filterLabel}</span>
+                <Icons.mixer
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-muted-foreground"
+                />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent
+              aria-label={dict.dashboard.actions.filter}
+              align="end"
+              className="w-[min(20rem,calc(100vw-1.5rem))] space-y-3 rounded-xl"
+              onCloseAutoFocus={(event) => {
+                if (openingCategoryManager.current) {
+                  event.preventDefault()
+                  openingCategoryManager.current = false
+                }
+              }}
+            >
+              {onSelectCategory && (
+                <CategoryFilterToolbar
+                  categories={categories}
+                  selectedCategory={selectedCategory}
+                  onSelectCategory={(name) => {
+                    onSelectCategory(name)
+                    setFilterOpen(false)
+                  }}
+                  onOpenManager={() => {
+                    if (!filterTrigger.current || !onOpenCategories) return
+                    openingCategoryManager.current = true
+                    setFilterOpen(false)
+                    onOpenCategories(filterTrigger.current)
+                  }}
+                />
+              )}
+            </PopoverContent>
+          </Popover>
+        </div>
       </div>
 
       {totalHabitsCount > 0 && (
@@ -356,18 +405,36 @@ export function TodayCompassCard({
                 }}
               />
             </div>
-            <span
-              data-full-count={fullProgressLabel}
-              className="inline-grid shrink-0 text-ui-meta tabular-nums text-muted-foreground after:invisible after:col-start-1 after:row-start-1 after:content-[attr(data-full-count)]"
+            <button
+              type="button"
+              onClick={onJumpToNextRecord}
+              disabled={!onJumpToNextRecord}
+              aria-label={
+                onJumpToNextRecord
+                  ? format(compassDict.jumpToNext, {
+                      progress: progressRatioLabel,
+                    })
+                  : progressRatioLabel
+              }
+              className="group -my-3.5 inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md px-1 text-ui-meta tabular-nums text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring enabled:hover:text-foreground"
             >
               <span
-                aria-live="polite"
-                aria-atomic="true"
-                className="col-start-1 row-start-1"
+                data-full-count={fullProgressLabel}
+                className="inline-grid after:invisible after:col-start-1 after:row-start-1 after:content-[attr(data-full-count)]"
               >
-                {progressRatioLabel}
+                <span
+                  aria-live="polite"
+                  aria-atomic="true"
+                  className="col-start-1 row-start-1"
+                >
+                  {progressRatioLabel}
+                </span>
               </span>
-            </span>
+              <Icons.down
+                aria-hidden="true"
+                className="size-3.5 group-disabled:invisible"
+              />
+            </button>
           </div>
         </div>
       )}

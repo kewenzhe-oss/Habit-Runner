@@ -7,6 +7,7 @@
     "todayTitle": "Today",
     "allDoneTitle": "All done",
     "restTitle": "Rest day",
+    "jumpToNext": "{progress}. Go to the next unrecorded routine",
     "doneRatio": "{checked} of {total} recorded",
     "streakUnit": "Streak",
     "doneSectionTitle": "Recorded ({count})",
@@ -42,6 +43,8 @@
     }
   },
   "energySelector": {
+    "unset": "Energy",
+    "trigger": "Today’s energy: {energy}",
     "title": "Daily Energy State",
     "optionalTag": "(Optional)",
     "description": "Match your actual energy state to adapt action difficulty and avoid burnout",

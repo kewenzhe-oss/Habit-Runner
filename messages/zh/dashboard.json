@@ -7,6 +7,7 @@
     "todayTitle": "今日",
     "allDoneTitle": "全部完成",
     "restTitle": "主动休整",
+    "jumpToNext": "{progress}，前往下一项未记录日常",
     "doneRatio": "已记录 {checked}/{total}",
     "streakUnit": "连续",
     "doneSectionTitle": "已记录 ({count})",
@@ -42,6 +43,8 @@
     }
   },
   "energySelector": {
+    "unset": "精力",
+    "trigger": "今日精力：{energy}",
     "title": "今日能量状态",
     "optionalTag": "（可选）",
     "description": "根据今天的真实状态选择能量水平，行动难度将自动适配，避免过度消耗",

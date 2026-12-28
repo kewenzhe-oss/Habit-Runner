@@ -187,7 +187,9 @@
       "exportSuccess": "Backup exported",
       "exportError": "Could not export. Please try again.",
       "importSuccess": "Backup merged",
-      "importSummary": "Added {items} items and {checkIns} records.",
+      "previewTitle": "Review backup import",
+      "previewSummary": "Add {itemsAdded} item{itemSuffix} and match {itemsMatched} to existing items. Add {checkInsAdded} record{recordSuffix} and skip {checkInsSkipped} duplicate{duplicateSuffix}.",
+      "importSummary": "Added {items} item{itemSuffix} and {checkIns} record{recordSuffix}.",
       "importError": "Could not merge. Check the backup file and try again."
     },
     "preferencesTitle": "Display preferences",

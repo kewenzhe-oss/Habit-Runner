@@ -13,6 +13,8 @@ import {
 } from "@/components/ui/popover"
 import { Icons } from "@/components/icons"
 
+import { formatHistoryAction } from "./history-action"
+
 interface Compact4WeekMatrixProps {
   days: GlobalHeatmapDay[]
 }
@@ -72,7 +74,7 @@ export function Compact4WeekMatrix({ days }: Compact4WeekMatrixProps) {
   const { dict, locale } = useI18n()
   const actDict = dict.insights.activityHistory
   const formingDict = actDict.forming || {}
-  const heatmapDict = actDict.heatmap || {}
+  const heatmapDict = actDict.heatmap
 
   // Take the last 28 days (4 full natural weeks)
   const visibleDays = days.slice(-28)
@@ -272,7 +274,14 @@ export function Compact4WeekMatrix({ days }: Compact4WeekMatrixProps) {
                             </button>
                           </PopoverTrigger>
                           <PopoverContent
-                            className="max-h-64 w-64 max-w-[calc(100vw-2rem)] overflow-y-auto text-ui-meta"
+                            className="max-h-[min(16rem,var(--radix-popover-content-available-height))] w-64 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain text-ui-meta"
+                            collisionPadding={12}
+                            onOpenAutoFocus={(event) => {
+                              event.preventDefault()
+                              if (event.target instanceof HTMLElement) {
+                                event.target.focus({ preventScroll: true })
+                              }
+                            }}
                             aria-label={description}
                           >
                             <p className="font-semibold">{day.dateStr}</p>
@@ -291,17 +300,11 @@ export function Compact4WeekMatrix({ days }: Compact4WeekMatrixProps) {
                                 {day.actions.map((action, index) => (
                                   <li key={index} className="break-words">
                                     {action.title} ·{" "}
-                                    {
-                                      {
-                                        COMPLETED: zh ? "完成" : "Completed",
-                                        KEPT: zh ? "保持" : "Kept",
-                                        REST: zh ? "休整" : "Rest",
-                                        LAPSED: zh
-                                          ? "记录发生"
-                                          : "Occurrence recorded",
-                                        SKIPPED: zh ? "跳过" : "Skipped",
-                                      }[action.status]
-                                    }
+                                    {formatHistoryAction(
+                                      action,
+                                      heatmapDict,
+                                      locale
+                                    )}
                                   </li>
                                 ))}
                               </ul>

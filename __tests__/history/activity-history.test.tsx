@@ -227,6 +227,9 @@ describe("Activity History Components", () => {
                   title: "晨跑",
                   type: "HABIT" as const,
                   status: "COMPLETED" as const,
+                  actualEnergy: "LOW" as const,
+                  actualAmount: 5,
+                  unitLabel: "分钟",
                 },
               ]
             : [],
@@ -252,7 +255,7 @@ describe("Activity History Components", () => {
     const firstDay = dateButtons[0]
     expect(firstDay).toHaveAttribute(
       "aria-label",
-      expect.stringMatching(/^2026-07-24 · 充沛 · 2 次行动 · 晨跑$/)
+      expect.stringMatching(/^2026-07-24 · 充沛 · 2 次行动$/)
     )
     expect(firstDay.querySelector('[data-signal="high"]')).toBeInTheDocument()
 
@@ -263,6 +266,7 @@ describe("Activity History Components", () => {
 
     await user.click(firstDay)
     expect(screen.getByRole("dialog")).toHaveTextContent("晨跑")
+    expect(screen.getByRole("dialog")).toHaveTextContent(/5 分钟 · 微行动/)
     await user.click(document.body)
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   })
@@ -458,7 +462,7 @@ describe("Activity History Components", () => {
     expect(screen.getByText("1 total completion")).toBeInTheDocument()
     expect(
       screen.getByRole("button", {
-        name: /2026-08-24 · Completed · 1 action · Morning walk/,
+        name: /^2026-08-24 · Completed · 1 action$/,
       })
     ).toBeInTheDocument()
   })

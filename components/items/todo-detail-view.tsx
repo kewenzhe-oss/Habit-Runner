@@ -68,6 +68,7 @@ export function TodoDetailView({
   }, [item.checkIns, item.status, item.todoRecurrence, todayStr])
   const [isCompleted, setIsCompleted] = React.useState(completedInCurrentPeriod)
   const [isLoading, setIsLoading] = React.useState(false)
+  const [isRefreshing, startRefresh] = React.useTransition()
   const statusMutationRef = React.useRef<ClientMutationKey | null>(null)
 
   React.useEffect(() => {
@@ -77,9 +78,11 @@ export function TodoDetailView({
   const isOverdue = !isCompleted && item.dueDate && item.dueDate < todayStr
 
   const handleToggleStatus = async () => {
-    if (isLoading) return
+    if (isLoading || isRefreshing) return
+    const previous = isCompleted
+    const nextStatus = previous ? "ACTIVE" : "COMPLETED"
     setIsLoading(true)
-    const nextStatus = isCompleted ? "ACTIVE" : "COMPLETED"
+    setIsCompleted(!previous)
     const currentCompletion = item.checkIns?.find((checkIn) => {
       if (checkIn.status !== "COMPLETED") return false
       if (item.todoRecurrence === "WEEKLY") {
@@ -122,17 +125,9 @@ export function TodoDetailView({
       const result = (await res.json()) as { todayCheckIn?: unknown }
       statusMutationRef.current = null
       setIsCompleted(Boolean(result.todayCheckIn))
-      toast({
-        title: isCompleted
-          ? locale === "zh"
-            ? "已重新设为待办"
-            : "Task marked as active"
-          : locale === "zh"
-            ? "待办已办结"
-            : "Task completed!",
-      })
-      router.refresh()
+      startRefresh(() => router.refresh())
     } catch (error: unknown) {
+      setIsCompleted(previous)
       toast({
         title:
           error instanceof CheckInMutationConflictError &&
@@ -155,7 +150,7 @@ export function TodoDetailView({
         variant: "destructive",
       })
       if (error instanceof CheckInMutationConflictError) {
-        router.refresh()
+        startRefresh(() => router.refresh())
       }
     } finally {
       setIsLoading(false)
@@ -273,7 +268,7 @@ export function TodoDetailView({
           <button
             type="button"
             onClick={handleToggleStatus}
-            disabled={isLoading}
+            aria-disabled={isLoading || isRefreshing}
             className={cn(
               buttonVariants({
                 variant: isCompleted ? "outline" : "default",

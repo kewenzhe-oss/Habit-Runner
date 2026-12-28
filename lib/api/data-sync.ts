@@ -302,21 +302,21 @@ class UniqueLookup {
   }
 }
 
-async function importItems(
-  tx: DbClient,
-  userId: string,
-  items: UserBackupData["items"],
-  categoryMap: Map<string, string>
-): Promise<{
-  itemRefMap: Map<string, string>
-  typedItemLookup: UniqueLookup
-  titleLookup: UniqueLookup
-  itemsImported: number
-}> {
-  const existingItems = await tx.item.findMany({
-    where: { userId },
-    select: { id: true, title: true, type: true, sourceId: true },
-  })
+type ExistingBackupItem = {
+  id: string
+  title: string
+  type: ItemType
+  sourceId: string | null
+}
+
+function getBackupSourceId(item: UserBackupData["items"][number]) {
+  return item.sourceId || (item.itemRef ? `backup:${item.itemRef}` : null)
+}
+
+function matchBackupItems(
+  existingItems: ExistingBackupItem[],
+  items: UserBackupData["items"]
+) {
   const existingById = new Map(existingItems.map((item) => [item.id, item.id]))
   const existingBySourceId = new Map(
     existingItems.flatMap((item) =>
@@ -336,10 +336,13 @@ async function importItems(
     sourceId: string | null
   }> = []
 
+  const newSourceIds = new Set<string>()
   for (const item of items) {
+    const sourceId = getBackupSourceId(item)
     const stableMatch =
       (item.sourceId ? existingBySourceId.get(item.sourceId) : undefined) ||
-      (item.itemRef ? existingById.get(item.itemRef) : undefined)
+      (item.itemRef ? existingById.get(item.itemRef) : undefined) ||
+      (sourceId ? existingBySourceId.get(sourceId) : undefined)
     const legacyMatch =
       !item.itemRef && !item.sourceId
         ? typedItemLookup.get(`${item.type}::${item.title}`)
@@ -351,12 +354,52 @@ async function importItems(
       continue
     }
 
-    itemsToCreate.push({
-      input: item,
-      sourceId:
-        item.sourceId || (item.itemRef ? `backup:${item.itemRef}` : null),
-    })
+    if (sourceId) {
+      if (newSourceIds.has(sourceId)) {
+        throw new BackupImportError(
+          "Backup items share the same source identity"
+        )
+      }
+      newSourceIds.add(sourceId)
+    }
+    itemsToCreate.push({ input: item, sourceId })
   }
+
+  return { itemsToCreate, itemRefMap, typedItemLookup, titleLookup }
+}
+
+type BackupItemLookup = Omit<
+  ReturnType<typeof matchBackupItems>,
+  "itemsToCreate"
+>
+
+function indexNewBackupItem(
+  item: UserBackupData["items"][number],
+  id: string,
+  { itemRefMap, typedItemLookup, titleLookup }: BackupItemLookup
+) {
+  if (item.itemRef) itemRefMap.set(item.itemRef, id)
+  typedItemLookup.add(`${item.type}::${item.title}`, id)
+  titleLookup.add(item.title, id)
+}
+
+function readBackupItems(tx: DbClient, userId: string) {
+  return tx.item.findMany({
+    where: { userId },
+    select: { id: true, title: true, type: true, sourceId: true },
+  })
+}
+
+async function importItems(
+  tx: DbClient,
+  userId: string,
+  items: UserBackupData["items"],
+  categoryMap: Map<string, string>
+) {
+  const { itemsToCreate, ...lookup } = matchBackupItems(
+    await readBackupItems(tx, userId),
+    items
+  )
 
   const createdItems: Array<{ id: string; title: string; type: ItemType }> = []
   for (let i = 0; i < itemsToCreate.length; i += ITEM_CREATE_CHUNK_SIZE) {
@@ -421,31 +464,18 @@ async function importItems(
     createdItems.push(...batchCreated)
   }
 
-  for (let i = 0; i < createdItems.length; i++) {
-    const created = createdItems[i]
-    const itemInput = itemsToCreate[i]?.input
-    if (!itemInput) continue
-    if (itemInput.itemRef) itemRefMap.set(itemInput.itemRef, created.id)
-    typedItemLookup.add(`${created.type}::${created.title}`, created.id)
-    titleLookup.add(created.title, created.id)
-  }
+  createdItems.forEach((created, index) => {
+    indexNewBackupItem(itemsToCreate[index].input, created.id, lookup)
+  })
 
-  return {
-    itemRefMap,
-    typedItemLookup,
-    titleLookup,
-    itemsImported: createdItems.length,
-  }
+  return { ...lookup, itemsImported: createdItems.length }
 }
 
-async function importCheckIns(
-  tx: DbClient,
+function resolveBackupCheckIns(
   userId: string,
   checkIns: UserBackupData["checkIns"],
-  itemRefMap: Map<string, string>,
-  typedItemLookup: UniqueLookup,
-  titleLookup: UniqueLookup
-): Promise<number> {
+  { itemRefMap, typedItemLookup, titleLookup }: BackupItemLookup
+) {
   const rows: Prisma.CheckInCreateManyInput[] = []
   const unresolved: string[] = []
   for (const checkIn of checkIns) {
@@ -486,6 +516,13 @@ async function importCheckIns(
     )
   }
 
+  return rows
+}
+
+async function importCheckIns(
+  tx: DbClient,
+  rows: Prisma.CheckInCreateManyInput[]
+) {
   if (rows.length === 0) return 0
 
   let totalInserted = 0
@@ -521,6 +558,73 @@ async function importDailyEnergyStates(
   }
 }
 
+export interface BackupImportPreview {
+  itemsAdded: number
+  itemsMatched: number
+  checkInsAdded: number
+  checkInsSkipped: number
+}
+
+export async function previewUserDataImport(
+  userId: string,
+  backup: UserBackupData
+): Promise<BackupImportPreview> {
+  return db.$transaction(
+    async (tx) => {
+      const items = backup.items ?? []
+      const existingItems = await readBackupItems(tx, userId)
+      const { itemsToCreate, ...lookup } = matchBackupItems(
+        existingItems,
+        items
+      )
+      const existingIds = new Set(existingItems.map(({ id }) => id))
+      let previewId = 0
+      for (const { input } of itemsToCreate) {
+        while (existingIds.has(`preview:${previewId}`)) previewId++
+        indexNewBackupItem(input, `preview:${previewId++}`, lookup)
+      }
+
+      const rows = resolveBackupCheckIns(userId, backup.checkIns ?? [], lookup)
+      const existingTargetIds = new Set<string>()
+      let firstDate: string | undefined
+      let lastDate: string | undefined
+      for (const { itemId, date } of rows) {
+        if (!existingIds.has(itemId)) continue
+        existingTargetIds.add(itemId)
+        if (!firstDate || date < firstDate) firstDate = date
+        if (!lastDate || date > lastDate) lastDate = date
+      }
+      const existingCheckIns = existingTargetIds.size
+        ? await tx.checkIn.findMany({
+            where: {
+              userId,
+              itemId: { in: Array.from(existingTargetIds) },
+              date: { gte: firstDate, lte: lastDate },
+            },
+            select: { itemId: true, date: true },
+          })
+        : []
+      const seen = new Set(
+        existingCheckIns.map(({ itemId, date }) => `${itemId}:${date}`)
+      )
+      let checkInsAdded = 0
+      for (const { itemId, date } of rows) {
+        const key = `${itemId}:${date}`
+        if (seen.has(key)) continue
+        seen.add(key)
+        checkInsAdded++
+      }
+      return {
+        itemsAdded: itemsToCreate.length,
+        itemsMatched: items.length - itemsToCreate.length,
+        checkInsAdded,
+        checkInsSkipped: rows.length - checkInsAdded,
+      }
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead }
+  )
+}
+
 export async function importUserData(
   userId: string,
   backup: UserBackupData
@@ -533,17 +637,15 @@ export async function importUserData(
         backup.categories || []
       )
 
-      const { itemRefMap, typedItemLookup, titleLookup, itemsImported } =
-        await importItems(tx, userId, backup.items || [], categoryMap)
-
-      const checkInsImported = await importCheckIns(
+      const { itemsImported, ...lookup } = await importItems(
         tx,
         userId,
-        backup.checkIns || [],
-        itemRefMap,
-        typedItemLookup,
-        titleLookup
+        backup.items || [],
+        categoryMap
       )
+
+      const rows = resolveBackupCheckIns(userId, backup.checkIns || [], lookup)
+      const checkInsImported = await importCheckIns(tx, rows)
       await importDailyEnergyStates(tx, userId, backup.dailyEnergyStates || [])
 
       return { itemsImported, checkInsImported }

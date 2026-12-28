@@ -18,6 +18,8 @@ import {
 } from "@/components/ui/popover"
 import { Icons } from "@/components/icons"
 
+import { formatHistoryAction } from "./history-action"
+
 interface GlobalActivityHeatmapProps {
   days: GlobalHeatmapDay[]
   defaultWindowWeeks?: 4 | 8 | 16
@@ -144,30 +146,6 @@ export function GlobalActivityHeatmap({
 
   const yLabels = locale === "zh" ? Y_AXIS_ZH : Y_AXIS_EN
 
-  const getActionName = (action: GlobalHeatmapDay["actions"][number]) => {
-    if (action.status === "REST") {
-      return `${action.title} (${heatmapDict.actionStatusRest})`
-    }
-    return action.title
-  }
-
-  const getActionStatus = (
-    status: GlobalHeatmapDay["actions"][number]["status"]
-  ) => {
-    switch (status) {
-      case "KEPT":
-        return heatmapDict.actionStatusKept
-      case "LAPSED":
-        return heatmapDict.actionStatusLapsed
-      case "REST":
-        return heatmapDict.actionStatusRest
-      case "SKIPPED":
-        return heatmapDict.actionStatusSkipped
-      default:
-        return heatmapDict.actionStatusCompleted
-    }
-  }
-
   const getDayStatus = (day: GlobalHeatmapDay) => {
     if (day.isFuture) return heatmapDict.statusUpcoming
     if (day.totalCount > 0) {
@@ -193,16 +171,8 @@ export function GlobalActivityHeatmap({
     return heatmapDict.legendEmpty
   }
 
-  const getActionList = (day: GlobalHeatmapDay) => {
-    if (day.actions.length > 0) {
-      return day.actions.map(getActionName).join(locale === "zh" ? "、" : ", ")
-    }
-    if (day.hasRest) return heatmapDict.restRecord
-    return heatmapDict.noActions
-  }
-
   const getDayAriaLabel = (day: GlobalHeatmapDay) =>
-    `${day.dateStr} · ${getDayStatus(day)} · ${getActionList(day)}`
+    `${day.dateStr} · ${getDayStatus(day)}`
 
   const handleDayKeyDown = (
     event: React.KeyboardEvent<HTMLButtonElement>,
@@ -396,12 +366,19 @@ export function GlobalActivityHeatmap({
                         </button>
                       </PopoverTrigger>
                       <PopoverContent
-                        className="w-72 max-w-[calc(100vw-2rem)] space-y-3 text-ui-body"
+                        className="flex max-h-[min(24rem,var(--radix-popover-content-available-height))] w-72 max-w-[calc(100vw-2rem)] flex-col gap-3 text-ui-body"
                         side="top"
+                        collisionPadding={12}
+                        onOpenAutoFocus={(event) => {
+                          event.preventDefault()
+                          if (event.target instanceof HTMLElement) {
+                            event.target.focus({ preventScroll: true })
+                          }
+                        }}
                         align="center"
                         aria-label={ariaLabel}
                       >
-                        <div className="flex items-start justify-between gap-3 border-b pb-2">
+                        <div className="flex shrink-0 items-start justify-between gap-3 border-b pb-2">
                           <div>
                             <p className="font-semibold text-foreground">
                               {day.dateStr}
@@ -421,7 +398,12 @@ export function GlobalActivityHeatmap({
                           </span>
                         </div>
 
-                        <div>
+                        <div
+                          tabIndex={0}
+                          role="region"
+                          aria-label={heatmapDict.actionsLabel}
+                          className="min-h-0 space-y-3 overflow-y-auto overscroll-contain rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                        >
                           <p className="mb-1.5 text-ui-meta font-semibold text-muted-foreground">
                             {heatmapDict.actionsLabel}
                           </p>
@@ -435,8 +417,12 @@ export function GlobalActivityHeatmap({
                                   <span className="min-w-0 font-medium text-foreground [overflow-wrap:anywhere]">
                                     {action.title}
                                   </span>
-                                  <span className="text-ui-meta text-muted-foreground">
-                                    {getActionStatus(action.status)}
+                                  <span className="min-w-0 text-ui-meta text-muted-foreground [overflow-wrap:anywhere]">
+                                    {formatHistoryAction(
+                                      action,
+                                      heatmapDict,
+                                      locale
+                                    )}
                                   </span>
                                 </li>
                               ))}
@@ -448,13 +434,12 @@ export function GlobalActivityHeatmap({
                                 : heatmapDict.noActions}
                             </p>
                           )}
+                          {day.hasRest && day.totalCount > 0 && (
+                            <p className="rounded-md border border-state-rest/20 bg-state-rest/10 px-2 py-1.5 text-state-rest-ink">
+                              {heatmapDict.restAlsoRecorded}
+                            </p>
+                          )}
                         </div>
-
-                        {day.hasRest && day.totalCount > 0 && (
-                          <p className="rounded-md border border-state-rest/20 bg-state-rest/10 px-2 py-1.5 text-state-rest-ink">
-                            {heatmapDict.restAlsoRecorded}
-                          </p>
-                        )}
                       </PopoverContent>
                     </Popover>
                   )

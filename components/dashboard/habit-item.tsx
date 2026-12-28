@@ -846,90 +846,55 @@ export const HabitItem = React.memo(function HabitItem({
         className="habit-row focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
         {item.type === "QUIT_HABIT" ? (
-          <div className="flex min-h-14 min-w-0 items-center gap-2 px-3 sm:px-4">
-            <Link
-              data-row-action=""
-              href={`/items/${item.id}`}
-              className="flex min-h-11 min-w-0 flex-1 items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-            >
-              {rowTitle}
-            </Link>
-            <div
-              role="group"
-              aria-label={format(itemCopy.quitGroupAria, {
-                title: item.title,
-              })}
-              aria-busy={isLoading || undefined}
-              onClick={(e) => e.stopPropagation()}
-              className="ml-auto flex shrink-0 items-center"
-            >
-              <button
-                type="button"
-                onClick={(e) => handleQuitStatus("KEPT", e)}
-                aria-disabled={isLoading || undefined}
-                aria-label={format(itemCopy.quitKeptAria, {
-                  title: item.title,
-                })}
-                aria-pressed={checkInStatus === "KEPT"}
-                className={cn(
-                  "inline-flex min-h-11 items-center justify-center rounded-md px-1.5 transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:opacity-70 motion-reduce:transition-none",
-                  checkInStatus === "KEPT"
-                    ? "font-semibold text-foreground"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                <span className="inline-flex h-8 items-center gap-1 whitespace-nowrap text-xs">
-                  {checkInStatus === "KEPT" &&
-                    (isLoading ? (
-                      <Icons.spinner
-                        aria-hidden="true"
-                        className="size-3.5 animate-spin text-state-complete-solid"
-                      />
-                    ) : (
-                      <Icons.check
-                        aria-hidden="true"
-                        className="size-3.5 text-state-complete-solid"
-                      />
-                    ))}
-                  {itemCopy.quitKeptButton}
-                </span>
-              </button>
-              <span
-                aria-hidden="true"
-                className="h-3 w-px shrink-0 bg-border"
-              />
-              <button
-                type="button"
-                onClick={(e) => handleQuitStatus("LAPSED", e)}
-                aria-disabled={isLoading || undefined}
-                aria-label={format(itemCopy.quitLapsedAria, {
-                  title: item.title,
-                })}
-                aria-pressed={checkInStatus === "LAPSED"}
-                className={cn(
-                  "inline-flex min-h-11 items-center justify-center rounded-md px-1.5 transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:opacity-70 motion-reduce:transition-none",
-                  checkInStatus === "LAPSED"
-                    ? "font-semibold text-foreground"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                <span className="inline-flex h-8 items-center gap-1 whitespace-nowrap text-xs">
-                  {checkInStatus === "LAPSED" &&
-                    (isLoading ? (
-                      <Icons.spinner
-                        aria-hidden="true"
-                        className="size-3.5 animate-spin text-state-complete-solid"
-                      />
-                    ) : (
-                      <Icons.check
-                        aria-hidden="true"
-                        className="size-3.5 text-state-complete-solid"
-                      />
-                    ))}
-                  {itemCopy.quitLapsedButton}
-                </span>
-              </button>
-            </div>
+          <div
+            role="group"
+            aria-label={format(itemCopy.quitGroupAria, { title: item.title })}
+            aria-busy={isLoading || undefined}
+            className="flex min-h-14 min-w-0 items-stretch pr-1"
+          >
+            {(["KEPT", "LAPSED"] as const).map((choice) => {
+              const kept = choice === "KEPT"
+              const selected = checkInStatus === choice
+              const Mark = isLoading ? Icons.spinner : Icons.check
+              return (
+                <button
+                  key={choice}
+                  type="button"
+                  data-row-action={kept ? "" : undefined}
+                  onClick={(event) => handleQuitStatus(choice, event)}
+                  aria-disabled={isLoading || undefined}
+                  aria-label={format(
+                    kept ? itemCopy.quitKeptAria : itemCopy.quitLapsedAria,
+                    { title: item.title }
+                  )}
+                  aria-pressed={selected}
+                  className={cn(
+                    "flex min-h-11 items-center rounded-md py-1 text-xs transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none",
+                    kept
+                      ? "min-w-0 flex-1 justify-between gap-1 pl-3 sm:pl-4"
+                      : "shrink-0",
+                    selected ? "text-foreground" : "text-muted-foreground"
+                  )}
+                >
+                  {kept && (
+                    <span className="min-w-0 text-left text-foreground">
+                      {rowTitle}
+                    </span>
+                  )}
+                  <span className="flex w-16 shrink-0 items-center justify-center gap-1">
+                    <Mark
+                      aria-hidden="true"
+                      className={cn(
+                        "size-3 shrink-0 text-state-complete-solid",
+                        !selected && "invisible",
+                        isLoading && "motion-safe:animate-spin"
+                      )}
+                    />
+                    {kept ? itemCopy.quitKeptButton : itemCopy.quitLapsedButton}
+                  </span>
+                </button>
+              )
+            })}
             <p role="status" aria-live="polite" className="sr-only">
               {isLoading
                 ? dict.dashboard.energySelector.saving

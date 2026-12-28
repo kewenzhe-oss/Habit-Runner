@@ -3,6 +3,7 @@
 import {
   BackupImportError,
   importUserData,
+  previewUserDataImport,
   type UserBackupData,
 } from "@/lib/api/data-sync"
 import { db } from "@/lib/db"
@@ -19,6 +20,7 @@ jest.mock("@/lib/db", () => {
       create: jest.fn(),
     },
     checkIn: {
+      findMany: jest.fn(),
       createMany: jest.fn(),
     },
     dailyEnergyState: {
@@ -151,6 +153,47 @@ describe("importUserData", () => {
       ],
       skipDuplicates: true,
     })
+  })
+
+  it("previews matching items and duplicate dates without writing", async () => {
+    ;(db.item.findMany as jest.Mock).mockResolvedValue([
+      { id: "saved", title: "阅读", type: "HABIT", sourceId: "backup:old" },
+    ])
+    ;(db.checkIn.findMany as jest.Mock).mockResolvedValue([
+      { itemId: "saved", date: "2026-10-19" },
+    ])
+    const checkIn = {
+      itemRef: "old",
+      date: "2026-10-19",
+      status: "COMPLETED" as const,
+    }
+    const backup: UserBackupData = {
+      version: "1.1",
+      exportedAt: "2026-10-20T00:00:00.000Z",
+      userEmail: "user@example.com",
+      items: [
+        { itemRef: "old", title: "阅读", type: "HABIT" },
+        { itemRef: "new", title: "散步", type: "HABIT" },
+      ],
+      categories: [],
+      dailyEnergyStates: [],
+      checkIns: [
+        checkIn,
+        { ...checkIn, itemRef: "new" },
+        { ...checkIn, itemRef: "new" },
+      ],
+    }
+
+    expect(await previewUserDataImport("user_1", backup)).toEqual({
+      itemsAdded: 1,
+      itemsMatched: 1,
+      checkInsAdded: 1,
+      checkInsSkipped: 2,
+    })
+    expect(db.item.create).not.toHaveBeenCalled()
+    expect(db.checkIn.createMany).not.toHaveBeenCalled()
+    expect(db.category.createMany).not.toHaveBeenCalled()
+    expect(db.dailyEnergyState.createMany).not.toHaveBeenCalled()
   })
 
   it("skips bulk insert calls when backup arrays are empty", async () => {

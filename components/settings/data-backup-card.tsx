@@ -1,7 +1,9 @@
 "use client"
 
 import * as React from "react"
+import { useRouter } from "next/navigation"
 
+import type { BackupImportPreview } from "@/lib/api/data-sync"
 import { fetchWithNetworkRetry } from "@/lib/api/fetch"
 import { MAX_BACKUP_FILE_BYTES } from "@/lib/config/backup"
 import { useI18n } from "@/lib/i18n"
@@ -12,15 +14,17 @@ import { toast } from "@/components/ui/use-toast"
 import { Icons } from "@/components/icons"
 
 export function DataBackupCard() {
-  const { dict, format, locale } = useI18n()
+  const { dict, format } = useI18n()
+  const router = useRouter()
   const copy = dict.item.settingsPage.backup
   const [isExporting, setIsExporting] = React.useState(false)
   const [isImporting, setIsImporting] = React.useState(false)
   const [pendingImport, setPendingImport] = React.useState<{
-    data: unknown
-    itemCount: number
-    checkInCount: number
+    data: string
+    preview: BackupImportPreview
   } | null>(null)
+  const [importSummary, setImportSummary] = React.useState("")
+  const importButtonRef = React.useRef<HTMLButtonElement>(null)
   const fileInputRef = React.useRef<HTMLInputElement | null>(null)
 
   const handleExport = async () => {
@@ -61,33 +65,31 @@ export function DataBackupCard() {
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
-    if (!file) return
-
+    if (!file || isImporting || isExporting) return
+    setIsImporting(true)
+    setImportSummary("")
     try {
       if (file.size > MAX_BACKUP_FILE_BYTES) {
         throw new Error("Backup file is too large")
       }
-      const text = await file.text()
-      const json = JSON.parse(text)
-      if (!json || typeof json !== "object") {
-        throw new Error("Invalid backup file")
-      }
-      const itemCount = Array.isArray((json as any).items)
-        ? (json as any).items.length
-        : 0
-      const checkInCount = Array.isArray((json as any).checkIns)
-        ? (json as any).checkIns.length
-        : 0
-      setPendingImport({ data: json, itemCount, checkInCount })
+      const data = await file.text()
+      const response = await fetchWithNetworkRetry(
+        "/api/data/import?preview=1",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: data,
+        },
+        { retryCount: 0, timeoutMs: 30_000 }
+      )
+      if (!response.ok) throw new Error("Backup preview failed")
+      const preview: BackupImportPreview = await response.json()
+      setPendingImport({ data, preview })
     } catch {
-      toast({
-        variant: "destructive",
-        title: copy.importError,
-      })
+      toast({ variant: "destructive", title: copy.importError })
     } finally {
-      if (fileInputRef.current) {
-        fileInputRef.current.value = ""
-      }
+      setIsImporting(false)
+      if (fileInputRef.current) fileInputRef.current.value = ""
     }
   }
 
@@ -100,7 +102,7 @@ export function DataBackupCard() {
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(pendingImport.data),
+          body: pendingImport.data,
         },
         { retryCount: 0, timeoutMs: 75_000 }
       )
@@ -109,17 +111,15 @@ export function DataBackupCard() {
       const result = await res.json()
 
       setPendingImport(null)
-      toast({
-        title: copy.importSuccess,
-        description: format(copy.importSummary, {
+      setImportSummary(
+        format(copy.importSummary, {
           items: result.itemsImported,
           checkIns: result.checkInsImported,
-        }),
-      })
-
-      setTimeout(() => {
-        window.location.reload()
-      }, 1200)
+          itemSuffix: result.itemsImported === 1 ? "" : "s",
+          recordSuffix: result.checkInsImported === 1 ? "" : "s",
+        })
+      )
+      router.refresh()
     } catch {
       toast({
         variant: "destructive",
@@ -165,6 +165,7 @@ export function DataBackupCard() {
           </Button>
           <Button
             variant="outline"
+            ref={importButtonRef}
             onClick={() => fileInputRef.current?.click()}
             disabled={isExporting || isImporting}
             className="min-h-11 gap-2"
@@ -185,6 +186,16 @@ export function DataBackupCard() {
             aria-label={copy.import}
           />
         </div>
+        <p
+          role="status"
+          className={
+            importSummary
+              ? "px-4 pb-4 text-sm text-foreground sm:px-5"
+              : "sr-only"
+          }
+        >
+          {importSummary}
+        </p>
       </details>
 
       <ConfirmDialog
@@ -192,12 +203,18 @@ export function DataBackupCard() {
         onOpenChange={(next) => {
           if (!next) setPendingImport(null)
         }}
-        title={locale === "zh" ? "确认导入备份数据" : "Confirm backup import"}
+        getReturnFocus={() => importButtonRef.current}
+        title={copy.previewTitle}
         description={
           pendingImport
-            ? locale === "zh"
-              ? `检测到 ${pendingImport.itemCount} 个事项与 ${pendingImport.checkInCount} 条记录。导入将与当前账号数据合并，是否继续？`
-              : `Found ${pendingImport.itemCount} items and ${pendingImport.checkInCount} check-ins. Continue importing into your account?`
+            ? format(copy.previewSummary, {
+                ...pendingImport.preview,
+                itemSuffix: pendingImport.preview.itemsAdded === 1 ? "" : "s",
+                recordSuffix:
+                  pendingImport.preview.checkInsAdded === 1 ? "" : "s",
+                duplicateSuffix:
+                  pendingImport.preview.checkInsSkipped === 1 ? "" : "s",
+              })
             : undefined
         }
         confirmLabel={copy.import}

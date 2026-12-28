@@ -13,6 +13,8 @@ import {
 } from "@/components/ui/card"
 import { Icons } from "@/components/icons"
 
+import { formatHistoryAction } from "./history-action"
+
 interface StarterWeeklyCardProps {
   thisWeekDays: GlobalHeatmapDay[]
   recentActions: RecentActionRecord[]
@@ -230,9 +232,18 @@ export function StarterWeeklyCard({
                               : "bg-state-complete"
                       )}
                     />
-                    <span className="truncate font-medium text-foreground">
-                      {action.title}
-                    </span>
+                    <div className="min-w-0">
+                      <p className="font-medium text-foreground [overflow-wrap:anywhere]">
+                        {action.title}
+                      </p>
+                      <p className="text-ui-meta text-muted-foreground [overflow-wrap:anywhere]">
+                        {formatHistoryAction(
+                          action,
+                          dict.insights.activityHistory.heatmap,
+                          locale
+                        )}
+                      </p>
+                    </div>
                   </div>
 
                   <span className="shrink-0 text-ui-meta text-muted-foreground">

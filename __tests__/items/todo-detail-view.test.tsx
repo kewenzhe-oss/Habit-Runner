@@ -1,5 +1,5 @@
 import { ItemDetailDTO } from "@/types"
-import { render, screen } from "@testing-library/react"
+import { act, fireEvent, render, screen } from "@testing-library/react"
 
 import { getDictionary } from "@/lib/i18n"
 import { TodoDetailView } from "@/components/items/todo-detail-view"
@@ -8,6 +8,11 @@ jest.mock("next/navigation", () => ({
   useRouter: () => ({
     refresh: jest.fn(),
   }),
+}))
+
+const mockToast = jest.fn()
+jest.mock("@/components/ui/use-toast", () => ({
+  toast: (...args: unknown[]) => mockToast(...args),
 }))
 
 describe("TodoDetailView", () => {
@@ -56,6 +61,38 @@ describe("TodoDetailView", () => {
     expect(screen.getByText("生活琐事")).toBeInTheDocument()
     expect(screen.getByText("待办中")).toBeInTheDocument()
     expect(screen.getByText("标记为已办结")).toBeInTheDocument()
+  })
+
+  test("updates the existing completion control before saving and shows no success toast", async () => {
+    const originalFetch = global.fetch
+    let resolve!: (response: Response) => void
+    global.fetch = jest.fn(
+      () =>
+        new Promise<Response>((yes) => {
+          resolve = yes
+        })
+    )
+    try {
+      render(<TodoDetailView item={mockTodo} todayStr="2026-08-28" />)
+      const control = screen.getByRole("button", { name: "标记为已办结" })
+      control.focus()
+      fireEvent.click(control)
+
+      expect(control).toHaveTextContent("重新设为待办")
+      expect(control).toHaveFocus()
+      expect(control).toHaveAttribute("aria-disabled", "true")
+      await act(async () => {
+        resolve({
+          ok: true,
+          json: async () => ({ todayCheckIn: { id: "saved" } }),
+        } as Response)
+      })
+
+      expect(control).toHaveAttribute("aria-disabled", "false")
+      expect(mockToast).not.toHaveBeenCalled()
+    } finally {
+      global.fetch = originalFetch
+    }
   })
 
   test("does not render streak cards or heatmap charts", () => {
