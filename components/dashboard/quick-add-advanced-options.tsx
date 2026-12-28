@@ -52,6 +52,7 @@ interface QuickAddAdvancedOptionsProps {
   open?: boolean
   onOpenChange?: (open: boolean) => void
   disabled?: boolean
+  footer?: React.ReactNode
 }
 
 export function QuickAddAdvancedOptions({
@@ -84,6 +85,7 @@ export function QuickAddAdvancedOptions({
   open,
   onOpenChange,
   disabled = false,
+  footer,
 }: QuickAddAdvancedOptionsProps) {
   const { dict } = useI18n()
 
@@ -219,6 +221,10 @@ export function QuickAddAdvancedOptions({
           labelClassName="text-xs font-medium text-foreground"
           inputClassName="h-11 text-base sm:text-sm"
         />
+
+        {footer && (
+          <div className="border-t border-border/60 pt-3">{footer}</div>
+        )}
       </div>
     </details>
   )

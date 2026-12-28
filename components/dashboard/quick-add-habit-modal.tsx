@@ -140,6 +140,12 @@ export function QuickAddHabitModal({
     React.useState<ReturnType<typeof validateItemFormFields>>(null)
   const titleInputRef = React.useRef<HTMLInputElement>(null)
 
+  React.useEffect(() => {
+    if (open) {
+      setValidationError(null)
+    }
+  }, [open])
+
   // Core Quick Add Fields
   const [title, setTitle] = React.useState("")
   const [priority, setPriority] = React.useState<ItemPriority>("NORMAL")
@@ -310,10 +316,7 @@ export function QuickAddHabitModal({
       window.setTimeout(() => {
         document.getElementById(fieldId)?.focus()
       }, 0)
-      return toast({
-        title: validationError.message,
-        variant: "destructive",
-      })
+      return
     }
     setValidationError(null)
 
@@ -426,6 +429,12 @@ export function QuickAddHabitModal({
       : type === "QUIT_HABIT"
         ? dict.form.fields.quitPlaceholder
         : dict.form.fields.todoPlaceholder
+  const submitLabel =
+    type === "HABIT"
+      ? dict.form.fields.addHabit
+      : type === "QUIT_HABIT"
+        ? dict.form.fields.addQuitHabit
+        : dict.form.fields.addTodo
 
   const dueDatePresets = [
     { offset: 0, label: dict.form.fields.quickToday },
@@ -456,6 +465,7 @@ export function QuickAddHabitModal({
         className="bottom-0 top-auto flex max-h-[calc(100dvh-0.5rem)] w-full translate-y-0 flex-col overflow-hidden rounded-b-none rounded-t-2xl pb-[max(1rem,env(safe-area-inset-bottom))] sm:bottom-auto sm:top-1/2 sm:w-[calc(100%-1rem)] sm:max-w-[460px] sm:-translate-y-1/2 sm:rounded-lg sm:pb-6"
       >
         <form
+          autoComplete="off"
           noValidate
           onSubmit={handleSubmit}
           className="flex min-h-0 flex-col"
@@ -464,18 +474,12 @@ export function QuickAddHabitModal({
             <DialogTitle className="text-lg font-bold leading-snug">
               {dict.form.fields.quickAddTitle}
             </DialogTitle>
-            <DialogDescription className="text-sm text-muted-foreground">
+            <DialogDescription className="sr-only">
               {dict.form.fields.quickAddSubtitle}
             </DialogDescription>
           </DialogHeader>
 
           <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto overscroll-contain py-2">
-            <ItemTypeSelector
-              value={type}
-              onChange={setType}
-              variant="compact"
-            />
-
             <div className="space-y-1.5">
               <Label
                 htmlFor="quick-item-title"
@@ -486,6 +490,8 @@ export function QuickAddHabitModal({
               <Input
                 ref={titleInputRef}
                 id="quick-item-title"
+                name="quick-item-title"
+                autoComplete="off"
                 value={title}
                 onChange={(e) => {
                   setTitle(e.target.value)
@@ -515,13 +521,19 @@ export function QuickAddHabitModal({
               )}
             </div>
 
+            <ItemTypeSelector
+              value={type}
+              onChange={setType}
+              variant="compact"
+            />
+
             {type === "HABIT" && (
               <>
-                <div className="space-y-2 rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3">
+                <div className="space-y-2 rounded-lg border border-border/70 bg-muted/20 p-3">
                   <div className="flex items-center justify-between">
-                    <Label className="text-sm font-semibold text-emerald-950 dark:text-emerald-200">
+                    <div className="text-sm font-semibold text-foreground">
                       {dict.form.fields.unitTypeTitle}
-                    </Label>
+                    </div>
                   </div>
                   <HabitUnitTypeButtons
                     value={unitType}
@@ -536,14 +548,14 @@ export function QuickAddHabitModal({
                   />
                   {unitType !== "BINARY" && (
                     <div className="space-y-1.5 pt-1">
-                      <div className="flex items-center gap-2">
+                      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2">
                         <Label
                           htmlFor="quick-target-amount"
-                          className="whitespace-nowrap text-sm font-semibold text-emerald-950 dark:text-emerald-200"
+                          className="whitespace-nowrap text-sm font-semibold text-foreground"
                         >
                           {dict.form.fields.targetAmount}
                         </Label>
-                        <div className="relative flex-1">
+                        <div className="flex min-h-11 min-w-0 items-center rounded-md border border-input bg-background focus-within:border-ring focus-within:ring-1 focus-within:ring-ring">
                           <Input
                             id="quick-target-amount"
                             type="number"
@@ -565,12 +577,15 @@ export function QuickAddHabitModal({
                             }
                             aria-describedby={
                               validationError?.field === "targetAmount"
-                                ? "quick-target-amount-error"
-                                : undefined
+                                ? "quick-target-unit quick-target-amount-error"
+                                : "quick-target-unit"
                             }
-                            className="h-11 bg-background pr-12 text-base font-semibold sm:text-sm"
+                            className="h-11 min-w-0 flex-1 border-0 bg-transparent px-3 text-base font-semibold shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 sm:text-sm"
                           />
-                          <span className="absolute right-2.5 top-1.5 max-w-16 truncate text-sm text-muted-foreground">
+                          <span
+                            id="quick-target-unit"
+                            className="max-w-[55%] shrink-0 break-words px-3 py-1 text-right text-sm leading-tight text-muted-foreground"
+                          >
                             {unitLabel ||
                               (unitType === "TIME"
                                 ? locale === "zh"
@@ -604,11 +619,11 @@ export function QuickAddHabitModal({
             )}
 
             {type === "TODO" && (
-              <div className="space-y-2 rounded-lg border border-blue-500/20 bg-blue-500/5 p-3">
+              <div className="space-y-2 rounded-lg border border-border/70 bg-muted/20 p-3">
                 <div className="flex items-center justify-between">
                   <Label
                     htmlFor="quick-due-date"
-                    className="text-sm font-semibold text-blue-950 dark:text-blue-200"
+                    className="text-sm font-semibold text-foreground"
                   >
                     {dict.form.fields.dueDate}
                   </Label>
@@ -628,7 +643,7 @@ export function QuickAddHabitModal({
                       onClick={() =>
                         setDueDate(formatOffsetCalendarDate(preset.offset))
                       }
-                      className="min-h-11 rounded-lg bg-blue-500/15 px-3 py-2 text-sm font-medium text-blue-900 transition-colors hover:bg-blue-500/25 dark:text-blue-200"
+                      className="min-h-11 rounded-lg border border-border/60 bg-background px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
                     >
                       {preset.label}
                     </button>
@@ -679,49 +694,50 @@ export function QuickAddHabitModal({
               open={advancedOpen}
               onOpenChange={setAdvancedOpen}
               disabled={isLoading}
+              footer={
+                <Link
+                  href="/items/new?draft=1"
+                  onClick={handleTransferToFullPage}
+                  aria-disabled={isLoading || undefined}
+                  className="inline-flex min-h-11 w-full items-center justify-between rounded-md px-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 aria-disabled:pointer-events-none aria-disabled:opacity-50"
+                >
+                  <span>{dict.form.fields.linkAdvancedPage}</span>
+                  <Icons.next className="h-4 w-4" />
+                </Link>
+              }
             />
           </div>
 
-          <DialogFooter className="-mx-4 -mb-4 flex shrink-0 flex-wrap items-center justify-between gap-2 border-t bg-background px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:-mx-6 sm:-mb-6 sm:flex-row sm:px-6 sm:pb-6">
-            <Link
-              href="/items/new?draft=1"
-              onClick={handleTransferToFullPage}
-              className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          <DialogFooter className="-mx-4 -mb-4 flex shrink-0 flex-row items-center justify-end gap-2.5 border-t bg-background px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:-mx-6 sm:-mb-6 sm:px-6 sm:pb-6">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-11"
+              onClick={() => {
+                setOpen(false)
+              }}
+              disabled={isLoading}
             >
-              {dict.form.fields.linkAdvancedPage}
-            </Link>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="min-h-11"
-                onClick={() => {
-                  resetForm()
-                  setOpen(false)
-                }}
-                disabled={isLoading}
-              >
-                {dict.common.actions.cancel}
-              </Button>
-              <Button
-                type="submit"
-                size="sm"
-                className="min-h-11"
-                disabled={isLoading}
-              >
-                {isLoading && (
-                  <Icons.spinner className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                )}
-                <span>
-                  {isAuthenticated
-                    ? dict.form.fields.saveImmediate
-                    : locale === "zh"
-                      ? "登录并保存"
-                      : "Sign in to save"}
-                </span>
-              </Button>
-            </div>
+              {dict.common.actions.cancel}
+            </Button>
+            <Button
+              type="submit"
+              size="sm"
+              className="min-h-11"
+              disabled={isLoading}
+            >
+              {isLoading && (
+                <Icons.spinner className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+              )}
+              <span>
+                {isAuthenticated
+                  ? submitLabel
+                  : locale === "zh"
+                    ? "登录并保存"
+                    : "Sign in to save"}
+              </span>
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

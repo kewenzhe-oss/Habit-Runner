@@ -238,6 +238,9 @@ describe("HabitItem", () => {
       screen.getByRole("button", { name: "撤销今日“每日深度阅读”的记录" })
     ).toHaveAttribute("aria-pressed", "true")
     expect(screen.queryByText(/阅读20分钟/)).not.toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: "撤销今日“每日深度阅读”的记录" })
+    ).not.toHaveAccessibleDescription(/阅读20分钟/)
   })
 
   test("keeps the saved amount in the row and the full next intent in the record", () => {

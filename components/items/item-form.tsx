@@ -397,9 +397,9 @@ export function ItemForm({
               />
 
               <div className="space-y-2 border-t border-emerald-500/20 pt-2">
-                <Label className="text-xs font-semibold text-emerald-900 dark:text-emerald-200">
+                <div className="text-xs font-semibold text-emerald-900 dark:text-emerald-200">
                   {dict.form.fields.unitTypeTitle}
-                </Label>
+                </div>
                 <HabitUnitTypeButtons
                   value={unitType}
                   showSubtitles

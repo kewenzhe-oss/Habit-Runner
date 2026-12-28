@@ -14,11 +14,11 @@
     }
   },
   "fields": {
-    "quickAddTitle": "给自己一个承诺",
-    "quickAddSubtitle": "从一个做得到的行动开始。",
+    "quickAddTitle": "新增事项",
+    "quickAddSubtitle": "添加习惯、戒除目标或待办任务。",
     "moreOptionsTitle": "更多选项",
     "optionalTag": "可选",
-    "itemType": "事项类型 *",
+    "itemType": "类型",
     "habitName": "习惯名称 *",
     "habitPlaceholder": "例如：阅读、散步",
     "quitName": "戒除 / 减少事项 *",
@@ -71,8 +71,11 @@
     "toolUrlRecommendationLabel": "推荐链接",
     "toolUrlEnterHint": "按 Enter 填入",
     "toolUrlApplied": "已填入推荐链接，可继续编辑",
-    "linkAdvancedPage": "完整设置 →",
-    "saveImmediate": "保存承诺",
+    "linkAdvancedPage": "打开完整编辑器",
+    "saveImmediate": "保存事项",
+    "addHabit": "添加习惯",
+    "addQuitHabit": "添加戒除目标",
+    "addTodo": "添加任务",
     "saveChanges": "保存修改"
   },
   "pending": {

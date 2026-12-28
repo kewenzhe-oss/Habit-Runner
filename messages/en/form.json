@@ -14,11 +14,11 @@
     }
   },
   "fields": {
-    "quickAddTitle": "Make a promise to yourself",
-    "quickAddSubtitle": "Start with an action you can take.",
+    "quickAddTitle": "New item",
+    "quickAddSubtitle": "Add a habit, reduction goal, or task.",
     "moreOptionsTitle": "More options",
     "optionalTag": "Optional",
-    "itemType": "Item Type *",
+    "itemType": "Type",
     "habitName": "Habit Title *",
     "habitPlaceholder": "e.g. Read, take a walk",
     "quitName": "Reduction Goal *",
@@ -71,8 +71,11 @@
     "toolUrlRecommendationLabel": "Suggested link",
     "toolUrlEnterHint": "Press Enter to fill",
     "toolUrlApplied": "Suggested link filled. You can keep editing.",
-    "linkAdvancedPage": "Full settings →",
-    "saveImmediate": "Save promise",
+    "linkAdvancedPage": "Open full editor",
+    "saveImmediate": "Save item",
+    "addHabit": "Add habit",
+    "addQuitHabit": "Add reduction goal",
+    "addTodo": "Add task",
     "saveChanges": "Save Changes"
   },
   "pending": {

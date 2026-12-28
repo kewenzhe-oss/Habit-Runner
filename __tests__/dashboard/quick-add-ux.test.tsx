@@ -75,6 +75,45 @@ describe("quick add usability", () => {
       "aria-pressed",
       "true"
     )
+    expect(screen.getByRole("group", { name: "类型" })).toBeInTheDocument()
+    expect(screen.getByRole("group", { name: "如何记录" })).toBeInTheDocument()
+    expect(
+      screen.getByRole("group", { name: "多久做一次" })
+    ).toBeInTheDocument()
+    expect(
+      Array.from(document.querySelectorAll("label:not([for])")).filter(
+        (label) => !label.querySelector("input,select,textarea")
+      )
+    ).toHaveLength(0)
+  })
+
+  it("puts the title before the optional item type", () => {
+    openQuickAdd()
+    const title = screen.getByLabelText("习惯名称 *")
+    const type = screen.getByRole("group", { name: "类型" })
+
+    expect(
+      title.compareDocumentPosition(type) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+  })
+
+  it("labels the primary action for the selected item type", () => {
+    render(
+      <QuickAddHabitModal
+        open
+        onOpenChange={jest.fn()}
+        isAuthenticated
+        onSuccess={jest.fn()}
+      />
+    )
+
+    expect(screen.getByRole("button", { name: "添加习惯" })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "待办任务" }))
+    expect(screen.getByRole("button", { name: "添加任务" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "待办任务" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    )
   })
 
   it("allows the target to be cleared before entering a new value", () => {
@@ -106,7 +145,8 @@ describe("quick add usability", () => {
     fireEvent.change(screen.getByLabelText("习惯名称 *"), {
       target: { value: "阅读" },
     })
-    fireEvent.click(screen.getByRole("link", { name: /完整设置/ }))
+    fireEvent.click(screen.getByText("更多选项"))
+    fireEvent.click(screen.getByRole("link", { name: /打开完整编辑器/ }))
     const draft = JSON.parse(
       sessionStorage.getItem("quick_add_transfer_draft") || "null"
     )
@@ -150,11 +190,15 @@ describe("quick add usability", () => {
     const form = screen
       .getByRole("button", { name: /登录并保存/ })
       .closest("form")
+    const title = screen.getByLabelText("习惯名称 *")
 
     expect(form).toHaveAttribute("novalidate")
+    expect(form).toHaveAttribute("autocomplete", "off")
+    expect(title).toHaveAttribute("name", "quick-item-title")
+    expect(title).toHaveAttribute("autocomplete", "off")
   })
 
-  it("clears the draft when the user cancels", async () => {
+  it("keeps the draft when the user cancels", async () => {
     const user = userEvent.setup()
     openQuickAdd()
     const title = screen.getByLabelText("习惯名称 *")
@@ -165,7 +209,26 @@ describe("quick add usability", () => {
     )
 
     await user.click(screen.getByRole("button", { name: "新增" }))
-    expect(await screen.findByLabelText("习惯名称 *")).toHaveValue("")
+    expect(await screen.findByLabelText("习惯名称 *")).toHaveValue(
+      "取消前的草稿"
+    )
+  })
+
+  it("clears stale validation feedback when the draft is reopened", async () => {
+    const user = userEvent.setup()
+    openQuickAdd()
+
+    await user.click(screen.getByRole("button", { name: /登录并保存/ }))
+    expect(screen.getByRole("alert")).toHaveTextContent("请填写事项名称")
+
+    await user.click(screen.getByRole("button", { name: "取消" }))
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    )
+
+    await user.click(screen.getByRole("button", { name: "新增" }))
+    expect(await screen.findByRole("dialog")).toBeInTheDocument()
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
   })
 
   it("stays open while an authenticated save is pending", async () => {
@@ -198,7 +261,7 @@ describe("quick add usability", () => {
     )
 
     await user.type(screen.getByLabelText("习惯名称 *"), "晚间拉伸")
-    await user.click(screen.getByRole("button", { name: "保存承诺" }))
+    await user.click(screen.getByRole("button", { name: "添加习惯" }))
 
     const close = screen.getByRole("button", { name: "关闭" })
     await waitFor(() => expect(close).toBeDisabled())

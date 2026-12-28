@@ -48,7 +48,7 @@ export function ItemTypeSelector({
       sub: dict.form.types.habit.sub,
       Icon: Icons.habit,
       compactActive:
-        "shadow-sm border border-emerald-500/40 bg-background text-emerald-800 ring-1 ring-emerald-500/30 dark:text-emerald-300",
+        "border-primary bg-primary text-primary-foreground shadow-sm",
       cardActive:
         "border-emerald-500 bg-emerald-500/10 text-emerald-800 ring-1 ring-emerald-500 dark:text-emerald-300",
       iconClass: "text-emerald-600 dark:text-emerald-400",
@@ -59,7 +59,7 @@ export function ItemTypeSelector({
       sub: dict.form.types.quitHabit.sub,
       Icon: Icons.quitHabit,
       compactActive:
-        "shadow-sm border border-amber-500/40 bg-background text-amber-800 ring-1 ring-amber-500/30 dark:text-amber-300",
+        "border-primary bg-primary text-primary-foreground shadow-sm",
       cardActive:
         "border-amber-500 bg-amber-500/10 text-amber-800 ring-1 ring-amber-500 dark:text-amber-300",
       iconClass: "text-amber-600 dark:text-amber-400",
@@ -70,7 +70,7 @@ export function ItemTypeSelector({
       sub: dict.form.types.todo.sub,
       Icon: Icons.todo,
       compactActive:
-        "shadow-sm border border-blue-500/40 bg-background text-blue-800 ring-1 ring-blue-500/30 dark:text-blue-300",
+        "border-primary bg-primary text-primary-foreground shadow-sm",
       cardActive:
         "border-blue-500 bg-blue-500/10 text-blue-800 ring-1 ring-blue-500 dark:text-blue-300",
       iconClass: "text-blue-600 dark:text-blue-400",
@@ -81,7 +81,7 @@ export function ItemTypeSelector({
 
   return (
     <div className={isCards ? "space-y-1" : "space-y-1.5"}>
-      <Label
+      <div
         className={
           isCards
             ? "text-xs font-semibold"
@@ -89,7 +89,7 @@ export function ItemTypeSelector({
         }
       >
         {dict.form.fields.itemType}
-      </Label>
+      </div>
       <div
         role="group"
         aria-label={dict.form.fields.itemType}
@@ -139,7 +139,12 @@ export function ItemTypeSelector({
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
-              <opt.Icon className={cn("h-3.5 w-3.5", opt.iconClass)} />
+              <opt.Icon
+                className={cn(
+                  "h-3.5 w-3.5",
+                  active ? "text-primary-foreground" : opt.iconClass
+                )}
+              />
               <span>{opt.title}</span>
             </button>
           )
@@ -183,6 +188,8 @@ export function HabitUnitTypeButtons({
 
   return (
     <div
+      role="group"
+      aria-label={dict.form.fields.unitTypeTitle}
       className={cn("grid grid-cols-3", showSubtitles ? "gap-2" : "gap-1.5")}
     >
       {units.map((u) => (
@@ -195,7 +202,7 @@ export function HabitUnitTypeButtons({
             "min-h-11 border p-2 text-center text-sm font-medium transition-all",
             showSubtitles ? "rounded-lg" : "rounded-md py-2",
             value === u.id
-              ? "border-emerald-600 bg-emerald-600 font-semibold text-white shadow-sm"
+              ? "border-primary bg-primary font-semibold text-primary-foreground shadow-sm"
               : "border-border bg-background text-muted-foreground hover:bg-muted"
           )}
         >
@@ -233,7 +240,7 @@ export function HabitFrequencySelector({
 
   return (
     <div className={isEmerald ? "space-y-1.5" : "space-y-1"}>
-      <Label
+      <div
         className={
           isEmerald
             ? "text-xs font-semibold text-emerald-900 dark:text-emerald-200"
@@ -241,11 +248,13 @@ export function HabitFrequencySelector({
         }
       >
         {dict.form.fields.freqTitle}
-      </Label>
+      </div>
       <div
+        role="group"
+        aria-label={dict.form.fields.freqTitle}
         className={cn(
-          "grid grid-cols-2 sm:grid-cols-4",
-          isEmerald ? "gap-2" : "gap-1.5"
+          "grid",
+          isEmerald ? "grid-cols-2 gap-2 sm:grid-cols-4" : "grid-cols-2 gap-1.5"
         )}
       >
         {frequencies.map((f) => (
@@ -257,9 +266,7 @@ export function HabitFrequencySelector({
             className={cn(
               "min-h-11 rounded-md border px-2 py-2 text-center text-sm font-medium transition-all",
               value === f.id
-                ? isEmerald
-                  ? "border-emerald-600 bg-emerald-600 font-semibold text-white shadow-sm"
-                  : "border-primary bg-primary font-semibold text-primary-foreground"
+                ? "border-primary bg-primary font-semibold text-primary-foreground shadow-sm"
                 : "border-border bg-background text-muted-foreground hover:bg-muted"
             )}
           >
@@ -290,7 +297,7 @@ export function TodoRecurrenceSelector({
 
   return (
     <div className={isBlue ? "space-y-1.5" : "space-y-1"}>
-      <Label
+      <div
         className={
           isBlue
             ? "text-xs font-semibold text-blue-900 dark:text-blue-200"
@@ -298,7 +305,7 @@ export function TodoRecurrenceSelector({
         }
       >
         {dict.form.fields.todoRecurring}
-      </Label>
+      </div>
       <div className={cn("grid grid-cols-3", isBlue ? "gap-2" : "gap-1")}>
         {options.map((r) => (
           <button
@@ -338,14 +345,14 @@ export function LayerSelector({
   return (
     <div className={isGrid ? "space-y-2" : "space-y-1.5 pt-0.5"}>
       {isGrid ? (
-        <Label className="text-xs font-semibold">
+        <div className="text-xs font-semibold">
           {dict.form.fields.layerTitle}
-        </Label>
+        </div>
       ) : (
         <div className="flex items-center justify-between text-sm">
-          <Label className="font-normal text-muted-foreground">
+          <span className="font-normal text-muted-foreground">
             {dict.form.fields.layerTitle}
-          </Label>
+          </span>
           <span className="text-xs text-muted-foreground">
             {dict.form.fields.optionalTag}
           </span>
